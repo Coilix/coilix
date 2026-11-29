@@ -37,6 +37,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `27_processing` | `processing` | `dev.coilix.processing` | Scala | procesory tła z shardami, nadzorem i `ProcessorManager` na `IO` (ADR 0037, 0044) |
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
 | `29_kafka` | `kafka` | `dev.coilix.kafka` | Scala | Kafka na fs2-kafka: nazwani klienci kilku klastrów, tematy z kodekami, zatwierdzanie paczkami i klient administracyjny (ADR 0059) |
+| `30_processing_kafka` | `processing-kafka` | `dev.coilix.processing.kafka` | Scala | procesory tła czytające Kafkę: partycje jako sloty shardów, zatwierdzanie przed zamknięciem konsumenta (ADR 0060) |
 | `90_demo` | `demo` | `dev.coilix.demo` | Scala | aplikacja demo |
 | `99_docs` | `docs` | `com.example` | Scala, Docusaurus | przykłady do przewodników, wspólna dokumentacja API i strona `docs.coilix.dev` |
 
@@ -57,7 +58,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 
 | Katalog | Projekt sbt | Pakiet | Zawartość |
 |---|---|---|---|
-| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `processing`, `kafka`) |
+| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `processing`, `kafka`, `processing-kafka`) |
 
 - Zasada z tego pliku, którą da się sprawdzić automatycznie, dostaje wart albo regułę (COILIX-00028).
 - Nowy wart dopisuje się do `coilixWarts` w `build.sbt` (wart tylko dla modułów runtime'u do `runtimeWarts`) i dostaje testy munit z `WartTestTraverser`: przypadek zgłaszany, niezgłaszany i wyłączony przez `@SuppressWarnings`.

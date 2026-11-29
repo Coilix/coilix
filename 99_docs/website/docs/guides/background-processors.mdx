@@ -62,7 +62,7 @@ A source that ends by itself completes the work, and `on-completion` decides wha
 
 ## Slots, shards and replicas
 
-The data of a processor is split into slots, 256 by default. A slot is fixed: `ShardKeys.slotOf` gives the same slot for a key whatever the number of shards or replicas. Slot `s` belongs to shard `s % shards`, and each shard runs on one replica:
+The data of a processor is split into slots, 256 by default, or the number the processor gives in `defaultSlots`, such as the partitions of a Kafka topic in a [Kafka processor](kafka.mdx#processors-that-read-a-topic). A slot is fixed: `ShardKeys.slotOf` gives the same slot for a key whatever the number of shards or replicas. Slot `s` belongs to shard `s % shards`, and each shard runs on one replica:
 
 - `round-robin`, the default, runs shard `i` on replica `i % replicas`,
 - `range` runs a contiguous range of shards on each replica,

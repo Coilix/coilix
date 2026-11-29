@@ -14,7 +14,7 @@ import scala.concurrent.duration.FiniteDuration
  * @param shards
  *   the number of shards
  * @param slots
- *   the number of slots, 256 by default
+ *   the number of slots, which takes precedence over [[dev.coilix.processing.ProcessorDefinition.defaultSlots]]
  * @param assignment
  *   `round-robin` (the default), `range`, `all` or `pinned`
  * @param pinnedReplica
@@ -63,9 +63,14 @@ final case class ProcessorSettings(
    * @return
    *   the settings, or [[dev.coilix.processing.ProcessingSetupError]] when a value is out of range or unknown
    */
-  def resolve(name: String, defaultShards: Int, replicaCount: Int): Either[ProcessingSetupError, ResolvedProcessorSettings] = {
+  def resolve(
+    name:          String,
+    defaultShards: Int,
+    defaultSlots:  Int,
+    replicaCount:  Int
+  ): Either[ProcessingSetupError, ResolvedProcessorSettings] = {
     val shardCount = shards.getOrElse(defaultShards)
-    val slotCount  = slots.getOrElse(ProcessorSettings.defaultSlots)
+    val slotCount  = slots.getOrElse(defaultSlots)
     for {
       _              <- validated(name, shardCount, slotCount, replicaCount)
       shardAssigning <- ShardAssignment.named(assignment.getOrElse(ShardAssignment.roundRobin.name), pinnedReplica.getOrElse(0))

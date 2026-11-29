@@ -11,6 +11,7 @@ import ShopTopics from '!!raw-loader!@examples/scala/kafka/ShopTopics.scala';
 import OrderInvoicing from '!!raw-loader!@examples/scala/kafka/OrderInvoicing.scala';
 import TelemetryKafka from '!!raw-loader!@examples/scala/kafka/TelemetryKafka.scala';
 import PlantMonitor from '!!raw-loader!@examples/scala/kafka/PlantMonitor.scala';
+import OrderArchiving from '!!raw-loader!@examples/scala/kafka/OrderArchiving.scala';
 
 This page shows how a Coilix application works with Kafka. The `coilix-kafka` module gives one client per cluster, each with a producer, consumers and an admin client, all on fs2-kafka and `IO`. An application that talks to several clusters configures several clients and picks them by name.
 
@@ -59,6 +60,20 @@ A component that works with one cluster can inject its client. Declare a bean na
 <CodeBlock language="scala" title="PlantMonitor.scala">{PlantMonitor}</CodeBlock>
 
 `KafkaClients.client` throws `NoSuchKafkaClientException` with the configured names when a client is missing, and `find` returns an `Option` for code that works without Kafka.
+
+## Processors that read a topic
+
+The `coilix-processing-kafka` module joins Kafka with [background processors](background-processors.mdx). A processor that extends `KafkaProcessor[K, V]` names its `topic` and gives a `flow` that processes the records and emits the offsets of the processed ones:
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-processing-kafka" % "<version>"
+```
+
+<CodeBlock language="scala" title="OrderArchiving.scala">{OrderArchiving}</CodeBlock>
+
+The partitions of the topic are the slots of the processor: partition `p` belongs to shard `p % shards`, and each shard reads its partitions without the balancing of the consumer group. The partitions move between replicas with the shards, by the assignment of the processor. The group, by default the name of the processor, only keeps the committed offsets, so a restarted shard goes on after them. The number of slots is by default the number of partitions in the `TopicSettings` of the topic; when the topic has another number on the brokers, the shards still read every partition and a warning is logged.
+
+Coilix commits the offsets the flow emits in batches by the `commit` settings of the client. Stopping a shard stops the fetching from Kafka, while the records already fetched go on through the flow, a waiting batch is saved, and its offsets are committed before the consumer closes. Like a `StreamProcessor`, the flow has `drain-timeout` of the processor to end. A shard that owns no partition, because the processor has more shards than the topic has partitions, waits until it stops.
 
 ## Admin client
 

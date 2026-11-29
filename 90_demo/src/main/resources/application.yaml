@@ -55,6 +55,9 @@ coilix:
           retry:
             max-attempts: 3
             initial-delay: 200ms
+  processors:
+    parts-desk-intake:
+      enabled: false
   boot:
     startup-message-formatter:
       class: dev.coilix.demo.PrefixedStartupMessageFormatter

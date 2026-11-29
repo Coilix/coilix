@@ -9,8 +9,13 @@ import scala.concurrent.duration.DurationInt
 final class ProcessingSettingsTest extends FunSuite {
 
   extension (settings: ProcessorSettings) {
-    private def resolved(name: String, defaultShards: Int, replicaCount: Int): ResolvedProcessorSettings =
-      settings.resolve(name, defaultShards, replicaCount).fold(error => fail(error.message), identity)
+    private def resolved(
+      name:          String,
+      defaultShards: Int,
+      replicaCount:  Int,
+      defaultSlots:  Int = ProcessorSettings.defaultSlots
+    ): ResolvedProcessorSettings =
+      settings.resolve(name, defaultShards, defaultSlots, replicaCount).fold(error => fail(error.message), identity)
   }
 
   private def settingsOf(hocon: String): ProcessingSettings =
@@ -42,6 +47,16 @@ final class ProcessingSettingsTest extends FunSuite {
     assertEquals((exporter.shardCount, exporter.policy.restart.maxAttempts), (2, 4))
   }
 
+  test("takes the slots of the processor unless the configuration sets them") {
+    val settings = settingsOf("coilix.processors.exporter.slots = 6")
+    assertEquals(
+      List(TestProcessor.Ticker, TestProcessor.Exporter).map(id =>
+        settings.of(id).resolved(id.name, defaultShards = 1, replicaCount = 1, defaultSlots = 12).slotCount
+      ),
+      List(12, 6)
+    )
+  }
+
   test("reads the completion policy and the pinned replica") {
     val settings = settingsOf(
       "coilix.processors.exporter { on-completion = restart, completion-delay = 10s, assignment = pinned, pinned-replica = 1 }"
@@ -69,7 +84,10 @@ final class ProcessingSettingsTest extends FunSuite {
 
   test("returns values out of range as setup errors") {
     def rejected(hocon: String, replicas: Int = 1): String =
-      settingsOf(hocon).of(TestProcessor.Ticker).resolve("ticker", 1, replicas).fold(_.message, _ => fail("Expected an error"))
+      settingsOf(hocon).of(TestProcessor.Ticker).resolve("ticker", 1, ProcessorSettings.defaultSlots, replicas).fold(
+        _.message,
+        _ => fail("Expected an error")
+      )
     assertEquals(rejected("coilix.processors.ticker.shards = 0"), "Processor ticker has 0 shards, at least 1 is needed")
     assertEquals(
       rejected("coilix.processors.ticker { assignment = pinned, pinned-replica = 2 }", replicas = 2).take(36),
@@ -81,7 +99,12 @@ final class ProcessingSettingsTest extends FunSuite {
 
   test("returns an unknown assignment as a setup error") {
     assertEquals(
-      settingsOf("coilix.processors.ticker.assignment = random").of(TestProcessor.Ticker).resolve("ticker", 1, 1),
+      settingsOf("coilix.processors.ticker.assignment = random").of(TestProcessor.Ticker).resolve(
+        "ticker",
+        1,
+        ProcessorSettings.defaultSlots,
+        1
+      ),
       Left(ProcessingSetupError.UnknownAssignment("random"))
     )
   }

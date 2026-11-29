@@ -95,6 +95,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "oemKeyRegistry",
         "oemPartsSupplier",
         "ownerApp",
+        "partsDesk",
         "partsQuote",
         "portalConfiguration",
         "portalSession",

@@ -11,4 +11,6 @@ object ShopProcessor {
   case object OrderWatch extends ShopProcessor
 
   case object OrderLoading extends ShopProcessor
+
+  case object OrderArchiving extends ShopProcessor
 }

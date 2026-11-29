@@ -62,7 +62,7 @@ Ten procesor zapisuje zamówienia paczkami po 50 albo co 5 sekund. Jego źródł
 
 ## Sloty, shardy i repliki
 
-Dane procesora dzielą się na sloty, domyślnie 256. Slot jest stały: `ShardKeys.slotOf` daje dla klucza ten sam slot niezależnie od liczby shardów i replik. Slot `s` należy do sharda `s % shards`, a każdy shard działa na jednej replice:
+Dane procesora dzielą się na sloty, domyślnie 256 albo tyle, ile procesor podaje w `defaultSlots`, np. partycje tematu w [procesorze Kafki](kafka.mdx#procesory-czytające-temat). Slot jest stały: `ShardKeys.slotOf` daje dla klucza ten sam slot niezależnie od liczby shardów i replik. Slot `s` należy do sharda `s % shards`, a każdy shard działa na jednej replice:
 
 - `round-robin`, domyślny, uruchamia shard `i` na replice `i % replicas`,
 - `range` uruchamia na każdej replice ciągły przedział shardów,

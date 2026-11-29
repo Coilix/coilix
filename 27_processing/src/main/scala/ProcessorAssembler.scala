@@ -91,7 +91,12 @@ private[processing] final class ProcessorAssembler(
   private def managed(component: ManagedComponent[ProcessorDefinition]): Either[ProcessingSetupError, ManagedProcessor] = {
     val definition = component.instance
     for {
-      resolved <- settings.of(definition.id).resolve(definition.id.name, definition.defaultShards, identity.replicaCount)
+      resolved <- settings.of(definition.id).resolve(
+                    definition.id.name,
+                    definition.defaultShards,
+                    definition.defaultSlots,
+                    identity.replicaCount
+                  )
       engine   <- engineOf(definition)
     } yield managedWith(component, resolved, engine)
   }
