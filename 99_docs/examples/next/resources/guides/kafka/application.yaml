@@ -5,6 +5,7 @@ coilix:
         bootstrap-servers: kafka-1:9092,kafka-2:9092
         consumer:
           max-poll-records: 200
+          removed-offsets: oldest
         commit:
           max-batch: 1000
           max-interval: 2s

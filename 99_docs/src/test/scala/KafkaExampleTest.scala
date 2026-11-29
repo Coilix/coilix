@@ -9,6 +9,7 @@ import dev.coilix.config.TypesafeConfigTree
 import dev.coilix.config.YamlConfigFormat
 import dev.coilix.kafka.KafkaClients
 import dev.coilix.kafka.KafkaSettings
+import dev.coilix.kafka.RemovedOffsets
 import dev.coilix.kafka.SecurityProtocol
 import java.nio.file.Paths
 import scala.concurrent.duration.DurationInt
@@ -28,10 +29,11 @@ class KafkaExampleTest extends munit.FunSuite {
     assertEquals(
       (
         clients("default").consumer.maxPollRecords,
+        clients("default").consumer.removedOffsets,
         clients("default").commit.maxInterval,
         clients("default").admin.replicationFactor
       ),
-      (200, 2.seconds, 3)
+      (200, RemovedOffsets.MoveToOldest, 2.seconds, 3)
     )
     assertEquals(
       (clients("telemetry").auth.securityProtocol, clients("telemetry").producer.linger),

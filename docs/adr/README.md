@@ -65,6 +65,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0058](0058-diagnostics-in-io.md) | Diagnostyka w `IO` | proponowana |
 | [0059](0059-kafka-module.md) | Moduł Kafki z nazwanymi klientami | proponowana |
 | [0060](0060-kafka-processors.md) | Procesory czytające Kafkę, partycje jako sloty | proponowana |
+| [0061](0061-kafka-removed-offsets.md) | Offsety usunięte przez retencję w module Kafki | proponowana |
 
 ## Nowa decyzja
 

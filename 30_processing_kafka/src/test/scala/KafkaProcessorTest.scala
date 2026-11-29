@@ -16,6 +16,7 @@ import dev.coilix.processing.Shard
 import dev.coilix.processing.SlotSet
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import munit.CatsEffectSuite
 import org.apache.kafka.clients.admin.RecordsToDelete
 import org.apache.kafka.common.TopicPartition
@@ -61,10 +62,18 @@ final class KafkaProcessorTest extends CatsEffectSuite {
         .publishAll(topic, (1 to 30).toList.map(i => s"key-$i" -> s"shipment-$i"))
         .map(_.groupMapReduce(confirmed => TopicPartition(topic.name, confirmed.partition))(_ => 1L)(_ + _))
 
-  private def removedBefore(admin: KafkaAdmin, partition: TopicPartition, offset: Long): IO[Unit] = {
-    val removal = admin.admin.deleteRecords(Map(partition -> RecordsToDelete.beforeOffset(offset)).asJava).all()
-    IO.fromCompletableFuture(IO(removal.toCompletionStage.toCompletableFuture)).void
-  }
+  private def removedBefore(admin: KafkaAdmin, partition: TopicPartition, offset: Long): IO[Unit] =
+    admin
+      .latestOffsets(Set(partition))
+      .map(_.getOrElse(partition, 0L) >= offset)
+      .ifM(
+        IO.fromCompletableFuture(IO(removal(admin, partition, offset))).void,
+        IO.sleep(20.millis) *> removedBefore(admin, partition, offset)
+      )
+
+  private def removal(admin: KafkaAdmin, partition: TopicPartition, offset: Long): CompletableFuture[Void] =
+    admin.admin.deleteRecords(Map(partition ->
+      RecordsToDelete.beforeOffset(offset)).asJava).all().toCompletionStage.toCompletableFuture
 
   private def awaitLoaded(loading: ShipmentLoading, count: Long): IO[Unit] =
     loading.loaded.get.map(_.size >= count).ifM(IO.unit, IO.sleep(20.millis) *> awaitLoaded(loading, count))

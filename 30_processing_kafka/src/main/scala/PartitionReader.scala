@@ -13,14 +13,14 @@ import fs2.Stream
 import fs2.kafka.CommittableConsumerRecord
 import fs2.kafka.CommittableOffset
 import fs2.kafka.KafkaConsumer
-import org.apache.kafka.common.TopicPartition
 import scala.collection.immutable.SortedSet
 
 /**
  * Reads the partitions of a topic that belong to a shard, through a flow whose offsets it commits.
  *
- * A partition whose committed offset the retention of the topic already removed starts at its oldest record (see
- * [[dev.coilix.processing.kafka.RetainedOffsets]]). The consumer stays open until the commits end: the stop signal of the shard only stops the fetching with `stopConsuming`,
+ * Before reading, the client applies `removed-offsets` of its consumer settings to the offsets of the group in the
+ * partitions of the shard (see [[dev.coilix.kafka.KafkaClient.prepareOffsets]]). The consumer stays open until the commits
+ * end: the stop signal of the shard only stops the fetching with `stopConsuming`,
  * so the records already fetched reach the flow and their offsets the commits before the consumer closes.
  */
 @Slf4s
@@ -46,7 +46,7 @@ private[kafka] case class PartitionReader[K, V](client: KafkaClient, topic: Kafk
   ): IO[Unit] =
     NonEmptySet.fromSet(SortedSet.from(partitions)).fold(idle(shard)) { assigned =>
       consumer.assign(topic.name, assigned) *>
-        RetainedOffsets(client.admin, group).recover(consumer, partitions.map(TopicPartition(topic.name, _)).toSet) *>
+        client.prepareOffsets(topic, group, partitions.toSet) *>
         logF.info(s"$shard reads partitions ${partitions.mkString(", ")} of ${topic.name}") *>
         consumed(consumer, shard, flow)
     }

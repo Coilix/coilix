@@ -25,6 +25,7 @@ class KafkaModuleTest extends CatsEffectSuite with CoilixIOSuite {
         "coilix.kafka.clients.telemetry.bootstrap-servers"         -> broker(),
         "coilix.kafka.clients.telemetry.client-id"                 -> "plant-7",
         "coilix.kafka.clients.telemetry.consumer.max-poll-records" -> "200",
+        "coilix.kafka.clients.telemetry.consumer.removed-offsets"  -> "reset",
         "coilix.kafka.clients.telemetry.commit.max-batch"          -> "1000",
         "coilix.kafka.clients.telemetry.auth.sasl-jaas-config"     -> "jaas"
       )
@@ -37,6 +38,10 @@ class KafkaModuleTest extends CatsEffectSuite with CoilixIOSuite {
         assertEquals(bean[KafkaClients].names, List("default", "telemetry"))
         assertEquals(telemetry.clientId, Some("plant-7"))
         assertEquals(telemetry.consumer.maxPollRecords, 200)
+        assertEquals(
+          (telemetry.consumer.removedOffsets, bean[KafkaSettings].clients("default").consumer.removedOffsets),
+          (RemovedOffsets.FollowReset, RemovedOffsets.MoveToOldest)
+        )
         assertEquals(telemetry.commit, KafkaCommitSettings(maxBatch = 1000))
         assertEquals(telemetry.auth.saslJaasConfig, Some(Secret("jaas")))
       }
