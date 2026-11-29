@@ -3,6 +3,7 @@ package dev.coilix.kafka
 import cats.data.NonEmptySet
 import cats.effect.IO
 import cats.effect.Resource
+import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import fs2.Pipe
 import fs2.Stream
@@ -17,6 +18,7 @@ import fs2.kafka.ProducerRecords
 import fs2.kafka.ProducerSettings
 import fs2.kafka.commitBatchWithin
 import org.apache.kafka.clients.producer.RecordMetadata
+import org.apache.kafka.common.TopicPartition
 
 /**
  * One Kafka cluster: publishing to its topics, reading them with consumer groups and committing what was read.
@@ -33,6 +35,10 @@ import org.apache.kafka.clients.producer.RecordMetadata
  *   .evalMap(record => invoices.create(record.record.value).as(record.offset))
  *   .through(client.commits)
  * ```
+ *
+ * Before a group reads, the client applies `removed-offsets` of its consumer settings: by default a committed offset that
+ * the retention of the topic already removed moves to the oldest record still kept (see
+ * [[dev.coilix.kafka.KafkaClient.prepareOffsets]]).
  *
  * Clients are created from `coilix.kafka.clients` and found in [[dev.coilix.kafka.KafkaClients]].
  *
@@ -71,7 +77,8 @@ case class KafkaClient(
    * A record that the codecs of the topic cannot decode fails the stream with a [[dev.coilix.kafka.RecordDecodingException]].
    */
   def subscribe[K, V](topic: KafkaTopic[K, V], group: String): Stream[IO, CommittableConsumerRecord[IO, K, V]] =
-    consumerStream(topic, group).evalTap(_.subscribeTo(topic.name)).flatMap(_.records)
+    Stream.exec(prepareOffsets(topic, group)) ++
+      consumerStream(topic, group).evalTap(_.subscribeTo(topic.name)).flatMap(_.records)
 
   /**
    * Reads the given partitions of the topic, without the balancing of the group, which still keeps the committed offsets.
@@ -83,7 +90,28 @@ case class KafkaClient(
     partitions: Set[Int]
   ): Stream[IO, CommittableConsumerRecord[IO, K, V]] =
     NonEmptySet.fromSet(scala.collection.immutable.SortedSet.from(partitions)).fold(noPartitions(topic, group)) { assigned =>
-      consumerStream(topic, group).evalTap(_.assign(topic.name, assigned)).flatMap(_.records)
+      Stream.exec(prepareOffsets(topic, group, partitions)) ++
+        consumerStream(topic, group).evalTap(_.assign(topic.name, assigned)).flatMap(_.records)
+    }
+
+  /**
+   * Applies `removed-offsets` of the consumer settings to the committed offsets of the group in every partition of the topic.
+   * [[dev.coilix.kafka.KafkaClient.subscribe]] calls it before it joins the group.
+   */
+  def prepareOffsets(topic: KafkaTopic[?, ?], group: String): IO[Unit] =
+    admin.partitionsOf(topic.name).flatMap(partitions => prepareOffsets(topic, group, partitions.map(_.partition)))
+
+  /**
+   * Applies `removed-offsets` of the consumer settings to the committed offsets of the group in the given partitions, before
+   * the group reads them: with [[dev.coilix.kafka.RemovedOffsets.MoveToOldest]] the offsets that the retention removed move to
+   * the oldest record still kept. [[dev.coilix.kafka.KafkaClient.assign]] calls it for its partitions, and a reader built on
+   * [[dev.coilix.kafka.KafkaClient.consumer]] calls it before it reads. Moving needs a group without active members, so a
+   * failure, such as another member of the group already reading, leaves the offsets with a warning in the log.
+   */
+  def prepareOffsets(topic: KafkaTopic[?, ?], group: String, partitions: Set[Int]): IO[Unit] =
+    settings.consumer.removedOffsets match {
+      case RemovedOffsets.MoveToOldest => moveRemovedOffsets(topic, group, partitions)
+      case RemovedOffsets.FollowReset  => IO.unit
     }
 
   /** A consumer of the topic in the group, closed with the resource, for work the streams above do not cover. */
@@ -93,6 +121,22 @@ case class KafkaClient(
   /** Commits the offsets in batches by the `commit` settings of the client, emitting nothing. */
   def commits: Pipe[IO, CommittableOffset[IO], Unit] =
     commitBatchWithin[IO](settings.commit.maxBatch, settings.commit.maxInterval)
+
+  private def moveRemovedOffsets(topic: KafkaTopic[?, ?], group: String, partitions: Set[Int]): IO[Unit] =
+    admin
+      .moveRemovedOffsets(group, partitions.map(TopicPartition(topic.name, _)))
+      .flatMap(warnIfMoved(topic, group, _))
+      .handleErrorWith(failure =>
+        logF.warn(s"Group $group kept its offsets in topic ${topic.name} on Kafka client $name: ${failure.getMessage}")
+      )
+
+  private def warnIfMoved(topic: KafkaTopic[?, ?], group: String, moved: Map[TopicPartition, Long]): IO[Unit] =
+    logF
+      .warn(
+        s"The retention of topic ${topic.name} removed the committed offsets of group $group in partitions " +
+          s"${moved.keys.map(_.partition).toList.sorted.mkString(", ")}; the group starts them at the oldest records kept"
+      )
+      .whenA(moved.nonEmpty)
 
   private def record[K, V](topic: KafkaTopic[K, V])(entry: (K, V)): ProducerRecord[Array[Byte], Array[Byte]] =
     ProducerRecord(topic.name, topic.keys.encode(entry._1), topic.values.encode(entry._2))

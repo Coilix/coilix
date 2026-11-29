@@ -24,6 +24,20 @@ class KafkaClientTest extends CatsEffectSuite {
     KafkaClient.resource(KafkaClients.Default, settings)
   }
 
+  private def removalAware(reset: OffsetReset, removed: RemovedOffsets): Resource[IO, KafkaClient] =
+    KafkaClient.resource(
+      KafkaClients.Default,
+      KafkaClientSettings(broker(), consumer = KafkaConsumerSettings(offsetReset = reset, removedOffsets = removed))
+    )
+
+  private def retained(kafka: KafkaClient, orders: KafkaTopic[String, String]): IO[TopicPartition] = {
+    val partition = TopicPartition(orders.name, 0)
+    kafka.admin.createTopics(List(orders)) *>
+      kafka.publishAll(orders, (1 to 10).toList.map(i => s"key-$i" -> s"order-$i")) *>
+      kafka.admin.alterOffsets("invoicing", Map(partition -> 2L)) *>
+      KafkaBroker.removeBefore(kafka.admin, partition, 6L).as(partition)
+  }
+
   private def topic(partitions: Int = 1): KafkaTopic[String, String] =
     KafkaTopic(KafkaBroker.uniqueName("orders"), settings = TopicSettings(partitions = partitions))
 
@@ -59,6 +73,27 @@ class KafkaClientTest extends CatsEffectSuite {
         _    <- kafka.admin.alterOffsets("invoicing", Map(TopicPartition(orders.name, 0) -> 1L))
         read <- kafka.subscribe(orders, "invoicing").take(1).compile.toList
       } yield assertEquals(read.map(_.record.value), List("new"))
+    }
+  }
+
+  test("starts a group at the oldest kept record when the retention removed its committed offset") {
+    val orders = topic()
+    removalAware(OffsetReset.Latest, RemovedOffsets.MoveToOldest).use { kafka =>
+      for {
+        _    <- retained(kafka, orders)
+        read <- kafka.subscribe(orders, "invoicing").take(4).compile.toList
+      } yield assertEquals(read.map(_.record.value), (7 to 10).toList.map(i => s"order-$i"))
+    }
+  }
+
+  test("leaves a removed committed offset to offset-reset when removed-offsets is reset") {
+    val orders = topic()
+    removalAware(OffsetReset.Latest, RemovedOffsets.FollowReset).use { kafka =>
+      for {
+        partition <- retained(kafka, orders)
+        _         <- kafka.prepareOffsets(orders, "invoicing")
+        committed <- kafka.admin.committedOffsets("invoicing", Set(partition))
+      } yield assertEquals(committed, Map(partition -> 2L))
     }
   }
 

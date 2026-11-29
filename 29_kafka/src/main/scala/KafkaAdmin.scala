@@ -80,6 +80,20 @@ case class KafkaAdmin(client: String, settings: KafkaAdminSettings, admin: Admin
         logF.info(s"Set ${offsets.size} offsets of group $group on Kafka client $client: ${describe(offsets)}")
     }
 
+  /**
+   * Moves the committed offsets of the group that the retention of the topic already removed to the oldest record still kept
+   * in their partitions, and returns the moved ones. Partitions without a committed offset stay as they are. Like
+   * [[dev.coilix.kafka.KafkaAdmin.alterOffsets]], it needs a group without active members.
+   */
+  def moveRemovedOffsets(group: String, partitions: Set[TopicPartition]): IO[Map[TopicPartition, Long]] =
+    removedOffsets(group, partitions).flatTap(alterOffsets(group, _))
+
+  /** The committed offsets of the group that the retention removed, each with the oldest offset still kept in its partition. */
+  def removedOffsets(group: String, partitions: Set[TopicPartition]): IO[Map[TopicPartition, Long]] =
+    (committedOffsets(group, partitions), earliestOffsets(partitions)).mapN { (committed, earliest) =>
+      committed.flatMap((partition, offset) => earliest.get(partition).filter(offset < _).map(partition -> _))
+    }
+
   /** Deletes the consumer groups; a group that still has members is left with a message in the log. */
   def deleteGroups(groups: List[String]): IO[Unit] =
     groups.traverse_(deleteGroup)

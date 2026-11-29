@@ -51,6 +51,8 @@ Kodeki dla `String`, `Array[Byte]`, `Int`, `Long` i `UUID` są gotowe. Inny typ 
 
 Zatwierdzanie działa, dopóki strumień czyta. Taki strumień kończ za `commits`, a nie przed nim, bo zakończenie czytania zamyka konsumenta, gdy offsety jeszcze czekają na swoją paczkę.
 
+Grupa, która nie czytała partycji dłużej niż retencja tematu, ma zatwierdzony offset, którego broker już nie ma. Kafka poszłaby wtedy za `consumer.offset-reset`, a przy `latest` pominęłaby rekordy, które jeszcze są. Domyślnie (`consumer.removed-offsets: oldest`) `subscribe` i `assign` najpierw przesuwają takie offsety na najstarszy zachowany rekord i logują ostrzeżenie, więc giną tylko rekordy usunięte; `removed-offsets: reset` zostawia je `offset-reset`. Czytnik zbudowany na `consumer` woła `prepareOffsets` przed czytaniem. Przesunięcie offsetów wymaga grupy bez aktywnych członków, więc gdy czyta już inny członek, offsety zostają bez zmian, z ostrzeżeniem.
+
 ## Kilka klastrów
 
 Komponent, który pracuje z jednym klastrem, może wstrzyknąć jego klienta. Zadeklaruj bean nazwany jak klient, a `@Qualifier` go znajdzie:
@@ -73,11 +75,11 @@ libraryDependencies += "dev.coilix" %% "coilix-processing-kafka" % "<version>"
 
 Partycje tematu są slotami procesora: partycja `p` należy do sharda `p % shards`, a każdy shard czyta swoje partycje bez równoważenia grupy konsumentów. Partycje przechodzą między replikami razem z shardami, według przydziału procesora. Grupa, domyślnie nazwa procesora, przechowuje tylko zatwierdzone offsety, więc shard po restarcie czyta dalej od nich. Liczba slotów to domyślnie liczba partycji w `TopicSettings` tematu. Gdy temat ma na brokerach inną liczbę partycji, shardy i tak czytają wszystkie, a w logu pojawia się ostrzeżenie.
 
-Coilix zatwierdza offsety emitowane przez przepływ paczkami według ustawień `commit` klienta. Zatrzymanie sharda kończy pobieranie z Kafki, a rekordy już pobrane przechodzą dalej przez przepływ: czekająca paczka zostaje zapisana, a jej offsety zatwierdzone, zanim konsument się zamknie. Tak jak w `StreamProcessor`, przepływ ma na zakończenie `drain-timeout` procesora. Shard bez partycji, bo procesor ma więcej shardów niż temat partycji, czeka na zatrzymanie.
+Coilix zatwierdza offsety emitowane przez przepływ paczkami według ustawień `commit` klienta. Zatrzymanie sharda kończy pobieranie z Kafki, a rekordy już pobrane przechodzą dalej przez przepływ: czekająca paczka zostaje zapisana, a jej offsety zatwierdzone, zanim konsument się zamknie. Tak jak w `StreamProcessor`, przepływ ma na zakończenie `drain-timeout` procesora. Shard bez partycji, bo procesor ma więcej shardów niż temat partycji, czeka na zatrzymanie. Przed czytaniem shard stosuje do swoich partycji `consumer.removed-offsets` klienta, tak jak `assign`.
 
 ## Klient administracyjny
 
-Każdy klient ma klienta administracyjnego, `client.admin`. `createTopics` tworzy tematy, których jeszcze nie ma, z ich `TopicSettings`, współczynnikiem replikacji i `min.insync.replicas` klienta. `partitionsOf`, `earliestOffsets`, `latestOffsets` i `committedOffsets` czytają stan tematów i grup, `alterOffsets` przesuwa offsety grupy bez członków, a `deleteGroups` usuwa stare grupy. Brakujący temat nie ma partycji, a brakująca grupa offsetów. Każda operacja czeka najwyżej `admin.timeout`, a operacja wolniejsza niż `admin.warn-if-slower-than` trafia do logu jako ostrzeżenie.
+Każdy klient ma klienta administracyjnego, `client.admin`. `createTopics` tworzy tematy, których jeszcze nie ma, z ich `TopicSettings`, współczynnikiem replikacji i `min.insync.replicas` klienta. `partitionsOf`, `earliestOffsets`, `latestOffsets` i `committedOffsets` czytają stan tematów i grup, `alterOffsets` przesuwa offsety grupy bez członków, `removedOffsets` i `moveRemovedOffsets` znajdują i przesuwają offsety usunięte przez retencję, a `deleteGroups` usuwa stare grupy. Brakujący temat nie ma partycji, a brakująca grupa offsetów. Każda operacja czeka najwyżej `admin.timeout`, a operacja wolniejsza niż `admin.warn-if-slower-than` trafia do logu jako ostrzeżenie.
 
 ## Zamykanie
 

@@ -3,7 +3,10 @@ package dev.coilix.kafka
 import dev.coilix.annotation.EnumName
 import dev.coilix.annotation.Enumerated
 
-/** Where a consumer group without a committed offset, or with an offset removed by retention, starts reading a partition. */
+/**
+ * Where a consumer group without a committed offset starts reading a partition, and with an offset removed by retention when
+ * `removed-offsets` is [[dev.coilix.kafka.RemovedOffsets.FollowReset]].
+ */
 @Enumerated(ignoreCase = true)
 enum OffsetReset(val kafkaName: String) {
 

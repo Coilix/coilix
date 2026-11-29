@@ -33,4 +33,4 @@ Flowy bulldozera czytają Kafkę shardami: `selectedPartitionsCommittable` liczy
 - `EntityChangeEventLoadingFlow` bulldozera zapisuje się jako `KafkaProcessor` z `groupWithin(50, 5.seconds)`, zapisem paczki i emisją jej offsetów (przykład `OrderArchiving` w przewodniku Kafki).
 - Liczba shardów procesora Kafki nie może przekroczyć liczby slotów, czyli partycji z `TopicSettings`, chyba że config ustawi więcej slotów.
 - Partycje dodane do tematu w trakcie działania shard zobaczy po restarcie.
-- Odzyskiwanie offsetów przed startem (`KafkaRecoveryService` bulldozera) przyjdzie w `prepare` w kroku 5, część 3.
+- Odzyskiwanie offsetów usuniętych przez retencję (`KafkaRecoveryService` bulldozera) jest w module Kafki dla każdej drogi czytania, także dla shardów (ADR 0061).

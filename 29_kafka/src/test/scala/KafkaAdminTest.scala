@@ -65,6 +65,29 @@ class KafkaAdminTest extends CatsEffectSuite {
     }
   }
 
+  private def published(kafka: KafkaClient, records: Int): IO[TopicPartition] = {
+    val readings = topic(partitions = 1)
+    kafka.admin.createTopics(List(readings)) *>
+      kafka.publishAll(readings, (1 to records).toList.map(i => s"key-$i" -> s"reading-$i")).as(TopicPartition(readings.name, 0))
+  }
+
+  test("moves only the committed offsets that the retention removed to the oldest kept record") {
+    client.use { kafka =>
+      for {
+        removed   <- published(kafka, records = 10)
+        ahead     <- published(kafka, records = 10)
+        unread    <- published(kafka, records = 10)
+        _         <- kafka.admin.alterOffsets("metering", Map(removed -> 2L, ahead -> 7L))
+        _         <- KafkaBroker.removeBefore(kafka.admin, removed, 6L) *> KafkaBroker.removeBefore(kafka.admin, ahead, 4L)
+        moved     <- kafka.admin.moveRemovedOffsets("metering", Set(removed, ahead, unread))
+        committed <- kafka.admin.committedOffsets("metering", Set(removed, ahead, unread))
+      } yield {
+        assertEquals(moved, Map(removed -> 6L))
+        assertEquals(committed, Map(removed -> 6L, ahead -> 7L))
+      }
+    }
+  }
+
   test("gives no offsets of a group without commits and ignores empty requests") {
     client.use { kafka =>
       for {

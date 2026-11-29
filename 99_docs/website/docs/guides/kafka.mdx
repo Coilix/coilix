@@ -51,6 +51,8 @@ Codecs for `String`, `Array[Byte]`, `Int`, `Long` and `UUID` are given. Another 
 
 The commits run while the stream reads. End such a stream after `commits`, not before it, because ending the reading closes the consumer while offsets still wait for their batch.
 
+A group that did not read a partition for longer than the retention of the topic has a committed offset the broker already removed. Kafka would then follow `consumer.offset-reset`, which with `latest` skips the records still kept. By default (`consumer.removed-offsets: oldest`) `subscribe` and `assign` first move such offsets to the oldest kept record and log a warning, so only the removed records are lost; `removed-offsets: reset` leaves them to `offset-reset`. A reader built on `consumer` calls `prepareOffsets` before it reads. Moving offsets needs a group without active members, so when another member already reads, the offsets stay as they are, with a warning.
+
 ## Several clusters
 
 A component that works with one cluster can inject its client. Declare a bean named like the client, and `@Qualifier` finds it:
@@ -73,11 +75,11 @@ libraryDependencies += "dev.coilix" %% "coilix-processing-kafka" % "<version>"
 
 The partitions of the topic are the slots of the processor: partition `p` belongs to shard `p % shards`, and each shard reads its partitions without the balancing of the consumer group. The partitions move between replicas with the shards, by the assignment of the processor. The group, by default the name of the processor, only keeps the committed offsets, so a restarted shard goes on after them. The number of slots is by default the number of partitions in the `TopicSettings` of the topic; when the topic has another number on the brokers, the shards still read every partition and a warning is logged.
 
-Coilix commits the offsets the flow emits in batches by the `commit` settings of the client. Stopping a shard stops the fetching from Kafka, while the records already fetched go on through the flow, a waiting batch is saved, and its offsets are committed before the consumer closes. Like a `StreamProcessor`, the flow has `drain-timeout` of the processor to end. A shard that owns no partition, because the processor has more shards than the topic has partitions, waits until it stops.
+Coilix commits the offsets the flow emits in batches by the `commit` settings of the client. Stopping a shard stops the fetching from Kafka, while the records already fetched go on through the flow, a waiting batch is saved, and its offsets are committed before the consumer closes. Like a `StreamProcessor`, the flow has `drain-timeout` of the processor to end. A shard that owns no partition, because the processor has more shards than the topic has partitions, waits until it stops. Before reading, a shard applies `consumer.removed-offsets` of the client to its partitions, like `assign`.
 
 ## Admin client
 
-Every client has an admin client, `client.admin`. `createTopics` creates the topics that do not exist yet with their `TopicSettings`, the replication factor and `min.insync.replicas` of the client. `partitionsOf`, `earliestOffsets`, `latestOffsets` and `committedOffsets` read the state of topics and groups, `alterOffsets` moves the offsets of a group without members and `deleteGroups` removes old groups. A missing topic gives no partitions and a missing group no offsets. Each operation waits at most `admin.timeout`, and an operation slower than `admin.warn-if-slower-than` is logged as a warning.
+Every client has an admin client, `client.admin`. `createTopics` creates the topics that do not exist yet with their `TopicSettings`, the replication factor and `min.insync.replicas` of the client. `partitionsOf`, `earliestOffsets`, `latestOffsets` and `committedOffsets` read the state of topics and groups, `alterOffsets` moves the offsets of a group without members, `removedOffsets` and `moveRemovedOffsets` find and move the offsets that the retention removed, and `deleteGroups` removes old groups. A missing topic gives no partitions and a missing group no offsets. Each operation waits at most `admin.timeout`, and an operation slower than `admin.warn-if-slower-than` is logged as a warning.
 
 ## Closing
 

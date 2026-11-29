@@ -8,6 +8,9 @@ import scala.concurrent.duration.FiniteDuration
  *
  * @param offsetReset
  *   where a group without a committed offset starts reading
+ * @param removedOffsets
+ *   what a group does with a committed offset that the retention of the topic removed, by default moves it to the oldest
+ *   record still kept
  * @param maxPollRecords
  *   the most records one poll returns
  * @param sessionTimeout
@@ -27,6 +30,7 @@ import scala.concurrent.duration.FiniteDuration
  */
 case class KafkaConsumerSettings(
   offsetReset:       OffsetReset            = OffsetReset.Earliest,
+  removedOffsets:    RemovedOffsets         = RemovedOffsets.MoveToOldest,
   maxPollRecords:    Int                    = 500,
   sessionTimeout:    Option[FiniteDuration] = None,
   heartbeatInterval: Option[FiniteDuration] = None,
@@ -37,7 +41,10 @@ case class KafkaConsumerSettings(
   properties:        Map[String, String]    = Map.empty
 ) {
 
-  /** The Kafka properties of these settings, without the poll interval and the close timeout, which belong to fs2-kafka. */
+  /**
+   * The Kafka properties of these settings, without the poll interval, the close timeout and the handling of removed
+   * offsets, which belong to Coilix and fs2-kafka.
+   */
   def kafkaProperties: Map[String, String] =
     Map("auto.offset.reset" -> offsetReset.kafkaName, "max.poll.records" -> maxPollRecords.toString) ++ List(
       sessionTimeout.map("session.timeout.ms" -> _.toMillis.toString),
