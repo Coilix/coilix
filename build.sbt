@@ -282,6 +282,18 @@ lazy val kafka = slf4sModule("kafka", "29_kafka", "dev.coilix.kafka")
     Test / parallelExecution := false
   )
 
+lazy val processingKafka = slf4sModule("processing-kafka", "30_processing_kafka", "dev.coilix.processing.kafka")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(processing, kafka, testkit % Test)
+  .settings(featureGroup("kafka"))
+  .settings(
+    description              :=
+      "Background processors of Coilix that read Kafka topics: the partitions are the slots of the shards, and a stopping shard commits what it read before its consumer closes",
+    libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.embeddedKafka % Test),
+    Test / fork              := true,
+    Test / parallelExecution := false
+  )
+
 lazy val security = slf4sModule("security", "22_security", "dev.coilix.security")
   .dependsOn(context)
   .settings(featureGroup("security"))
@@ -307,7 +319,7 @@ lazy val testkit = slf4sModule("testkit", "16_testkit", "dev.coilix.testkit")
   )
 
 lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
-  .dependsOn(boot, cluster, processing, logging, kafka, testkit % Test)
+  .dependsOn(boot, cluster, processing, logging, kafka, processingKafka, testkit % Test)
   .settings(unpublished)
   .settings(
     coverageEnabled          := false,
@@ -331,7 +343,7 @@ def javadocMapping(line: String): String =
   s"-external-mappings:dev[.]coilix[.]annotation.*::javadoc::https://docs.coilix.dev/api/$line/javadoc/"
 
 lazy val docs = slf4sModule("docs", "99_docs", "com.example")
-  .dependsOn(boot, cluster, processing, logging, kafka, testkit % Test)
+  .dependsOn(boot, cluster, processing, logging, kafka, processingKafka, testkit % Test)
   .settings(unpublished)
   .settings(
     description                                        := "Compiled examples and the combined API documentation of the Coilix documentation site",
@@ -360,7 +372,8 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (testkit / Compile / tastyFiles).value,
         (processing / Compile / tastyFiles).value,
         (logging / Compile / tastyFiles).value,
-        (kafka / Compile / tastyFiles).value
+        (kafka / Compile / tastyFiles).value,
+        (processingKafka / Compile / tastyFiles).value
       ).flatten
     ),
     Compile / doc / dependencyClasspath ++= (slf4sPlugin / Compile / dependencyClasspath).value,
@@ -393,6 +406,7 @@ lazy val modules: Seq[ProjectReference] =
     processing,
     logging,
     kafka,
+    processingKafka,
     boot,
     testkit,
     demo,

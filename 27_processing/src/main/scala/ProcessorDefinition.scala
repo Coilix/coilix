@@ -7,7 +7,8 @@ import cats.effect.IO
  *
  * A processor class has the `@Processor` annotation and extends one of the styles, such as
  * [[dev.coilix.processing.IOProcessor]]. The number of shards comes from `coilix.processors.<name>.shards`, and
- * [[dev.coilix.processing.ProcessorDefinition.defaultShards]] is used when the configuration has none.
+ * [[dev.coilix.processing.ProcessorDefinition.defaultShards]] is used when the configuration has none; the number of slots
+ * likewise comes from `coilix.processors.<name>.slots` or [[dev.coilix.processing.ProcessorDefinition.defaultSlots]].
  */
 trait ProcessorDefinition {
 
@@ -16,6 +17,13 @@ trait ProcessorDefinition {
 
   /** The number of shards when the configuration sets none. */
   def defaultShards: Int = 1
+
+  /**
+   * The number of slots when the configuration sets none, by default
+   * [[dev.coilix.processing.ProcessorSettings.defaultSlots]]. A processor whose data has fixed parts, such as the partitions of
+   * a topic, gives their number.
+   */
+  def defaultSlots: Int = ProcessorSettings.defaultSlots
 
   /**
    * Runs before every start of the shard's work, including restarts, for example to restore offsets. A failure here is

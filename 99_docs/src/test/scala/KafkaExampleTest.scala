@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.kafka.OrderArchive
+import com.example.kafka.OrderArchiving
 import com.example.kafka.ShopTopics
 import dev.coilix.config.ConfigError.orThrow
 import dev.coilix.config.Environment
@@ -39,5 +41,10 @@ class KafkaExampleTest extends munit.FunSuite {
 
   test("the topics of the guide name the clients of their clusters") {
     assertEquals(List(ShopTopics.orders, ShopTopics.readings).map(_.client), List("default", "telemetry"))
+  }
+
+  test("the archiving processor reads the six partitions of the orders as its slots in its own group") {
+    val archiving = OrderArchiving(KafkaClients(Map.empty), OrderArchive())
+    assertEquals((archiving.defaultSlots, archiving.group), (6, "order-archiving"))
   }
 }

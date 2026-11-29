@@ -106,7 +106,11 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       assertEquals(bean[FaultLedger].faults, Map(vin -> List("P0301", "P0420", "C0035"), Vin("TMBJJ7NE8J0000002") -> Nil))
       assertEquals(
         processors.topology.processors.map(processor => (processor.id, processor.shards.map(_.shard))),
-        List((WorkshopProcessor.FaultCodeExport, List(0, 1)), (WorkshopProcessor.VehicleCheckIn, List(0)))
+        List(
+          (WorkshopProcessor.FaultCodeExport, List(0, 1)),
+          (WorkshopProcessor.PartsDeskIntake, List(0)),
+          (WorkshopProcessor.VehicleCheckIn, List(0))
+        )
       )
       assertEquals((beanOption[FaultCodeExport], shards), (None, "0 Completed, 1 Completed"))
     }

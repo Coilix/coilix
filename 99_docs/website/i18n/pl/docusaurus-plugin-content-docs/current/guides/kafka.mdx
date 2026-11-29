@@ -11,6 +11,7 @@ import ShopTopics from '!!raw-loader!@examples/scala/kafka/ShopTopics.scala';
 import OrderInvoicing from '!!raw-loader!@examples/scala/kafka/OrderInvoicing.scala';
 import TelemetryKafka from '!!raw-loader!@examples/scala/kafka/TelemetryKafka.scala';
 import PlantMonitor from '!!raw-loader!@examples/scala/kafka/PlantMonitor.scala';
+import OrderArchiving from '!!raw-loader!@examples/scala/kafka/OrderArchiving.scala';
 
 Ta strona pokazuje, jak aplikacja Coilix pracuje z Kafką. Moduł `coilix-kafka` daje jednego klienta na klaster, każdy z producentem, konsumentami i klientem administracyjnym, wszystko na fs2-kafka i `IO`. Aplikacja, która rozmawia z kilkoma klastrami, konfiguruje kilku klientów i wybiera ich po nazwie.
 
@@ -59,6 +60,20 @@ Komponent, który pracuje z jednym klastrem, może wstrzyknąć jego klienta. Za
 <CodeBlock language="scala" title="PlantMonitor.scala">{PlantMonitor}</CodeBlock>
 
 `KafkaClients.client` rzuca `NoSuchKafkaClientException` z nazwami skonfigurowanych klientów, gdy klienta brakuje, a `find` zwraca `Option` dla kodu, który działa bez Kafki.
+
+## Procesory czytające temat
+
+Moduł `coilix-processing-kafka` łączy Kafkę z [procesorami tła](background-processors.mdx). Procesor, który rozszerza `KafkaProcessor[K, V]`, wskazuje swój `topic` i daje `flow`, który przetwarza rekordy i emituje offsety przetworzonych:
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-processing-kafka" % "<version>"
+```
+
+<CodeBlock language="scala" title="OrderArchiving.scala">{OrderArchiving}</CodeBlock>
+
+Partycje tematu są slotami procesora: partycja `p` należy do sharda `p % shards`, a każdy shard czyta swoje partycje bez równoważenia grupy konsumentów. Partycje przechodzą między replikami razem z shardami, według przydziału procesora. Grupa, domyślnie nazwa procesora, przechowuje tylko zatwierdzone offsety, więc shard po restarcie czyta dalej od nich. Liczba slotów to domyślnie liczba partycji w `TopicSettings` tematu. Gdy temat ma na brokerach inną liczbę partycji, shardy i tak czytają wszystkie, a w logu pojawia się ostrzeżenie.
+
+Coilix zatwierdza offsety emitowane przez przepływ paczkami według ustawień `commit` klienta. Zatrzymanie sharda kończy pobieranie z Kafki, a rekordy już pobrane przechodzą dalej przez przepływ: czekająca paczka zostaje zapisana, a jej offsety zatwierdzone, zanim konsument się zamknie. Tak jak w `StreamProcessor`, przepływ ma na zakończenie `drain-timeout` procesora. Shard bez partycji, bo procesor ma więcej shardów niż temat partycji, czeka na zatrzymanie.
 
 ## Klient administracyjny
 

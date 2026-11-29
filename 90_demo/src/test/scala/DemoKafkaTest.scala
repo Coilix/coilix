@@ -4,11 +4,13 @@ import cats.effect.IO
 import cats.effect.Resource
 import dev.coilix.demo.workshop.CheckInFeed
 import dev.coilix.demo.workshop.CheckInLog
+import dev.coilix.demo.workshop.PartsDesk
 import dev.coilix.demo.workshop.WorkshopProcessor
 import dev.coilix.demo.workshop.WorkshopTopics
 import dev.coilix.kafka.KafkaClients
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
+import dev.coilix.processing.WorkerState
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
@@ -60,6 +62,24 @@ final class DemoKafkaTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  test("queues the announced vehicles at the parts desk through the Kafka processor") {
+    setup.withProperties("coilix.processors.parts-desk-intake.enabled" -> "true").useIO {
+      for {
+        _      <- arrivals(bean[CheckInLog])
+        _      <- ProcessorError.raised(bean[ProcessorManager].stop(WorkshopProcessor.VehicleCheckIn))
+        queued <- queuedFleet(bean[PartsDesk])
+      } yield assertEquals(queued, fleet)
+    }
+  }
+
+  test("keeps the Kafka processor of the parts desk stopped unless the demo runs with Kafka") {
+    CoilixTestSetup.forApplication[DemoApplication.type].withIORuntime(munitIORuntime).useIO {
+      ProcessorError
+        .raised(bean[ProcessorManager].status(WorkshopProcessor.PartsDeskIntake))
+        .map(status => assert(status.all(WorkerState.Stopped), status.toString))
+    }
+  }
+
   test("announces nothing without a Kafka client") {
     CoilixTestSetup.forApplication[DemoApplication.type].withIORuntime(munitIORuntime).useIO {
       bean[CheckInFeed].announce(bean[CheckInLog].arrivals).map(_ => assertEquals(bean[KafkaClients].names, Nil))
@@ -70,4 +90,9 @@ final class DemoKafkaTest extends CatsEffectSuite with CoilixIOSuite {
 
   private def arrivals(checkIns: CheckInLog): IO[Unit] =
     IO(checkIns.arrivals.size == 2).flatMap(done => if (done) IO.unit else IO.sleep(10.millis) *> arrivals(checkIns))
+
+  private def queuedFleet(desk: PartsDesk): IO[Set[String]] =
+    IO(desk.queue.map(_.value).toSet).flatMap(queued =>
+      if (queued == fleet) IO.pure(queued) else IO.sleep(20.millis) *> queuedFleet(desk)
+    )
 }

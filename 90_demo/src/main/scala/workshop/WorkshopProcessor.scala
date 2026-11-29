@@ -14,4 +14,10 @@ object WorkshopProcessor {
 
   /** Checks in the vehicles of the fleet as a stream, configured under `coilix.processors.vehicle-check-in`. */
   case object VehicleCheckIn extends WorkshopProcessor
+
+  /**
+   * Reads the announced check-ins from Kafka for the parts desk, configured under `coilix.processors.parts-desk-intake` and
+   * disabled unless the demo runs with Kafka.
+   */
+  case object PartsDeskIntake extends WorkshopProcessor
 }
