@@ -1,8 +1,8 @@
 package dev.coilix.context
 
 import cats.effect.IO
-import cats.effect.Resource
 import cats.effect.unsafe.IORuntime
+import dev.coilix.common.ResourceIO
 
 /**
  * The only place where Coilix runs `IO` outside a fiber: for code that has no fiber to run it on, such as
@@ -18,7 +18,7 @@ object SynchronousLifecycle {
    * @return
    *   the context, started; `close()` releases it
    */
-  def started(context: Resource[IO, ConfigurableApplicationContext]): ConfigurableApplicationContext =
+  def started(context: ResourceIO[ConfigurableApplicationContext]): ConfigurableApplicationContext =
     opened(context.evalTap(_.start))
 
   /**
@@ -26,7 +26,7 @@ object SynchronousLifecycle {
    * it must do no more than [[dev.coilix.context.ConfigurableApplicationContext.shutdown]], which `close()` of the context does.
    * A failure of the resource is rethrown after the resource has released what it opened.
    */
-  def opened(context: Resource[IO, ConfigurableApplicationContext]): ConfigurableApplicationContext =
+  def opened(context: ResourceIO[ConfigurableApplicationContext]): ConfigurableApplicationContext =
     context.allocated.map(_._1).unsafeRunSync()(using IORuntime.global)
 
   /**

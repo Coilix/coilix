@@ -29,6 +29,11 @@ final class CatsEffectTest extends munit.FunSuite with CoilixContextOps {
     assertEquals((size, cache.size), (2, 0))
   }
 
+  test("a ServiceLifecycle bean starts with the application and stops when it closes") {
+    val (rates, polish) = setup.use((bean[ShippingRates], bean[ShippingRates].rateTo("PL")))
+    assertEquals((polish, rates.rateTo("PL")), (Some(BigDecimal(15)), None))
+  }
+
   test("an IO runner runs with the other runners") {
     assertEquals(setup.withRunners.use(bean[PriceCheck].checkedProducts), 2)
   }

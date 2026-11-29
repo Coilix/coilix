@@ -1,9 +1,8 @@
 package dev.coilix.events
 
-import cats.effect.IO
-import cats.effect.Resource
 import dev.coilix.annotation.Bean
 import dev.coilix.annotation.Configuration
+import dev.coilix.common.ResourceIO
 import dev.coilix.config.Environment
 import dev.coilix.context.ApplicationContext
 
@@ -21,7 +20,7 @@ final class EventsConfiguration {
 
   /** The in-memory event bus, injected as [[dev.coilix.events.EventPublisher]] or [[dev.coilix.events.EventBus]]. */
   @Bean
-  def eventBus(settings: EventsSettings): Resource[IO, DefaultEventBus] =
+  def eventBus(settings: EventsSettings): ResourceIO[DefaultEventBus] =
     DefaultEventBus.resource(settings)
 
   /** Publishes [[dev.coilix.events.ContextClosing]] when the context starts closing. */

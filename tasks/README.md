@@ -39,7 +39,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00033 | [Logowanie: logF i backend z poziomami z configu](COILIX-00033_logging.md) | najwyższy | w trakcie: kroki 1 i 2 (ADR 0046, `logF` z `@Slf4s`, moduł `logging`), dalej krok 3: `logF` w `coilix-intellij` |
 | COILIX-00034 | [Komunikaty błędów z kluczem i moduł tłumaczeń w rdzeniu](COILIX-00034_translatable_messages.md) | wysoki | do zrobienia: zapisane jako usprawnienie na przyszłość (uwaga opiekuna z 2026-11-27) |
 | COILIX-00035 | [Uniwersalne źródła, przepływy i ujścia procesorów Kafki](COILIX-00035_kafka_processor_sources_and_sinks.md) | wysoki | do zrobienia: zapisane jako usprawnienie na przyszłość (uwaga opiekuna z 2026-11-28) |
-| COILIX-00036 | [Alias `ResourceIO` i cykl życia serwisów](COILIX-00036_resource_io_and_lifecycle.md) | średni | do zrobienia: zapisane jako usprawnienie na przyszłość (uwaga opiekuna z 2026-11-28) |
+| COILIX-00036 | [Alias `ResourceIO` i cykl życia serwisów](COILIX-00036_resource_io_and_lifecycle.md) | średni | zrobiony (`ResourceIO` i `ServiceLifecycle` w `common`, rozpoznawany przez skaner metod cyklu życia, ADR 0062) |
 | COILIX-00037 | [Warunki startu wnoszone przez moduły](COILIX-00037_startup_preconditions.md) | wysoki | do omówienia: pomysł opiekuna z 2026-11-28 |
 
 Zależności między taskami:

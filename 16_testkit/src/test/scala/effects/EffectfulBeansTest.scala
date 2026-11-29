@@ -11,6 +11,7 @@ import dev.coilix.testkit.CoilixContextOps
 import dev.coilix.testkit.CoilixTestSetup
 import dev.coilix.testkit.effects.failing.FailureJournal
 import dev.coilix.testkit.effects.parallel.Runner
+import dev.coilix.testkit.effects.services.ServiceJournal
 import dev.coilix.testkit.effects.shop.OpeningJournal
 import dev.coilix.testkit.effects.shop.Storefront
 import dev.coilix.testkit.effects.slow.DrainConfiguration
@@ -74,6 +75,16 @@ final class EffectfulBeansTest extends FunSuite with CoilixContextOps {
       journal.all.filter(_.startsWith("cache")),
       List("cache loaded", "cache warmed", "cache flushed", "cache stopped")
     )
+  }
+
+  test("starts and stops a ServiceLifecycle bean after its annotated lifecycle methods") {
+    val journal = setup("services").use(bean[ServiceJournal])
+    assertEquals(journal.all.filter(_.matches("(paper|printer).*")), List("paper loaded", "printer started", "printer stopped"))
+  }
+
+  test("leaves a ServiceLifecycle service made by a Resource bean to its resource, which starts it once") {
+    val journal = setup("services").use(bean[ServiceJournal])
+    assertEquals(journal.all.filter(_.startsWith("kiosk")), List("kiosk started", "kiosk stopped"))
   }
 
   test("goes on closing after a @PreDestroy method that returns a failing IO") {

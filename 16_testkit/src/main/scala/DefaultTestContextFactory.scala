@@ -8,6 +8,7 @@ import dev.coilix.boot.BeanReplacements
 import dev.coilix.boot.StartupComponents
 import dev.coilix.boot.StartupError
 import dev.coilix.boot.StartupEvents
+import dev.coilix.common.ResourceIO
 import dev.coilix.concurrency.FatalErrorSettings
 import dev.coilix.config.ComponentProvider
 import dev.coilix.config.Environment
@@ -41,7 +42,7 @@ case class DefaultTestContextFactory(
   assemble: ComponentProvider => StartupComponents
 ) extends TestContextFactory {
 
-  override def resource(setup: CoilixTestSetup): Resource[IO, ConfigurableApplicationContext] =
+  override def resource(setup: CoilixTestSetup): ResourceIO[ConfigurableApplicationContext] =
     for {
       arguments   <- Resource.eval(IO(parser.parse(setup.arguments)))
       environment <- Resource.eval(loaded(setup, arguments))

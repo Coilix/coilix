@@ -6,6 +6,7 @@ import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.ClassTags.runtimeTypeOf
+import dev.coilix.common.ResourceIO
 import dev.coilix.config.ComponentProvider
 import dev.coilix.config.Environment
 import dev.coilix.config.EnvironmentLoader
@@ -51,7 +52,7 @@ case class DefaultCoilixApplicationRunner(
       arguments    <- lifted(IO(parser.parse(args)))
       environment  <- loaded(arguments)
       startup      <- lifted(IO.blocking(starting[T](environment)))
-      basePackages <- EitherT.fromEither[[x] =>> Resource[IO, x]](startup.resolver.resolve[T])
+      basePackages <- EitherT.fromEither[ResourceIO](startup.resolver.resolve[T])
       context      <- startup.bootstrap.start(basePackages, Nil, startupBeans(arguments, environment) ++ singletons)
       elapsed      <- lifted(IO.monotonic.map(_ - startedAt))
       _            <- lifted(IO(startup.startupLogger.started(applicationName[T], elapsed)))

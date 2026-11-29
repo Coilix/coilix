@@ -3,6 +3,7 @@ package dev.coilix.testkit
 import cats.effect.IO
 import cats.effect.Resource
 import cats.effect.unsafe.IORuntime
+import dev.coilix.common.ResourceIO
 import dev.coilix.common.TypeInfo
 import dev.coilix.context.ConfigurableApplicationContext
 
@@ -34,7 +35,7 @@ object CoilixIOTestSetup {
       setup.withBean(TestBean(runtimeBeanName, TypeInfo[IORuntime].genericType, runtime, replaces = false))
 
     /** The context of this setup as a `Resource`: built and started in `IO` when acquired and shut down when released. */
-    def resource(using factory: TestContextFactory = TestContextFactory.default): Resource[IO, ConfigurableApplicationContext] =
+    def resource(using factory: TestContextFactory = TestContextFactory.default): ResourceIO[ConfigurableApplicationContext] =
       factory.resource(setup)
 
     /**

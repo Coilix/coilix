@@ -6,6 +6,7 @@ import cats.effect.Resource
 import cats.effect.unsafe.IORuntime
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.ResourceIO
 import dev.coilix.concurrency.CatsEffectSettings
 import dev.coilix.concurrency.FatalErrorHandler
 import dev.coilix.concurrency.FatalErrors
@@ -74,7 +75,7 @@ object CoilixIOStartup {
   private def failed(error: StartupError): IO[ExitCode] =
     logF.error(s"The application cannot start: ${error.message}").as(ExitCode.Error)
 
-  private def fatalErrorsOf(application: StartedApplication): Resource[IO, Unit] =
+  private def fatalErrorsOf(application: StartedApplication): ResourceIO[Unit] =
     application.context.getBeanOption[FatalErrorHandler].fold(Resource.unit[IO])(handler =>
       Resource.make(IO(installed(handler)))(previous => IO(restored(previous))).void
     )

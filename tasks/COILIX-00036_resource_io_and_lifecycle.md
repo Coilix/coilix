@@ -2,6 +2,10 @@
 
 > Uwaga opiekuna z 2026-11-28: skoro `Resource[IO, X]` jest wszędzie, wspólny niskopoziomowy alias (`ResourceIO[X]` albo `RIO[X]`) usunie powtarzany zapis. Podobał mu się też `LifecycleResource` z implicits, ale bez tamtej generyczności po klasie typu efektu.
 
+## Stan
+
+Zrobiony (ADR 0062): alias `ResourceIO` w `common` i w API modułów, trait `ServiceLifecycle` ze `start`/`stop` w `IO`, który kontener traktuje jak metody `@PostConstruct`/`@PreDestroy` zwracające `IO[Unit]` (bean z `Resource` zostawia je zasobowi), oraz `ResourceIO.lifecycle`/`lifecycleEval` poza kontenerem. Demo: `DiagnosticStation`, przewodnik cats-effect: przykład `ShippingRates`.
+
 ## Cel
 
 - Jeden alias typu w `common`, np. `type ResourceIO[A] = Resource[IO, A]`, używany w API Coilix, beanach z `Resource` i w kodzie aplikacji.

@@ -54,6 +54,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "concurrencySettings",
         "contextClosingPublisher",
         "deadlockCheck",
+        "diagnosticStation",
         "diagnosticsConfiguration",
         "diagnosticsMonitor",
         "diagnosticsSettings",

@@ -56,7 +56,7 @@ case class ReflectiveBeanInstantiator(
   private def lifecycleOf(definition: BeanDefinition, instance: AnyRef): LifecycleMethods = {
     val instanceClass = ProxiedBean.unwrap(instance).getClass
     if (instanceClass == definition.beanClass) definition.lifecycle
-    else merged(definition.lifecycle, lifecycleScanner.scan(definition.beanName, instanceClass))
+    else merged(definition.lifecycle, lifecycleScanner.scan(definition.beanName, instanceClass).ownedBy(definition.result))
   }
 
   private def merged(declared: LifecycleMethods, found: LifecycleMethods): LifecycleMethods =

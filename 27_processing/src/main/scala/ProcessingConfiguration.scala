@@ -1,10 +1,9 @@
 package dev.coilix.processing
 
-import cats.effect.IO
-import cats.effect.Resource
 import dev.coilix.annotation.Bean
 import dev.coilix.annotation.Configuration
 import dev.coilix.cluster.ReplicaIdentity
+import dev.coilix.common.ResourceIO
 import dev.coilix.config.Environment
 import dev.coilix.context.CollectedComponents
 
@@ -22,7 +21,7 @@ final class ProcessingConfiguration {
 
   /** The engine of [[dev.coilix.processing.IOProcessor]], whose fibers are cancelled when the context closes. */
   @Bean
-  def fiberEngine(): Resource[IO, FiberEngine] = FiberEngine.resource
+  def fiberEngine(): ResourceIO[FiberEngine] = FiberEngine.resource
 
   /** The manager of every processor, which closes the processors when the context closes. */
   @Bean
@@ -31,6 +30,6 @@ final class ProcessingConfiguration {
     engines:   List[ProcessorEngine],
     identity:  ReplicaIdentity,
     settings:  ProcessingSettings
-  ): Resource[IO, DefaultProcessorManager] =
+  ): ResourceIO[DefaultProcessorManager] =
     DefaultProcessorManager.resource(collected, engines, identity, settings)
 }

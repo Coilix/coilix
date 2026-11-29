@@ -1,9 +1,9 @@
 package dev.coilix.testkit
 
-import cats.effect.IO
 import cats.effect.Resource
 import dev.coilix.boot.SimpleArgumentsParser
 import dev.coilix.boot.StartupComponents
+import dev.coilix.common.ResourceIO
 import dev.coilix.config.EnvironmentLoader
 import dev.coilix.context.ConfigurableApplicationContext
 import dev.coilix.context.SynchronousLifecycle
@@ -19,7 +19,7 @@ trait TestContextFactory {
    *   bean of the application, and with a [[dev.coilix.common.CoilixException]] when the configuration or the beans are invalid,
    *   for example when a dependency is missing
    */
-  def resource(setup: CoilixTestSetup): Resource[IO, ConfigurableApplicationContext]
+  def resource(setup: CoilixTestSetup): ResourceIO[ConfigurableApplicationContext]
 
   /**
    * Opens [[dev.coilix.testkit.TestContextFactory.resource]] with [[dev.coilix.context.SynchronousLifecycle.opened]], for a

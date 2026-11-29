@@ -1,5 +1,6 @@
 package dev.coilix.concurrency
 
+import dev.coilix.common.ResourceIO
 import dev.coilix.context.CoilixModule
 import dev.coilix.context.DefinitionProcessor
 import dev.coilix.context.EffectInterpreter
@@ -9,7 +10,7 @@ import dev.coilix.context.EffectInterpreter
  * beans to every application, runs [[dev.coilix.annotation.Scheduled]] methods on fibers and creates beans with
  * [[dev.coilix.annotation.Async]] methods as proxies.
  *
- * `IO` is the effect of the application: a `@Bean` method may return `IO[A]` or `Resource[IO, A]`, which the
+ * `IO` is the effect of the application: a `@Bean` method may return `IO[A]` or `ResourceIO[A]`, which the
  * [[dev.coilix.concurrency.EffectfulBeanProcessor]] checks and the [[dev.coilix.concurrency.IOEffectInterpreter]] creates.
  *
  * The module is part of the core and is on the classpath of `coilix-boot`. It can be disabled with
