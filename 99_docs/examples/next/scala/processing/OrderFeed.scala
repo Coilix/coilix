@@ -13,7 +13,7 @@ final class OrderFeed {
   val incoming: List[String] = List("order-1", "order-2", "order-3")
 
   def orders: Stream[IO, String] =
-    Stream.emits(incoming).evalTap(_ => IO(read.incrementAndGet()).void) ++ Stream.never[IO]
+    Stream.emits(incoming) ++ Stream.exec(IO(read.set(incoming.size))) ++ Stream.never[IO]
 
   def readCount: Int = read.get
 }
