@@ -75,6 +75,8 @@ Partycje tematu są slotami procesora: partycja `p` należy do sharda `p % shard
 
 Coilix zatwierdza offsety emitowane przez przepływ paczkami według ustawień `commit` klienta. Zatrzymanie sharda kończy pobieranie z Kafki, a rekordy już pobrane przechodzą dalej przez przepływ: czekająca paczka zostaje zapisana, a jej offsety zatwierdzone, zanim konsument się zamknie. Tak jak w `StreamProcessor`, przepływ ma na zakończenie `drain-timeout` procesora. Shard bez partycji, bo procesor ma więcej shardów niż temat partycji, czeka na zatrzymanie.
 
+Gdy procesor nie działał dłużej niż retencja tematu, zatwierdzony offset partycji może wskazywać rekordy, które broker już usunął. Kafka poszłaby wtedy za `consumer.offset-reset` klienta, a przy `latest` pominęłaby rekordy, które jeszcze są. Zamiast tego shard zaczyna taką partycję od najstarszego zachowanego rekordu i loguje ostrzeżenie, więc giną tylko rekordy usunięte. Partycja bez zatwierdzonego offsetu nadal zaczyna według `offset-reset`.
+
 ## Klient administracyjny
 
 Każdy klient ma klienta administracyjnego, `client.admin`. `createTopics` tworzy tematy, których jeszcze nie ma, z ich `TopicSettings`, współczynnikiem replikacji i `min.insync.replicas` klienta. `partitionsOf`, `earliestOffsets`, `latestOffsets` i `committedOffsets` czytają stan tematów i grup, `alterOffsets` przesuwa offsety grupy bez członków, a `deleteGroups` usuwa stare grupy. Brakujący temat nie ma partycji, a brakująca grupa offsetów. Każda operacja czeka najwyżej `admin.timeout`, a operacja wolniejsza niż `admin.warn-if-slower-than` trafia do logu jako ostrzeżenie.

@@ -3,19 +3,24 @@ package dev.coilix.processing.kafka
 import cats.effect.IO
 import cats.effect.Resource
 import dev.coilix.cluster.Member
+import dev.coilix.kafka.KafkaAdmin
 import dev.coilix.kafka.KafkaClientSettings
 import dev.coilix.kafka.KafkaClients
 import dev.coilix.kafka.KafkaCommitSettings
+import dev.coilix.kafka.KafkaConsumerSettings
 import dev.coilix.kafka.KafkaSettings
 import dev.coilix.kafka.KafkaTopic
+import dev.coilix.kafka.OffsetReset
 import dev.coilix.kafka.TopicSettings
 import dev.coilix.processing.Shard
 import dev.coilix.processing.SlotSet
 import java.time.Instant
 import java.util.UUID
 import munit.CatsEffectSuite
+import org.apache.kafka.clients.admin.RecordsToDelete
 import org.apache.kafka.common.TopicPartition
 import scala.concurrent.duration.DurationInt
+import scala.jdk.CollectionConverters.*
 
 final class KafkaProcessorTest extends CatsEffectSuite {
 
@@ -27,15 +32,21 @@ final class KafkaProcessorTest extends CatsEffectSuite {
 
   private val replica = Member(0, "replica-0", None, Instant.EPOCH, "test")
 
-  private def clients: Resource[IO, KafkaClients] = {
+  private def clients: Resource[IO, KafkaClients] =
+    clients(OffsetReset.Earliest)
+
+  private def clients(reset: OffsetReset): Resource[IO, KafkaClients] = {
     val commitOnlyAtTheEnd = KafkaCommitSettings(maxBatch = 10000, maxInterval = 1.hour)
-    KafkaClients.resource(
-      KafkaSettings(Map(KafkaClients.Default -> KafkaClientSettings(bootstrapServers = broker(), commit = commitOnlyAtTheEnd)))
-    )
+    val client             =
+      KafkaClientSettings(broker(), consumer = KafkaConsumerSettings(offsetReset = reset), commit = commitOnlyAtTheEnd)
+    KafkaClients.resource(KafkaSettings(Map(KafkaClients.Default -> client)))
   }
 
   private def shipments: KafkaTopic[String, String] =
-    KafkaTopic(s"shipments-${UUID.randomUUID()}", settings = TopicSettings(partitions = 3))
+    shipments(partitions = 3)
+
+  private def shipments(partitions: Int): KafkaTopic[String, String] =
+    KafkaTopic(s"shipments-${UUID.randomUUID()}", settings = TopicSettings(partitions = partitions))
 
   private def processor(kafka: KafkaClients, topic: KafkaTopic[String, String]): IO[ShipmentLoading] =
     IO.ref(List.empty[(Int, String)]).map(ShipmentLoading(kafka, topic, _))
@@ -49,6 +60,11 @@ final class KafkaProcessorTest extends CatsEffectSuite {
         .forTopic(topic)
         .publishAll(topic, (1 to 30).toList.map(i => s"key-$i" -> s"shipment-$i"))
         .map(_.groupMapReduce(confirmed => TopicPartition(topic.name, confirmed.partition))(_ => 1L)(_ + _))
+
+  private def removedBefore(admin: KafkaAdmin, partition: TopicPartition, offset: Long): IO[Unit] = {
+    val removal = admin.admin.deleteRecords(Map(partition -> RecordsToDelete.beforeOffset(offset)).asJava).all()
+    IO.fromCompletableFuture(IO(removal.toCompletionStage.toCompletableFuture)).void
+  }
 
   private def awaitLoaded(loading: ShipmentLoading, count: Long): IO[Unit] =
     loading.loaded.get.map(_.size >= count).ifM(IO.unit, IO.sleep(20.millis) *> awaitLoaded(loading, count))
@@ -96,6 +112,24 @@ final class KafkaProcessorTest extends CatsEffectSuite {
         _        <- again.requestStop *> rerun.joinWithNever
         reloaded <- loading.loaded.get
       } yield assertEquals(reloaded.map(_._2), List("shipment-late"))
+    }
+  }
+
+  test("starts at the oldest kept record when the retention removed the committed offset") {
+    val topic     = shipments(partitions = 1)
+    val partition = TopicPartition(topic.name, 0)
+    clients(OffsetReset.Latest).use { kafka =>
+      val admin = kafka.forTopic(topic).admin
+      for {
+        _       <- published(kafka, topic)
+        loading <- processor(kafka, topic)
+        _       <- admin.alterOffsets(loading.group, Map(partition -> 5L)) *> removedBefore(admin, partition, 20L)
+        once    <- shard(index = 0, count = 1, slots = 1)
+        run     <- loading.run(once).start
+        _       <- awaitLoaded(loading, 10)
+        _       <- once.requestStop *> run.joinWithNever
+        loaded  <- loading.loaded.get
+      } yield assertEquals(loaded.map(_._2), (21 to 30).toList.map(i => s"shipment-$i"))
     }
   }
 

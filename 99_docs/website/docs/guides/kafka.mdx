@@ -75,6 +75,8 @@ The partitions of the topic are the slots of the processor: partition `p` belong
 
 Coilix commits the offsets the flow emits in batches by the `commit` settings of the client. Stopping a shard stops the fetching from Kafka, while the records already fetched go on through the flow, a waiting batch is saved, and its offsets are committed before the consumer closes. Like a `StreamProcessor`, the flow has `drain-timeout` of the processor to end. A shard that owns no partition, because the processor has more shards than the topic has partitions, waits until it stops.
 
+When a processor did not run for longer than the retention of its topic, the committed offset of a partition can point to records the broker already removed. Kafka would then follow `consumer.offset-reset` of the client, which with `latest` skips the records still kept. Instead the shard starts such a partition at its oldest kept record and logs a warning, so only the removed records are lost. A partition without a committed offset still starts by `offset-reset`.
+
 ## Admin client
 
 Every client has an admin client, `client.admin`. `createTopics` creates the topics that do not exist yet with their `TopicSettings`, the replication factor and `min.insync.replicas` of the client. `partitionsOf`, `earliestOffsets`, `latestOffsets` and `committedOffsets` read the state of topics and groups, `alterOffsets` moves the offsets of a group without members and `deleteGroups` removes old groups. A missing topic gives no partitions and a missing group no offsets. Each operation waits at most `admin.timeout`, and an operation slower than `admin.warn-if-slower-than` is logged as a warning.
