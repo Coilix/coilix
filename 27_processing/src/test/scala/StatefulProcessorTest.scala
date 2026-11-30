@@ -145,15 +145,13 @@ final class StatefulProcessorTest extends CatsEffectSuite {
     } yield assert(journal.all.headOption.exists(_.startsWith("halted in State: The states of ticker have 4 slots")), journal.all)
   }
 
-  engine.test("visits the states on every tick, closing idle ones and removing those the retention drops") { (engine, _) =>
+  engine.test("closes a state on a tick once onTick finds it complete") { (engine, _) =>
     val journal  = Journal()
-    val sessions = new Counting(journal, Stream("car-1:a", "car-2:a", "car-2:b") ++ Stream.never[IO]) {
+    val sessions = new Counting(journal, Stream("car-2:a", "car-2:b") ++ Stream.never[IO]) {
       override def tick: Option[FiniteDuration] = Some(20.millis)
 
       override def onTick(count: Int, idle: FiniteDuration, context: TickContext[String]): IO[Step[Int, String]] =
         IO.pure(if (count >= 2) Step.done(List(s"${context.key} closed")) else Step.keep(count))
-
-      override def retention: StateRetention[Int] = StateRetention((count, _) => count == 1)
     }
     for {
       on      <- shard()
@@ -163,6 +161,27 @@ final class StatefulProcessorTest extends CatsEffectSuite {
     } yield {
       assert(closed, journal.all)
       assert(emptied)
+    }
+  }
+
+  engine.test("removes on a tick the states the retention drops, without onTick") { (engine, _) =>
+    val journal  = Journal()
+    val sessions = new Counting(journal, Stream("car-1:a", "car-2:a") ++ Stream.never[IO]) {
+      override def tick: Option[FiniteDuration] = Some(20.millis)
+
+      override def onTick(count: Int, idle: FiniteDuration, context: TickContext[String]): IO[Step[Int, String]] =
+        IO(journal.add(s"tick ${context.key}")).as(Step.keep(count))
+
+      override def retention: StateRetention[Int] = StateRetention((_, _) => true)
+    }
+    for {
+      on      <- shard()
+      _       <- ran(engine, sessions, journal, on)
+      acked   <- awaitUntil(journal.contains("ack car-2:a"))
+      emptied <- polled(sessions.store(on).flatMap(_.entries).map(_.isEmpty))
+    } yield {
+      assert(acked && emptied, journal.all)
+      assertEquals(journal.startingWith("tick"), Vector.empty)
     }
   }
 }
