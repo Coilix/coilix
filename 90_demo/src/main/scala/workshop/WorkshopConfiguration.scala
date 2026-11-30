@@ -7,6 +7,7 @@ import dev.coilix.annotation.ConditionalOnMissingBean
 import dev.coilix.annotation.Configuration
 import dev.coilix.demo.vehicle.Vin
 import dev.coilix.processing.DeadLetterBrowser
+import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.WorkerState
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -28,6 +29,10 @@ final class WorkshopConfiguration {
   /** The diagnostic station with its state made in `IO`; Coilix then starts it as a `ServiceLifecycle`. */
   @Bean
   def diagnosticStation(): IO[DiagnosticStation] = IO.ref(false).map(DiagnosticStation(_))
+
+  /** The maintenance of the service bays, which pauses the check-in. */
+  @Bean
+  def bayMaintenance(processors: ProcessorManager): BayMaintenance = BayMaintenance(processors)
 
   /** The board of fault scans with nothing posted yet. */
   @Bean

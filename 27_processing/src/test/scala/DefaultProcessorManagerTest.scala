@@ -6,6 +6,7 @@ import cats.syntax.all.*
 import dev.coilix.config.ConfigurationException
 import dev.coilix.context.BeanCreationException
 import dev.coilix.context.NoSuchBeanException
+import dev.coilix.diagnostics.HealthStatus
 import dev.coilix.processing.Journal.awaitUntil
 import dev.coilix.processing.fleet.Ticker
 import dev.coilix.testkit.CoilixContextOps
@@ -168,6 +169,43 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
           assert(again, journal.all)
         }
       }
+  }
+
+  test("pauses and resumes a processor, which degrades the health of the replica meanwhile") {
+    val journal = Journal()
+    fleet(journal).withIORuntime(munitIORuntime).useIO {
+      val manager = bean[ProcessorManager]
+      for {
+        _       <- running(TestProcessor.Ticker, manager)
+        _       <- manager.pause(TestProcessor.Ticker).io
+        _       <- manager.pause(TestProcessor.Ticker, 1).io
+        paused  <- manager.status(TestProcessor.Ticker).io
+        health  <- manager.health
+        ready   <- bean[ProcessingHealthIndicator].state
+        _       <- manager.resume(TestProcessor.Ticker, 0).io
+        partly  <- manager.status(TestProcessor.Ticker).io
+        _       <- manager.resume(TestProcessor.Ticker).io
+        resumed <- manager.health
+        missing <- manager.pause(TestProcessor.Ticker, 7).value
+      } yield {
+        assert(paused.all(WorkerState.Paused), paused.toString)
+        assertEquals(health.reasons, List("ticker#0 is Paused", "ticker#1 is Paused"))
+        assertEquals(ready.status, HealthStatus.Degraded)
+        assertEquals(partly.shards.map(_.state), List(WorkerState.Running, WorkerState.Paused))
+        assertEquals(resumed, ProcessingHealth.up)
+        assertEquals(missing, Left(ProcessorError.ShardNotOwned(TestProcessor.Ticker, 7, Nil)))
+      }
+    }
+  }
+
+  test("reports a failed shard as down in the health of the replica") {
+    CoilixTestSetup.forPackages("dev.coilix.processing.halting").addBean(Journal()).withIORuntime(munitIORuntime).useIO {
+      val manager = bean[ProcessorManager]
+      awaited(manager.status(TestProcessor.Halting).io.map(_.all(WorkerState.Failed))) *> manager.health.map { health =>
+        assertEquals(health.status, HealthStatus.Down)
+        assertEquals(health.reasons, List("halting#0 is Failed: broken is broken"))
+      }
+    }
   }
 
   test("leaves processors idle without autostart and stopped when disabled") {

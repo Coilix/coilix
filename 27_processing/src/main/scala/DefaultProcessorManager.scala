@@ -70,6 +70,19 @@ case class DefaultProcessorManager(
   override def restart(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit] =
     processorOf(id).subflatMap(ownedKey(_, shard)).semiflatMap(key => control.call(handle(key, WorkerEvent.RestartRequested)))
 
+  override def pause(id: ProcessorId): EitherT[IO, ProcessorError, Unit] = onEveryShard(id, WorkerEvent.PauseRequested)
+
+  override def pause(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit] =
+    onShard(id, shard, WorkerEvent.PauseRequested)
+
+  override def resume(id: ProcessorId): EitherT[IO, ProcessorError, Unit] = onEveryShard(id, WorkerEvent.ResumeRequested)
+
+  override def resume(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit] =
+    onShard(id, shard, WorkerEvent.ResumeRequested)
+
+  override def health: IO[ProcessingHealth] =
+    runs.get.map(current => ProcessingHealth.of(managed.flatMap(keysOf).flatMap(key => current.get(key).map(key -> _.supervision))))
+
   override def stopAll(timeout: FiniteDuration): IO[List[StopResult]] =
     control.call(stopShards(managed.flatMap(keysOf), ReleaseReason.Stopped, timeout).map(resultsOf))
 
@@ -92,6 +105,12 @@ case class DefaultProcessorManager(
     logF.warn(
       s"Shards ${result.abandoned.mkString(", ")} of processor ${result.id.name} did not stop within ${settings.shutdownTimeout}"
     )
+
+  private def onEveryShard(id: ProcessorId, event: WorkerEvent): EitherT[IO, ProcessorError, Unit] =
+    processorOf(id).semiflatMap(processor => control.call(keysOf(processor).traverse_(handle(_, event))))
+
+  private def onShard(id: ProcessorId, shard: Int, event: WorkerEvent): EitherT[IO, ProcessorError, Unit] =
+    processorOf(id).subflatMap(ownedKey(_, shard)).semiflatMap(key => control.call(handle(key, event)))
 
   private def processorOf(id: ProcessorId): EitherT[IO, ProcessorError, ManagedProcessor] =
     EitherT.fromOption[IO](byId.get(id), ProcessorError.NoSuchProcessor(id))
@@ -173,6 +192,8 @@ case class DefaultProcessorManager(
       case WorkerCommand.Acquire                => callback(key, "onAcquired")(_.onAcquired(_))
       case WorkerCommand.StartWorker            => startWorker(key)
       case WorkerCommand.StopWorker             => stopWorker(key, settings.shutdownTimeout)
+      case WorkerCommand.PauseWorker            => runOf(key).flatMap(_.shard.pauseSignal.set(true))
+      case WorkerCommand.ResumeWorker           => runOf(key).flatMap(_.shard.pauseSignal.set(false))
       case WorkerCommand.ScheduleRestart(delay) => scheduleRestart(key, delay)
       case WorkerCommand.CancelRestart          => cancelRestart(key)
       case WorkerCommand.Release(reason)        => callback(key, "onReleased")(_.onReleased(_, reason))
@@ -187,6 +208,7 @@ case class DefaultProcessorManager(
       processor  = byId(key.id)
       generation = run.generation + 1
       shard     <- run.shard.renewed
+      _         <- shard.pauseSignal.set(false)
       _         <- update(key, _.copy(shard = shard, generation = generation, worker = None))
       started   <- control.outside(processor.engine.start(processor.definition, shard, eventsOf(key, generation))).attempt
       _         <- started.fold(crashed(key, generation, FailureStage.Prepare, _), keepWorker(key, _))

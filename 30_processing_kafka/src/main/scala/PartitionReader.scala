@@ -58,6 +58,7 @@ private[kafka] case class PartitionReader[K, V](client: KafkaClient, topic: Kafk
   ): IO[Unit] =
     consumer.records
       .chunks
+      .pauseWhen(shard.pauseSignal)
       .evalTap(chunk => shard.metrics.recordReceived(chunk.size.toLong))
       .unchunks
       .through(flow)

@@ -13,7 +13,7 @@ import dev.coilix.events.EventPublisher
 
 /**
  * The beans of the `processing` module: `processingSettings`, `deadLetterQueue`, `errorClassifier`, `fiberEngine`, which runs the shards of
- * processors on fibers, and `processorManager`.
+ * processors on fibers, `processorManager` and `processingHealthIndicator`.
  */
 @Configuration
 final class ProcessingConfiguration {
@@ -50,6 +50,10 @@ final class ProcessingConfiguration {
   @Bean
   def fiberEngine(deadLetters: DeadLetterQueue, classifier: ErrorClassifier): ResourceIO[FiberEngine] =
     FiberEngine.resource(deadLetters, classifier)
+
+  /** The readiness of the processors in the health of the application. */
+  @Bean
+  def processingHealthIndicator(manager: ProcessorManager): ProcessingHealthIndicator = ProcessingHealthIndicator(manager)
 
   /** The manager of every processor, which closes the processors when the context closes. */
   @Bean

@@ -99,6 +99,18 @@ final class StatelessProcessorTest extends CatsEffectSuite {
     }
   }
 
+  engine.test("holds the source of a paused shard and reads it again when it is resumed") { (engine, _) =>
+    val journal = Journal()
+    for {
+      on      <- shard
+      _       <- on.pauseSignal.set(true)
+      _       <- engine.start(processor(journal, Stream("a")), on, recording(journal))
+      held    <- awaitUntil(journal.contains("process a 1/1"), 100.millis)
+      _       <- on.pauseSignal.set(false)
+      resumed <- awaitUntil(journal.contains("process a 1/1"))
+    } yield assert(!held && resumed, journal.all)
+  }
+
   engine.test("retries a failed element in the worker until it succeeds") { (engine, _) =>
     val journal = Journal()
     val flaky   = processor(

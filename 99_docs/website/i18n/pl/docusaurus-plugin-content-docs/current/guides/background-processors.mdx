@@ -142,11 +142,15 @@ Gdy praca sharda się nie powiedzie, tylko ten shard czeka przez backoff z `rest
 
 ## Sterowanie procesorami
 
-Beany sterują procesorami przez `ProcessorManager`: `start`, `stop`, `restart` procesora albo jednego sharda, `status` ze stanem każdego sharda i jego ostatnim błędem oraz `topology` z shardami tej repliki:
+Beany sterują procesorami przez `ProcessorManager`: `start`, `stop`, `restart`, `pause` i `resume` procesora albo jednego sharda, `status` ze stanem każdego sharda i jego ostatnim błędem, `health` tej repliki oraz `topology` z shardami tej repliki:
 
 <CodeBlock language="scala" title="Maintenance.scala">{Maintenance}</CodeBlock>
 
 Operacje wykonują się po kolei na fiberze sterującym menedżera i zmieniają tylko tę replikę. Uruchomienie działającego procesora albo zatrzymanie zatrzymanego niczego nie zmienia. Zwracają `EitherT[IO, ProcessorError, A]`: identyfikator bez procesora daje `ProcessorError.NoSuchProcessor`, a restart sharda, który działa na innej replice, `ProcessorError.ShardNotOwned` z repliką, która go ma. O tym, co zrobić z błędem, decyduje wywołujący: może odpowiedzieć `404`, sprawdzić wynik przez `fold` albo `exists`, albo zakończyć efekt błędem przez `ProcessorError.raised`.
+
+`pause` wstrzymuje źródło każdego działającego sharda bez restartu: elementy już przeczytane są dalej przetwarzane, stany `StatefulProcessor` zostają w pamięci, a shard jest `Paused` aż do `resume`. Procesor Kafki przestaje pobierać rekordy swoich partycji. `IOProcessor` nie ma źródła do wstrzymania, więc sam sprawdza `shard.paused` albo czeka na `shard.awaitResumed` między krokami. Wstrzymanie sharda, który nie działa, albo wznowienie niewstrzymanego niczego nie zmienia, a restart wstrzymanego sharda uruchamia go bez wstrzymania.
+
+`health` to `Down`, gdy shard tej repliki jest `Failed`, `Degraded`, gdy któryś czeka na restart albo jest wstrzymany, a w przeciwnym razie `Up`, z powodem dla każdego takiego sharda. Moduł dodaje go do gotowości (readiness) aplikacji jako wskaźnik zdrowia `processing`; nieudany shard nie oznacza martwego poda, więc nie wpływa na liveness.
 
 Złe ustawienia, dwa procesory z tym samym identyfikatorem i procesor bez silnika zatrzymują start z podaniem przyczyny.
 

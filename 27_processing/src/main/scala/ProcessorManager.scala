@@ -54,6 +54,27 @@ trait ProcessorManager {
    */
   def restart(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit]
 
+  /**
+   * Holds the source of every running shard of the processor without restarting it, so the elements already read are still
+   * processed and the in-memory state stays. A shard that is not running is left as it is.
+   */
+  def pause(id: ProcessorId): EitherT[IO, ProcessorError, Unit]
+
+  /** Holds the source of one shard of this replica, like [[dev.coilix.processing.ProcessorManager.pause]]. */
+  def pause(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit]
+
+  /** Reads the sources of the paused shards of the processor again. A shard that is not paused is left as it is. */
+  def resume(id: ProcessorId): EitherT[IO, ProcessorError, Unit]
+
+  /** Reads the source of one paused shard of this replica again. */
+  def resume(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit]
+
+  /**
+   * The health of the shards of this replica: `Down` when a shard is `Failed`, `Degraded` when one waits in `Backoff` or is
+   * `Paused`, and `Up` otherwise, with the reason for every such shard.
+   */
+  def health: IO[ProcessingHealth]
+
   /** Stops every processor and waits for the shards at most `timeout`. */
   def stopAll(timeout: FiniteDuration): IO[List[StopResult]]
 }

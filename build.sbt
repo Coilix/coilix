@@ -253,7 +253,7 @@ lazy val processingAnnotations =
 
 lazy val processing = slf4sModule("processing", "27_processing", "dev.coilix.processing")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
-  .dependsOn(cluster, applicationEvents, processingAnnotations, testkit % Test)
+  .dependsOn(cluster, applicationEvents, diagnostics, processingAnnotations, testkit % Test)
   .settings(featureGroup("processing"))
   .settings(
     description                                        := "Background processors of Coilix, split into shards that run on the replicas of the application",
