@@ -33,7 +33,7 @@ ThisBuild / developers           := List(
   )
 )
 
-ReleaseGroups.buildSettings(Seq(ReleaseGroups.core, "data", "web", "security", "processing", "logging", "kafka"))
+ReleaseGroups.buildSettings(Seq(ReleaseGroups.core, "data", "web", "processing", "logging", "kafka"))
 
 lazy val forbiddenWarts: Seq[wartremover.Wart] = Seq(
   Wart.Var,
@@ -143,7 +143,20 @@ lazy val warts = Project("warts", file("tools/warts"))
 lazy val coreGroup: Seq[Setting[?]] = ReleaseGroups.groupSettings(ReleaseGroups.core)
 
 lazy val coreModules: Seq[Project] =
-  Seq(common, annotations, slf4sPlugin, config, context, concurrency, cluster, applicationEvents, diagnostics, boot, testkit)
+  Seq(
+    common,
+    annotations,
+    slf4sPlugin,
+    config,
+    context,
+    concurrency,
+    cluster,
+    applicationEvents,
+    diagnostics,
+    security,
+    boot,
+    testkit
+  )
 
 def featureGroup(id: String): Seq[Setting[?]] =
   ReleaseGroups.groupSettings(id) ++
@@ -299,11 +312,14 @@ lazy val processingKafka = slf4sModule("processing-kafka", "30_processing_kafka"
     Test / parallelExecution := false
   )
 
-lazy val security = slf4sModule("security", "22_security", "dev.coilix.security")
+lazy val security = slf4sModule("security", "11_security", "dev.coilix.security")
   .dependsOn(context)
-  .settings(featureGroup("security"))
-  .settings(unpublished)
-  .settings(description := "Security for Coilix")
+  .settings(coreGroup)
+  .settings(
+    description                                        :=
+      "The authorization model of Coilix: principals, roles and permissions as code, access annotations and deny by default",
+    libraryDependencies += Dependencies.munitCatsEffect % Test
+  )
 
 lazy val boot = slf4sModule("boot", "15_boot", "dev.coilix.boot")
   .dependsOn(context, concurrency, applicationEvents, diagnostics)
@@ -324,7 +340,7 @@ lazy val testkit = slf4sModule("testkit", "16_testkit", "dev.coilix.testkit")
   )
 
 lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
-  .dependsOn(boot, cluster, processing, logging, kafka, processingKafka, testkit % Test)
+  .dependsOn(boot, cluster, security, processing, logging, kafka, processingKafka, testkit % Test)
   .settings(unpublished)
   .settings(
     coverageEnabled          := false,
@@ -348,7 +364,7 @@ def javadocMapping(line: String): String =
   s"-external-mappings:dev[.]coilix[.]annotation.*::javadoc::https://docs.coilix.dev/api/$line/javadoc/"
 
 lazy val docs = slf4sModule("docs", "99_docs", "com.example")
-  .dependsOn(boot, cluster, processing, logging, kafka, processingKafka, testkit % Test)
+  .dependsOn(boot, cluster, security, processing, logging, kafka, processingKafka, testkit % Test)
   .settings(unpublished)
   .settings(
     description                                        := "Compiled examples and the combined API documentation of the Coilix documentation site",
@@ -373,6 +389,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (cluster / Compile / tastyFiles).value,
         (applicationEvents / Compile / tastyFiles).value,
         (diagnostics / Compile / tastyFiles).value,
+        (security / Compile / tastyFiles).value,
         (boot / Compile / tastyFiles).value,
         (testkit / Compile / tastyFiles).value,
         (processing / Compile / tastyFiles).value,
@@ -404,9 +421,9 @@ lazy val modules: Seq[ProjectReference] =
     cluster,
     applicationEvents,
     diagnostics,
+    security,
     data,
     web,
-    security,
     processingAnnotations,
     processing,
     logging,
@@ -427,7 +444,7 @@ lazy val root = (project in file("."))
       ModuleLayers.check(
         buildDependencies.value,
         coreModules.map(_.id),
-        Seq(data, web, security, processing, logging).map(_.id)
+        Seq(data, web, processing, logging).map(_.id)
       )
     ),
     Compile / compile := Def.uncached((Compile / compile).dependsOn(checkModuleLayers).value)

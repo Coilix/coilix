@@ -1,0 +1,58 @@
+---
+id: security
+title: Bezpieczeństwo
+description: Role i uprawnienia jako kod, adnotacje z wymaganiami operacji i decyzje o dostępie z domyślną odmową.
+sidebar_position: 17
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Orders from '!!raw-loader!@examples/scala/security/Orders.scala';
+import ShopRole from '!!raw-loader!@examples/scala/security/ShopRole.scala';
+import ShopSecurity from '!!raw-loader!@examples/scala/security/ShopSecurity.scala';
+import OrderDesk from '!!raw-loader!@examples/scala/security/OrderDesk.scala';
+import OrderDeskAccessTest from '!!raw-loader!@examples/test/security/OrderDeskAccessTest.scala';
+
+Ta strona pokazuje, jak aplikacja opisuje, kto może co zrobić. Coilix trzyma ten model w rdzeniu: role i uprawnienia są kodem, operacje adnotacjami mówią, czego wymagają, a moduły obsługujące żądania, np. endpointy HTTP, to egzekwują. Domyślnie dostęp jest zabroniony: operacja bez adnotacji wymaga zalogowanego użytkownika.
+
+## Zasoby i uprawnienia
+
+Zabezpieczony zasób to obiekt ze stałym kluczem, a każde uprawnienie to akcja na nim:
+
+<CodeBlock language="scala" title="Orders.scala">{Orders}</CodeBlock>
+
+## Role
+
+Rola też jest kodem, zwykle przypadkiem enuma. Jej `name` to nazwa roli u dostawcy tożsamości, np. w Keycloaku, a daje ona swoje uprawnienia i uprawnienia swoich ról składowych, więc kierownik może tu wszystko, co sprzedawca:
+
+<CodeBlock language="scala" title="ShopRole.scala">{ShopRole}</CodeBlock>
+
+Rola jest domyślnie rolą realmu. Rola z `source = RoleSource.Client` liczy się, gdy token ma ją wśród ról klienta tej aplikacji, ustawionego w `coilix.security.client-id`. Nazwy ról z tokenu, których nie ma żadna rola aplikacji, np. domyślne role Keycloaka, są pomijane.
+
+Role aplikacji rejestruje się jako bean `RoleCatalog`. Dwie role tego samego źródła z tą samą nazwą przerywają start:
+
+<CodeBlock language="scala" title="ShopSecurity.scala">{ShopSecurity}</CodeBlock>
+
+## Wymagania operacji
+
+- `@RolesAllowed(...)` wpuszcza użytkowników z co najmniej jedną z ról,
+- `@Requires(...)` wpuszcza użytkowników ze wszystkimi uprawnieniami,
+- `@Public` nie wymaga użytkownika.
+
+Adnotacje przyjmują obiekty ról i uprawnień, więc literówka w roli się nie kompiluje. Nad typem dotyczą wszystkich metod, nad metodą zastępują tę samą adnotację typu, a metoda z własnym `@RolesAllowed` albo `@Requires` nie jest publiczna nawet w publicznym typie:
+
+<CodeBlock language="scala" title="OrderDesk.scala">{OrderDesk}</CodeBlock>
+
+`AccessRules.of[OrderDesk]` czyta adnotacje przy kompilacji i daje `AccessRule` dla każdej metody. Moduł `web` będzie to robił dla swoich endpointów, więc aplikacja rzadko woła to sama.
+
+## Decyzja o dostępie
+
+Bean `accessPolicy` decyduje dla reguły, użytkownika żądania i jego kontekstu: operacja publiczna jest dozwolona, żądanie bez użytkownika to `Unauthenticated`, a w pozostałych przypadkach użytkownik potrzebuje jednej z ról i wszystkich uprawnień, inaczej decyzja to `Forbidden` z tym, czego brakuje:
+
+<CodeBlock language="scala" title="OrderDeskAccessTest.scala">{OrderDeskAccessTest}</CodeBlock>
+
+## Wymiana części
+
+- **Uprawnienia zależne od żądania.** Domyślnie użytkownik ma uprawnienia swoich ról. Aplikacja, której uprawnienia zależą od żądania, np. od organizacji, w imieniu której działa użytkownik, rejestruje własny bean `PermissionResolver`; dostaje on użytkownika i `AccessContext` z wartościami żądania, np. nagłówkami HTTP.
+- **Kto wysyła żądanie.** Bean `Authenticator` zamienia poświadczenia żądania, np. token Bearer, na `Principal`. Bez modułu tożsamości domyślny odrzuca wszystkie poświadczenia, więc da się wołać tylko operacje publiczne.
+- **Typ użytkownika.** Bean `PrincipalMapper[A]` zamienia `Principal` na typ aplikacji, np. użytkownika z poziomem prywatności.
+- **Cała polityka.** Bean `AccessPolicy` zastępuje domyślne decyzje.

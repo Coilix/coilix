@@ -28,11 +28,11 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `07_cluster` | `cluster` | `dev.coilix.cluster` | Scala | tożsamość repliki i wywołania między replikami przez `ClusterClient` (ADR 0021, 0064) |
 | `08_events` | `events` | `dev.coilix.events` | Scala | zdarzenia aplikacji w pamięci z odbiorcami synchronicznymi i asynchronicznymi (ADR 0025) |
 | `09_diagnostics` | `diagnostics` | `dev.coilix.diagnostics` | Scala | zdrowie aplikacji (`Health`, wskaźniki) i kontrole wątków z wykrywaniem zakleszczeń (ADR 0039, 0040) |
+| `11_security` | `security` | `dev.coilix.security` | Scala | model autoryzacji: `Principal`, role i uprawnienia jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytane makrem, `AccessPolicy` z domyślną odmową, `PermissionResolver`, `Authenticator` (ADR 0072, 0073) |
 | `15_boot` | `boot` | `dev.coilix.boot` | Scala | start aplikacji, także jako `CoilixIOApp` z runnerami w `IO` (ADR 0033, 0034) |
 | `16_testkit` | `testkit` | `dev.coilix.testkit` | Scala | kontekst Coilix w testach munit, także w `IO` z munit-cats-effect (ADR 0016, 0035) |
 | `20_data` | `data` | `dev.coilix.data` | Scala | bazy danych (planowane) |
 | `21_web` | `web` | `dev.coilix.web` | Scala | endpointy (planowane) |
-| `22_security` | `security` | `dev.coilix.security` | Scala | security (planowane) |
 | `26_processing_annotations` | `processing-annotations` | `dev.coilix.processing.annotation` | Java | adnotacja `@Processor` (ADR 0037) |
 | `27_processing` | `processing` | `dev.coilix.processing` | Scala | procesory tła z shardami, nadzorem i `ProcessorManager` na `IO`, statystyki shardów i `ProcessorEvent`, obsługa błędów elementów, klasy błędów, dead letter, współbieżność, paczki, stan per klucz, wstrzymanie i zdrowie (ADR 0037, 0044, 0063, 0067–0071) |
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
@@ -45,7 +45,7 @@ Plugin IntelliJ dla frameworka (`@Slf4s` w edytorze) jest w osobnym repozytorium
 
 `99_docs` nie jest publikowany. Kod Scali leży w `examples/next/scala` (a nie w `src/main/scala`) i jest w pakiecie `com.example`, bo pokazuje kod aplikacji użytkownika. Strona Docusaurus jest w `99_docs/website/` i podlega zasadom z `docs/process/documentation.md`.
 
-Moduły `data`, `web`, `security`, `processing`, `logging` i `kafka` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się przez `CoilixModule` w `META-INF/services` i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
+Moduły `data`, `web`, `processing`, `logging` i `kafka` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się przez `CoilixModule` w `META-INF/services` i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
 
 Nowy moduł dodaje się w `build.sbt` przez `scalaModule`, `slf4sModule` (z loggerem `@Slf4s`) albo `javaModule`. Artefakt dostaje nazwę `coilix-<projekt sbt>`, a każdy moduł potrzebuje `description` (trafia do POM-a). Moduł, którego nie publikujemy (`demo` i puste moduły funkcji do czasu pierwszej implementacji), dostaje `.settings(unpublished)`, czyli `publish / skip := true` bez bazy MiMa.
 Moduły używają `idePackagePrefix`, więc pliki leżą bezpośrednio w `src/main/scala`, bez katalogów pakietu.

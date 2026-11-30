@@ -9,6 +9,8 @@ import dev.coilix.demo.vehicle.Vin
 import dev.coilix.processing.DeadLetterBrowser
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.WorkerState
+import dev.coilix.security.AccessPolicy
+import dev.coilix.security.RoleCatalog
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.time.Clock
@@ -33,6 +35,14 @@ final class WorkshopConfiguration {
   /** The maintenance of the service bays, which pauses the check-in. */
   @Bean
   def bayMaintenance(processors: ProcessorManager): BayMaintenance = BayMaintenance(processors)
+
+  /** The roles of the workshop staff, so the security model knows them. */
+  @Bean
+  def workshopRoles(): RoleCatalog = RoleCatalog(WorkshopRole.values.toList)
+
+  /** The gate of the service board, which checks access by the annotations of its operations. */
+  @Bean
+  def serviceBoardGate(policy: AccessPolicy): ServiceBoardGate = ServiceBoardGate(policy)
 
   /** The board of fault scans with nothing posted yet. */
   @Bean

@@ -30,7 +30,9 @@ import dev.coilix.demo.workshop.ProcessorWatch
 import dev.coilix.demo.workshop.RecallBoard
 import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
+import dev.coilix.demo.workshop.ServiceBoardGate
 import dev.coilix.demo.workshop.ServiceDesk
+import dev.coilix.demo.workshop.ServiceJobs
 import dev.coilix.demo.workshop.TroubleshootingDesk
 import dev.coilix.demo.workshop.WarrantyClaim
 import dev.coilix.demo.workshop.WarrantyDesk
@@ -47,6 +49,8 @@ import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.ProcessorStatus
 import dev.coilix.processing.WorkerState
+import dev.coilix.security.AccessDecision
+import dev.coilix.security.Principal
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
@@ -194,6 +198,23 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     } yield {
       assertEquals((closed.status, closed.reasons), (HealthStatus.Degraded, List("vehicle-check-in#0 is Paused")))
       assert(paused.all(WorkerState.Paused) && opened.all(WorkerState.Running))
+    }
+  }
+
+  coilixTest("lets the staff use the service board by the access annotations of its operations") {
+    val gate     = bean[ServiceBoardGate]
+    val mechanic = Principal("u-1", "ann", realmRoles = Set("mechanic"))
+    val foreman  = Principal("u-2", "bob", realmRoles = Set("foreman"))
+    for {
+      jobs    <- gate.check("openJobs", Some(mechanic))
+      denied  <- gate.check("close", Some(mechanic))
+      closing <- gate.check("close", Some(foreman))
+      hours   <- gate.check("openingHours", None)
+      anybody <- gate.check("openJobs", None)
+    } yield {
+      assertEquals((jobs, closing, hours), (AccessDecision.Granted, AccessDecision.Granted, AccessDecision.Granted))
+      assertEquals(denied, AccessDecision.Forbidden(Set.empty, Set(ServiceJobs.Close)))
+      assertEquals(anybody, AccessDecision.Unauthenticated)
     }
   }
 

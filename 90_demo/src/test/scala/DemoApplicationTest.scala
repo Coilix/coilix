@@ -30,10 +30,12 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
     assertEquals(
       context.beanNames.sorted,
       List(
+        "accessPolicy",
         "aftermarketPartsSupplier",
         "applicationArguments",
         "applicationContext",
         "asyncTasks",
+        "authenticator",
         "bayMaintenance",
         "bayMonitor",
         "blockingExecutor",
@@ -107,6 +109,8 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "ownerApp",
         "partsDesk",
         "partsQuote",
+        "permissionIndex",
+        "permissionResolver",
         "portalConfiguration",
         "portalSession",
         "processTerminator",
@@ -122,7 +126,10 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "recallCheck",
         "replicaIdentity",
         "scheduledMethodRegistrar",
+        "securityConfiguration",
         "securityDrills",
+        "securitySettings",
+        "serviceBoardGate",
         "serviceDesk",
         "shiftStatistics",
         "silentNotifier",
@@ -142,6 +149,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "workshopKeys",
         "workshopOpening",
         "workshopProperties",
+        "workshopRoles",
         "workshopShift"
       )
     )
