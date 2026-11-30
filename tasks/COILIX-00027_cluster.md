@@ -194,7 +194,7 @@ final class UserLogout(cluster: Cluster) {
 ### Kroki (osobne PR-y)
 
 1. Tożsamość repliki (`single`, `static`, `stateful-set`). Tego potrzebuje pierwsza wersja COILIX-00026. Zrobione (ADR 0021, przewodnik „Running several replicas”). Statyczne członkostwo bez transportu przechodzi do kroku 2 razem z `Cluster`.
-2. `ClusterClient`, endpointy, handlery, kodeki, transport `in-memory`, heartbeat, stany członków, koordynator i epoka.
+2. `ClusterClient`, endpointy, handlery, kodeki, transport `in-memory`, heartbeat, stany członków, koordynator i epoka. Część 1 zrobiona (ADR 0064): API na `IO`, kodeki na endpoincie z `derives ClusterCodec`, transporty `none` i `in-memory`, koordynator o najniższym numerze; część 2: heartbeat, `Suspect`/`Down`/`Leaving`, epoka i `MembershipListener`.
 3. Protokół dwufazowy i odciski configu.
 4. `cluster-http` z podpisami.
 5. Przewodnik w obu językach z manifestem StatefulSetu, headless service i NetworkPolicy.

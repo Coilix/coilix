@@ -9,6 +9,11 @@ import CodeBlock from '@theme/CodeBlock';
 import InvoiceBatches from '!!raw-loader!@examples/scala/replicas/InvoiceBatches.scala';
 import ReplicasYaml from '!!raw-loader!@examples/resources/guides/replicas/application.yaml';
 import InvoiceBatchesTest from '!!raw-loader!@examples/test/replicas/InvoiceBatchesTest.scala';
+import ClearPrices from '!!raw-loader!@examples/scala/replicas/ClearPrices.scala';
+import PriceEndpoints from '!!raw-loader!@examples/scala/replicas/PriceEndpoints.scala';
+import ClearPricesHandler from '!!raw-loader!@examples/scala/replicas/ClearPricesHandler.scala';
+import PriceUpdates from '!!raw-loader!@examples/scala/replicas/PriceUpdates.scala';
+import PriceUpdatesTest from '!!raw-loader!@examples/test/replicas/PriceUpdatesTest.scala';
 
 This page shows how each copy of the application, for example each pod in Kubernetes, finds out which replica it is and how many replicas run. Use it to split work between replicas, such as giving each replica its own part of the customers.
 
@@ -43,3 +48,28 @@ The application does not start when it cannot find its number, when the count is
 Set the identity in the test properties to check the share of one replica:
 
 <CodeBlock language="scala" title="InvoiceBatchesTest.scala">{InvoiceBatchesTest}</CodeBlock>
+
+## Call other replicas
+
+Replicas call each other through endpoints. An endpoint has a name and the types of its request and its response, whose codecs turn them into bytes. Codecs are given for simple types, `Option`, `List` and `Map`, and case classes and enums derive theirs with `derives ClusterCodec`:
+
+<CodeBlock language="scala" title="ClearPrices.scala">{ClearPrices}</CodeBlock>
+
+<CodeBlock language="scala" title="PriceEndpoints.scala">{PriceEndpoints}</CodeBlock>
+
+A bean that extends `ClusterHandler` answers the requests of its endpoint once the application has started. It gets the request and the replica that sent it. Two handlers of one endpoint stop the startup:
+
+<CodeBlock language="scala" title="ClearPricesHandler.scala">{ClearPricesHandler}</CodeBlock>
+
+The `Cluster` bean gives the members, the coordinator, which is the member with the lowest number, and the client. `ask` calls one replica, `broadcast` calls every replica at the same time, this one included, `tell` sends without waiting, and `askCoordinator` calls the coordinator. A call to this replica runs its handler directly:
+
+<CodeBlock language="scala" title="PriceUpdates.scala">{PriceUpdates}</CodeBlock>
+
+A call waits at most `coilix.cluster.request-timeout`, 5 seconds by default, unless it gives its own limit. A call without a response gives a `ClusterError` instead of failing, because in a cluster one replica may be down while the others work: `Unreachable`, `Timeout`, `NoHandler`, `HandlerFailed` with the error of the handler, or `InvalidMessage` when the replicas run different versions of a type. `broadcast` returns the answer or the error of each replica.
+
+`coilix.cluster.transport` sets how replicas reach each other. With `none`, the default, the application is the only member and answers only itself. `in-memory` connects applications in one JVM that share an `InMemoryClusterNetwork` bean, for tests:
+
+<CodeBlock language="scala" title="PriceUpdatesTest.scala">{PriceUpdatesTest}</CodeBlock>
+
+A network transport between pods comes as a separate module. Until then, a cluster of several pods runs with `none`.
+

@@ -1,45 +1,34 @@
 package dev.coilix.cluster
 
-import com.typesafe.config.ConfigFactory
-import dev.coilix.config.ComponentProvider
+import cats.effect.IO
 import dev.coilix.config.Environment
-import dev.coilix.config.TypesafeConfigTree
-import dev.coilix.context.ApplicationContextBuilder
-import dev.coilix.context.BeanDefinitionFactory
-import dev.coilix.context.ConfigurableApplicationContext
-import dev.coilix.context.RegisteredBean
 import dev.coilix.context.ServiceLoaderModuleLoader
-import munit.FunSuite
+import munit.CatsEffectSuite
 
-final class ClusterModuleTest extends FunSuite {
-  private given ComponentProvider = ComponentProvider.builtIn
+final class ClusterModuleTest extends CatsEffectSuite {
 
   test("is found on the classpath") {
     assert(ServiceLoaderModuleLoader(getClass.getClassLoader, Environment.empty).load().exists(_.name == "cluster"))
   }
 
-  test("a context without settings runs as the only replica") {
-    val context = contextOf(Nil)
-    try {
-      assertEquals(context.getBean[ReplicaIdentity].replicaCount, 1)
-    } finally {
-      context.close()
+  test("a context without settings runs as the only replica without a transport") {
+    Replicas.context("", Nil).use { context =>
+      IO {
+        assertEquals(context.getBean[ReplicaIdentity].replicaCount, 1)
+        assertEquals(context.getBean[ClusterTransport], NoClusterTransport)
+      }
     }
   }
 
-  test("the identity comes from the configuration") {
-    val environment = Environment.of(
-      TypesafeConfigTree(ConfigFactory.parseString("coilix.cluster { identity = static, replicas = 5, replica-index = 4 }"))
-    )
-    val context     = contextOf(List(RegisteredBean.of[Environment]("environment", environment)))
-    try {
-      val identity = context.getBean[ReplicaIdentity]
-      assertEquals((identity.self.index, identity.replicaCount), (4, 5))
-    } finally {
-      context.close()
+  test("the identity and the transport come from the configuration") {
+    Replicas.context("coilix.cluster { identity = static, replicas = 5, replica-index = 4, transport = in-memory }", Nil).use {
+      context =>
+        context.getBean[Cluster].members.map { members =>
+          val identity = context.getBean[ReplicaIdentity]
+          assertEquals((identity.self.index, identity.replicaCount), (4, 5))
+          assertEquals(members.map(_.index), List(4))
+          assert(context.getBean[ClusterTransport].isInstanceOf[InMemoryClusterNetwork])
+        }
     }
   }
-
-  private def contextOf(singletons: List[RegisteredBean]): ConfigurableApplicationContext =
-    ApplicationContextBuilder.default.build(ClusterModule().components.flatMap(BeanDefinitionFactory.default.create), singletons)
 }

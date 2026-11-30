@@ -207,7 +207,12 @@ lazy val concurrency = slf4sModule("concurrency", "06_concurrency", "dev.coilix.
 lazy val cluster = slf4sModule("cluster", "07_cluster", "dev.coilix.cluster")
   .dependsOn(concurrency)
   .settings(coreGroup)
-  .settings(description := "Replica identity and membership of Coilix applications that run as several replicas")
+  .settings(
+    description                                        :=
+      "Replica identity, membership and typed calls between the replicas of Coilix applications that run as several replicas",
+    libraryDependencies += Dependencies.munitCatsEffect % Test,
+    Test / fork                                        := true
+  )
 
 lazy val applicationEvents = slf4sModule("events", "08_events", "dev.coilix.events")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)

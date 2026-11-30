@@ -9,6 +9,11 @@ import CodeBlock from '@theme/CodeBlock';
 import InvoiceBatches from '!!raw-loader!@examples/scala/replicas/InvoiceBatches.scala';
 import ReplicasYaml from '!!raw-loader!@examples/resources/guides/replicas/application.yaml';
 import InvoiceBatchesTest from '!!raw-loader!@examples/test/replicas/InvoiceBatchesTest.scala';
+import ClearPrices from '!!raw-loader!@examples/scala/replicas/ClearPrices.scala';
+import PriceEndpoints from '!!raw-loader!@examples/scala/replicas/PriceEndpoints.scala';
+import ClearPricesHandler from '!!raw-loader!@examples/scala/replicas/ClearPricesHandler.scala';
+import PriceUpdates from '!!raw-loader!@examples/scala/replicas/PriceUpdates.scala';
+import PriceUpdatesTest from '!!raw-loader!@examples/test/replicas/PriceUpdatesTest.scala';
 
 Ta strona pokazuje, jak każda kopia aplikacji, np. każdy pod w Kubernetesie, dowiaduje się, którą jest repliką i ile replik działa. Przydaje się to do podziału pracy, np. gdy każda replika obsługuje swoją część klientów.
 
@@ -43,3 +48,28 @@ Aplikacja nie startuje, gdy nie może ustalić swojego numeru, gdy liczba replik
 Ustaw tożsamość we właściwościach testu, żeby sprawdzić część pracy jednej repliki:
 
 <CodeBlock language="scala" title="InvoiceBatchesTest.scala">{InvoiceBatchesTest}</CodeBlock>
+
+## Wywołuj inne repliki
+
+Repliki wywołują się nawzajem przez endpointy. Endpoint ma nazwę oraz typy żądania i odpowiedzi, których kodeki zamieniają je na bajty. Kodeki są gotowe dla typów prostych, `Option`, `List` i `Map`, a case classy i enumy wyprowadzają swoje przez `derives ClusterCodec`:
+
+<CodeBlock language="scala" title="ClearPrices.scala">{ClearPrices}</CodeBlock>
+
+<CodeBlock language="scala" title="PriceEndpoints.scala">{PriceEndpoints}</CodeBlock>
+
+Bean, który rozszerza `ClusterHandler`, odpowiada na żądania swojego endpointu, gdy aplikacja już wystartowała. Dostaje żądanie i replikę, która je wysłała. Dwa handlery jednego endpointu zatrzymują start:
+
+<CodeBlock language="scala" title="ClearPricesHandler.scala">{ClearPricesHandler}</CodeBlock>
+
+Bean `Cluster` daje członków, koordynatora, czyli członka o najniższym numerze, i klienta. `ask` wywołuje jedną replikę, `broadcast` wszystkie naraz, także tę, `tell` wysyła bez czekania, a `askCoordinator` wywołuje koordynatora. Wywołanie tej repliki uruchamia jej handler bezpośrednio:
+
+<CodeBlock language="scala" title="PriceUpdates.scala">{PriceUpdates}</CodeBlock>
+
+Wywołanie czeka najwyżej `coilix.cluster.request-timeout`, domyślnie 5 sekund, chyba że podaje własny limit. Wywołanie bez odpowiedzi daje `ClusterError` zamiast błędu, bo w klastrze jedna replika może nie działać, a pozostałe pracują: `Unreachable`, `Timeout`, `NoHandler`, `HandlerFailed` z błędem handlera albo `InvalidMessage`, gdy repliki mają różne wersje typu. `broadcast` zwraca odpowiedź albo błąd każdej repliki.
+
+`coilix.cluster.transport` ustawia, jak repliki się łączą. Przy `none`, domyślnie, aplikacja jest jedynym członkiem i odpowiada tylko sobie. `in-memory` łączy aplikacje w jednej JVM, które dzielą bean `InMemoryClusterNetwork`, do testów:
+
+<CodeBlock language="scala" title="PriceUpdatesTest.scala">{PriceUpdatesTest}</CodeBlock>
+
+Transport sieciowy między podami przyjdzie jako osobny moduł. Do tego czasu klaster kilku podów działa z `none`.
+
