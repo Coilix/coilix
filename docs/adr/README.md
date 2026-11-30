@@ -70,6 +70,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0063](0063-shard-statistics-and-processor-events.md) | Statystyki shardów i zdarzenia procesorów | proponowana |
 | [0064](0064-calls-between-replicas.md) | Wywołania między replikami | proponowana |
 | [0065](0065-protobuf-codec.md) | Kodek protobuf w rdzeniu | proponowana |
+| [0066](0066-processor-groups-without-resharding.md) | Grupy procesorów bez dynamicznego reshardingu | proponowana |
 
 ## Nowa decyzja
 

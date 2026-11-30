@@ -12,6 +12,17 @@
 > - liczbę shardów ustawia się w configu i można ją zmienić,
 > - repliki znają się nawzajem i komunikują przez API (COILIX-00027).
 
+## Decyzja z 2026-11-30: grupy procesorów bez dynamicznego reshardingu
+
+Opiekun: dynamiczny resharding może spowodować więcej problemów niż korzyści. Procesory działają w grupach podów, którymi steruje operator (COILIX-00039), np. grupa ciężkich procesorów na StatefulSecie z 3 replikami i grupa lekkich na 2 replikach z innymi zasobami. Zmiana liczby replik albo shardów grupy to zatrzymanie całej grupy przez operatora i podniesienie jej od nowa (ADR 0066). Z tego wynika:
+
+- przydział shardów jest zawsze statyczny w obrębie grupy (`round-robin`, `range`, `pinned`, `all`), a `coordinated`, `reshard` (lokalny i w klastrze), epoka nadawana przez koordynatora, przekazanie sharda przez `Releasing` przy zmianie podziału i porównanie odcisków configu między replikami odpadają,
+- `max-shards-per-replica` i przejmowanie shardów po awarii innej repliki odpadają: Kubernetes restartuje pod z tym samym numerem, a jego shardy czekają na niego,
+- procesory stanowe (krok 8) nadal zapisują `slotCount` i blokują start przy jego zmianie bez migracji, ale nie potrzebują ochrony epoką przed starym właścicielem poza krótką chwilą rolling update, którą załatwia restart całej grupy,
+- operacje w całym klastrze (krok 10) to tylko sterowanie i statusy przez `ClusterClient` (np. zatrzymanie procesora na wszystkich podach grupy z poda API), bez przydziału i podziału.
+
+Punkty niżej, które mówią o `coordinated`, `reshard`, epoce koordynatora i odciskach configu, są nieaktualne.
+
 ## Cel
 
 Aplikacja deklaruje długo działające przetwarzanie w tle jako klasę z adnotacją `@Processor`: konsumpcję topiców, odpytywanie SFTP, przetwarzanie stanowe, zapis wsadowy do Elasticsearch. `ProcessorManager` zbiera procesory przy starcie i tworzy je z zależnościami z kontekstu. Dzieli pracę każdego procesora na shardy, rozkłada shardy na repliki i na każdej replice uruchamia osobnego workera dla każdego jej sharda. Framework:
@@ -660,8 +671,8 @@ Kolejność: najpierw Kafka (bez niej nie ma stanowego przetwarzania z bulldozer
 6. `FailureHandling` z etapami, decyzjami, eskalacją, `poisonAfter`, `ErrorClassifier`, walidacją przy starcie i regułami z configu. `DeadLetterQueue` w pamięci z `DeadLetterBrowser`.
 7. `Concurrency` (równoległość z potwierdzeniami w kolejności) i `BatchProcessor`.
 8. `StatefulProcessor`, `Step`, `StateStore` w pamięci ze slotami, tick i retencja, epoka i kontrola `slotCount`.
-9. `pause`, `resume`, lokalne `reshard`, `ProcessingHealth`, przekazanie sharda (`Releasing`).
-10. Po COILIX-00027 (API między replikami): `cluster` w managerze, endpointy procesorów, porównanie odcisku configu, przydział `coordinated`, `reshard` w klastrze, `replay` na właściwej replice.
+9. `pause`, `resume`, `ProcessingHealth` (bez `reshard` i przekazania sharda, decyzja z 2026-11-30).
+10. Po COILIX-00027 (API między replikami): `cluster` w managerze i endpointy procesorów do sterowania i statusów w całej grupie, `replay` na właściwej replice (bez `coordinated`, `reshard` i odcisków configu, decyzja z 2026-11-30).
 11. Przewodnik w obu językach (z manifestem StatefulSetu) i procesory w demo.
 12. `processing-cats-effect` (po COILIX-00020) i `processing-pekko` (COILIX-00029).
 13. Konektory, `processing-web` i `processing-micrometer`.
@@ -672,8 +683,8 @@ Kolejność: najpierw Kafka (bez niej nie ma stanowego przetwarzania z bulldozer
 2. Dwa procesory z tym samym `ProcessorId` to błąd startu z nazwami obu klas. Z `require-all-ids = true` wartość sealed traitu bez procesora to błąd startu.
 3. `shards = 12` z configu nadpisuje `defaultShards`. Na replice 1 z 3 przy `round-robin` startują workery shardów 1, 4, 7 i 10 na wątkach `coilix-processor-<nazwa>-<shard>`, a `shards` większe od `slots` to błąd startu.
 4. Test z trzema kontekstami pokazuje, że każdy slot ma dokładnie jeden shard, a każdy shard jedną replikę. Po zmianie `shards` z 6 na 12 i po zmianie liczby replik przypisanie kluczy do slotów (`ShardKeys.slotOf`) się nie zmienia.
-5. Lokalne `reshard` na jednej replice oddaje shardy przez `Releasing`, a stan `StateStore` w pamięci jest po zmianie dostępny w nowych shardach bez utraty kluczy. Przy kilku replikach lokalne `reshard` daje `ClusterRequiredException`.
-6. `cluster.reshard` w teście z trzema kontekstami i transportem w pamięci (COILIX-00027) zmienia podział na wszystkich replikach z jedną nową epoką. Gdy jedna replika nie odpowiada, podział się nie zmienia.
+5. (Odpada, decyzja z 2026-11-30.) Lokalne `reshard` na jednej replice oddaje shardy przez `Releasing`, a stan `StateStore` w pamięci jest po zmianie dostępny w nowych shardach bez utraty kluczy. Przy kilku replikach lokalne `reshard` daje `ClusterRequiredException`.
+6. (Odpada, decyzja z 2026-11-30.) `cluster.reshard` w teście z trzema kontekstami i transportem w pamięci (COILIX-00027) zmienia podział na wszystkich replikach z jedną nową epoką. Gdy jedna replika nie odpowiada, podział się nie zmienia.
 7. `pinned(0)` z `shards = 1` uruchamia procesor tylko na replice 0, a na pozostałych `topology` pokazuje go bez shardów.
 8. `Retry(...).upTo(5).thenRestart` ponawia element pięć razy w workerze, a potem restartuje tylko tego workera. Niepotwierdzony element przychodzi ponownie z `delivery = 2`, a pozostałe shardy pracują dalej. Test na kontrolowanym zegarze.
 9. `poisonAfter(3)(DeadLetter)` kieruje element do dead letter przy trzecim dostarczeniu, a następne elementy są przetwarzane dalej.
