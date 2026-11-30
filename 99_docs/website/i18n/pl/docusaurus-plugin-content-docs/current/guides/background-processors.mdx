@@ -11,6 +11,7 @@ import InvoiceExport from '!!raw-loader!@examples/scala/processing/InvoiceExport
 import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala';
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
 import PaymentBooking from '!!raw-loader!@examples/scala/processing/PaymentBooking.scala';
+import OrderIndexing from '!!raw-loader!@examples/scala/processing/OrderIndexing.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
 import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
@@ -88,6 +89,16 @@ Klasę błędu daje bean `ErrorClassifier`, wspólny dla wszystkich procesorów:
 Config może zastąpić obsługę błędów z kodu bez nowego builda. W `failures` procesora albo `defaults` `rules` zastępują wszystkie reguły z kodu, `poison` jego `poisonAfter`, a `otherwise` decyzję domyślną; część, której nie ustawiono, zostaje z kodu. Reguła dopasowuje `on` (typ wyjątku), `error-class` albo każdy błąd, opcjonalnie tylko na etapie `stage`, a jej `decision` ma `name`: `restart`, `stop`, `skip`, `dead-letter`, `pause` (z `pause`) albo `retry` (z `attempts`, `backoff` i `after-retries`). `application.yaml` z [Konfiguracji](#konfiguracja) oznacza zajętą księgę jako błąd przejściowy i zastępuje reguły księgowania płatności. Nieznany typ wyjątku, klasa błędu, etap albo decyzja przerywa start z listą wszystkich problemów.
 
 Dead letter trafiają do beana `DeadLetterQueue`. Domyślny zapisuje każdy element w logu i trzyma w pamięci ostatnie `dead-letter-capacity` elementów, domyślnie 1000, do odczytu przez `list` z `DeadLetterBrowser`. Aplikacja może zarejestrować własny bean `DeadLetterQueue`, np. zapisujący do tabeli. Gdy publikacja dead letter się nie powiedzie, shard się restartuje, więc element nie ginie. Liczniki sharda liczą `retried`, `paused`, `skipped` i `deadLettered`.
+
+## Przetwarzanie równoległe i paczkami
+
+`concurrency` w `StatelessProcessor` przetwarza kilka elementów sharda naraz: `Concurrency.parallel(n)` bierze do `n` elementów w dowolnej kolejności, a `Concurrency.perKey(n)(key)` też do `n`, ale elementy z tym samym kluczem, np. płatności jednego konta, po kolei. Niezależnie od współbieżności elementy są potwierdzane w kolejności źródła, więc zatwierdzony offset nigdy nie przeskakuje elementu, który jeszcze trwa; element, który skończył wcześniej, czeka na poprzednie. Księgowanie wyżej przetwarza cztery płatności naraz.
+
+`BatchProcessor[A]` przetwarza elementy paczkami, np. żeby zapisać je jednym żądaniem bulk. `batching` zamyka paczkę po `maxSize` elementach albo po `maxWait` od jej pierwszego elementu. `process` dostaje paczkę i zwraca `BatchResult` z elementami, które się nie udały, i ich błędami; pozostałe się udały. Nieudane elementy przechodzą przez `failures` pojedynczo, więc ponowienie woła `process` jeszcze raz z samym tym elementem, a `DeadLetter` albo `Skip` go pomija. Gdy `process` nie uda się w całości, każdy element paczki ma jego błąd. Potem `acknowledge` dostaje całą paczkę. To indeksowanie pomija szkice zamówień, które indeks odrzuca:
+
+<CodeBlock language="scala" title="OrderIndexing.scala">{OrderIndexing}</CodeBlock>
+
+Współbieżność mniejsza niż 1 i paczka bez elementów albo czasu przerywają start.
 
 ## Sloty, shardy i repliki
 

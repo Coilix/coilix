@@ -3,6 +3,7 @@ package processing
 
 import cats.effect.IO
 import dev.coilix.processing.Backoff
+import dev.coilix.processing.Concurrency
 import dev.coilix.processing.ElementContext
 import dev.coilix.processing.FailureDecision.*
 import dev.coilix.processing.FailureHandling
@@ -19,6 +20,8 @@ final class PaymentBooking(payments: Payments) extends StatelessProcessor[String
   override def source(shard: Shard): Stream[IO, String] = payments.stream
 
   override def process(payment: String, context: ElementContext): IO[Unit] = payments.book(payment)
+
+  override def concurrency: Concurrency[String] = Concurrency.parallel(4)
 
   override def failures: FailureHandling =
     FailureHandling

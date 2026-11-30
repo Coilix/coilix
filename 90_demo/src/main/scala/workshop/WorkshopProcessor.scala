@@ -23,4 +23,7 @@ object WorkshopProcessor {
 
   /** Reviews the warranty claims of the fleet one by one, configured under `coilix.processors.warranty-claim-review`. */
   case object WarrantyClaimReview extends WorkshopProcessor
+
+  /** Uploads the fleet to the registry of the manufacturer in batches, configured under `coilix.processors.fleet-registry-upload`. */
+  case object FleetRegistryUpload extends WorkshopProcessor
 }

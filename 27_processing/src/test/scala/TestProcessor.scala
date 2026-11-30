@@ -22,6 +22,8 @@ object TestProcessor {
 
   case object Reckless extends TestProcessor
 
+  case object Crowded extends TestProcessor
+
   case object LegacyName extends TestProcessor {
     override def name: String = "legacy_flow"
   }

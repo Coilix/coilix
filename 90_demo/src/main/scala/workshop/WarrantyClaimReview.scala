@@ -2,6 +2,7 @@ package dev.coilix.demo
 package workshop
 
 import cats.effect.IO
+import dev.coilix.processing.Concurrency
 import dev.coilix.processing.ElementContext
 import dev.coilix.processing.ErrorClass
 import dev.coilix.processing.FailureDecision
@@ -12,8 +13,8 @@ import dev.coilix.processing.annotation.Processor
 import fs2.Stream
 
 /**
- * Reviews a warranty claim for every fault code of the fleet, one claim at a time, and approves it at the
- * [[dev.coilix.demo.workshop.WarrantyDesk]].
+ * Reviews a warranty claim for every fault code of the fleet and approves it at the
+ * [[dev.coilix.demo.workshop.WarrantyDesk]], up to four claims at once but one at a time for each vehicle.
  *
  * Chassis faults, whose codes start with `C`, are not covered: their claims fail with
  * [[dev.coilix.demo.workshop.ClaimRejectedException]], which `application.yaml` lists as a permanent error class, so they go
@@ -44,6 +45,8 @@ case class WarrantyClaimReview(properties: WorkshopProperties, desk: WarrantyDes
       desk.approve(claim)
 
   override def elementId(claim: WarrantyClaim): String = claim.id
+
+  override def concurrency: Concurrency[WarrantyClaim] = Concurrency.perKey(4)(_.vin.value)
 
   override def failures: FailureHandling = FailureHandling.on(ErrorClass.Permanent)(FailureDecision.DeadLetter)
 }

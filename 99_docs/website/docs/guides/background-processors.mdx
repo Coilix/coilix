@@ -11,6 +11,7 @@ import InvoiceExport from '!!raw-loader!@examples/scala/processing/InvoiceExport
 import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala';
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
 import PaymentBooking from '!!raw-loader!@examples/scala/processing/PaymentBooking.scala';
+import OrderIndexing from '!!raw-loader!@examples/scala/processing/OrderIndexing.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
 import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
@@ -88,6 +89,16 @@ The error class comes from the `ErrorClassifier` bean, shared by all processors:
 The configuration can replace the failure handling of the code without a new build. Under `failures` of a processor, or of `defaults`, `rules` replace all rules of the code, `poison` its `poisonAfter` and `otherwise` its fallback; a part that is not set keeps the code. A rule matches `on` (an exception type), `error-class` or every error, optionally only at `stage`, and its `decision` has a `name`: `restart`, `stop`, `skip`, `dead-letter`, `pause` (with `pause`) or `retry` (with `attempts`, `backoff` and `after-retries`). The `application.yaml` in [Configuration](#configuration) lists the busy ledger as transient and replaces the rules of the payment booking. An unknown exception type, error class, stage or decision stops the startup with every problem listed.
 
 Dead letters go to the `DeadLetterQueue` bean. The default one logs each element and keeps the latest `dead-letter-capacity` elements, 1000 by default, in memory, readable with `list` of `DeadLetterBrowser`. An application can register its own bean of `DeadLetterQueue`, for example one writing to a table. When publishing a dead letter fails, the shard restarts, so the element is not lost. The counters of a shard count `retried`, `paused`, `skipped` and `deadLettered`.
+
+## Process in parallel and in batches
+
+`concurrency` of a `StatelessProcessor` processes several elements of a shard at once: `Concurrency.parallel(n)` takes up to `n` elements in any order, and `Concurrency.perKey(n)(key)` takes up to `n` too, but elements with the same key, such as payments of one account, one after another. Whatever the concurrency, elements are acknowledged in the order of the source, so a committed offset never skips an element that is still being processed; an element that ends early waits for the ones before it. The booking above processes four payments at once.
+
+A `BatchProcessor[A]` processes elements in batches, for example to write them with one bulk request. `batching` closes a batch after `maxSize` elements or `maxWait` from its first element. `process` gets the batch and returns a `BatchResult` with the elements that failed and their errors; the others succeeded. Failed elements go through `failures` one by one, so a retry calls `process` again with that element alone, and `DeadLetter` or `Skip` leaves it out. When `process` fails as a whole, every element of the batch failed with its error. Then `acknowledge` gets the whole batch. This indexing skips draft orders that the index rejects:
+
+<CodeBlock language="scala" title="OrderIndexing.scala">{OrderIndexing}</CodeBlock>
+
+A concurrency below 1 and a batch without elements or time stop the startup.
 
 ## Slots, shards and replicas
 
