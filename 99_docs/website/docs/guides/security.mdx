@@ -1,0 +1,58 @@
+---
+id: security
+title: Security
+description: Declare roles and permissions as code, mark what operations require, and decide access with deny by default.
+sidebar_position: 17
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Orders from '!!raw-loader!@examples/scala/security/Orders.scala';
+import ShopRole from '!!raw-loader!@examples/scala/security/ShopRole.scala';
+import ShopSecurity from '!!raw-loader!@examples/scala/security/ShopSecurity.scala';
+import OrderDesk from '!!raw-loader!@examples/scala/security/OrderDesk.scala';
+import OrderDeskAccessTest from '!!raw-loader!@examples/test/security/OrderDeskAccessTest.scala';
+
+This page shows how an application describes who may do what. Coilix keeps the model in its core: roles and permissions are code, operations say what they require with annotations, and the modules that serve requests, such as HTTP endpoints, enforce it. Access is denied by default: an operation without annotations needs a signed-in user.
+
+## Resources and permissions
+
+A secured resource is an object with a stable key, and each permission is an action on it:
+
+<CodeBlock language="scala" title="Orders.scala">{Orders}</CodeBlock>
+
+## Roles
+
+A role is code too, usually a case of an enum. Its `name` is the name of the role in the identity provider, such as Keycloak, and it grants its permissions and those of its composites, so a manager here can do everything a clerk can:
+
+<CodeBlock language="scala" title="ShopRole.scala">{ShopRole}</CodeBlock>
+
+A role is a realm role by default. A role with `source = RoleSource.Client` counts when the token lists it among the roles of the client of this application, set with `coilix.security.client-id`. Role names in a token that no role of the application has, such as the default roles of Keycloak, are left out.
+
+Register the roles of the application as a `RoleCatalog` bean. Two roles of the same source with the same name stop the startup:
+
+<CodeBlock language="scala" title="ShopSecurity.scala">{ShopSecurity}</CodeBlock>
+
+## Mark what operations require
+
+- `@RolesAllowed(...)` lets in principals with at least one of the roles,
+- `@Requires(...)` lets in principals with all of the permissions,
+- `@Public` needs no principal at all.
+
+The annotations take the role and permission objects, so a misspelt role does not compile. On a type they apply to every method; on a method they replace the same annotation of the type, and a method with `@RolesAllowed` or `@Requires` of its own is not public even in a public type:
+
+<CodeBlock language="scala" title="OrderDesk.scala">{OrderDesk}</CodeBlock>
+
+`AccessRules.of[OrderDesk]` reads the annotations at compile time into an `AccessRule` for each method. The `web` module will do this for its endpoints, so applications rarely call it themselves.
+
+## Decide access
+
+The `accessPolicy` bean decides for a rule, the principal of the request and its context: a public operation is granted, a request without a principal is `Unauthenticated`, and otherwise the principal needs one of the roles and all permissions, or the decision is `Forbidden` with what is missing:
+
+<CodeBlock language="scala" title="OrderDeskAccessTest.scala">{OrderDeskAccessTest}</CodeBlock>
+
+## Replace the parts
+
+- **Permissions that depend on the request.** By default a principal has the permissions of its roles. An application whose permissions depend on the request, such as the organization a user acts for, registers its own `PermissionResolver` bean; it gets the principal and an `AccessContext` with the values of the request, such as HTTP headers.
+- **Who makes the request.** The `Authenticator` bean turns the credentials of a request, such as a bearer token, into a `Principal`. Without an identity module the default one refuses every credentials, so only public operations can be called.
+- **The type of the user.** A `PrincipalMapper[A]` bean turns the `Principal` into a type of the application, for example a user with a privacy level.
+- **The whole policy.** A bean of `AccessPolicy` replaces the default decisions.

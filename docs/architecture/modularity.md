@@ -11,15 +11,15 @@ Użytkownik dodaje tylko te moduły, których potrzebuje. Aplikacja konsolowa u�
 | rdzeń | `common`, `annotations`, `config`, `context`, `concurrency`, `cluster`, `events` | tak | tylko rdzenia |
 | start | `boot` | nie (kontekst można zbudować ręcznie) | rdzenia |
 | testy | `testkit` | nie (tylko w zależnościach testowych) | rdzenia i `boot` |
-| funkcje | `data`, `web`, `security` | nie | rdzenia, nigdy od `boot` ani od innej funkcji |
-| integracje | np. `security-web` | nie | rdzenia i dokładnie tych funkcji, które łączy |
+| funkcje | `data`, `web` | nie | rdzenia, nigdy od `boot` ani od innej funkcji |
+| integracje | np. `web-circe` | nie | rdzenia i dokładnie tych funkcji, które łączy |
 | narzędzia | `slf4s-plugin` | nie (tylko przy `@Slf4s`) | niczego z frameworka w runtime |
 | przykłady | `demo` | nie, niepublikowane | czegokolwiek |
 
 ## Zasady
 
 1. **Rdzeń i `boot` nie znają modułów funkcji.** Nie zależą od nich w `build.sbt` i nie odwołują się do ich klas, nawet przez nazwę w stringu.
-2. **Moduły funkcji nie zależą od siebie nawzajem.** Połączenie dwóch funkcji (np. security dla endpointów HTTP) idzie do osobnego modułu integracyjnego, który zależy od obu.
+2. **Moduły funkcji nie zależą od siebie nawzajem.** Połączenie dwóch funkcji (np. JSON dla endpointów HTTP) idzie do osobnego modułu integracyjnego, który zależy od obu. Model wspólny dla wielu funkcji, jak autoryzacja (`security`, ADR 0073), leży w rdzeniu, więc integracje nie są potrzebne.
 3. **Moduł funkcji podłącza się przez SPI.** Udostępnia implementację traitu `CoilixModule` z `context` i rejestruje ją w `META-INF/services/dev.coilix.context.CoilixModule`. `boot` wczytuje moduły z classpath przez `java.util.ServiceLoader` i dodaje ich definicje beanów do kontekstu.
 4. **Moduł można wyłączyć w configu** (`coilix.modules.<nazwa>.enabled = false`) mimo obecności na classpath.
 5. **Ciężkie zależności zewnętrzne tylko w modułach funkcji.** Rdzeń zależy wyłącznie od biblioteki Scali, `slf4j-api`, bibliotek configu i skanera classpath. Serwer HTTP, JDBC i kryptografia nie mogą trafić do rdzenia.
@@ -33,13 +33,13 @@ common ← config ← context ← boot ← testkit ← demo (testy)
                               boot ← demo
 annotations ↗        ↖ data
                      ↖ web
-                     ↖ security
+security (rdzeń) ← web, GraphQL
 slf4s-plugin (plugin kompilatora dla modułów z @Slf4s)
 ```
 
-- `boot` zależy tylko od `context`, `concurrency` i `events` (moduły rdzenia, które podłączają się przez `CoilixModule` jak moduły funkcji, ADR 0020 i 0025), a `data`, `web` i `security` tylko od `context` (COILIX-00010). Pilnuje tego `checkModuleLayers` w buildzie.
-- Numery katalogów idą zakresami (ADR 0018): biblioteki rdzenia `01`–`14`, `15_boot`, `16_testkit`, funkcje i integracje od `20`, niepublikowane aplikacje `90`–`98` i `99_docs`. Nowy moduł nie wymaga przenumerowania istniejących. `security-web` dostanie kolejny wolny numer od `20` razem z pierwszym kodem, który go potrzebuje.
-- `data`, `web` i `security` są jeszcze puste.
+- `boot` zależy tylko od `context`, `concurrency` i `events` (moduły rdzenia, które podłączają się przez `CoilixModule` jak moduły funkcji, ADR 0020 i 0025), a `data` i `web` tylko od rdzenia (COILIX-00010). Pilnuje tego `checkModuleLayers` w buildzie.
+- Numery katalogów idą zakresami (ADR 0018): biblioteki rdzenia `01`–`14`, `15_boot`, `16_testkit`, funkcje i integracje od `20`, niepublikowane aplikacje `90`–`98` i `99_docs`. Nowy moduł nie wymaga przenumerowania istniejących. Model autoryzacji ma numer rdzenia `11_security` (ADR 0073).
+- `data` i `web` są jeszcze puste.
 - `config` zawiera trzy formaty (HOCON, properties, YAML). YAML ciągnie `snakeyaml-engine` do rdzenia. Opcjonalnie: wydzielić `config-yaml` jako moduł funkcji. Niski priorytet, bo biblioteka jest mała.
 
 ## SPI
@@ -66,4 +66,4 @@ trait ModuleLoader {
 
 ## Weryfikacja w buildzie
 
-Zadanie `checkModuleLayers` (`project/ModuleLayers.scala`) sprawdza drzewo `dependsOn`: rdzeń i `boot` nie mogą przechodnio zależeć od `data`, `web` ani `security`, a moduły funkcji od siebie nawzajem. Kompilacja roota zależy od tego zadania, więc przypadkowa zależność przerywa `sbt testFull` z listą naruszeń.
+Zadanie `checkModuleLayers` (`project/ModuleLayers.scala`) sprawdza drzewo `dependsOn`: rdzeń i `boot` nie mogą przechodnio zależeć od `data` ani `web`, a moduły funkcji od siebie nawzajem. Kompilacja roota zależy od tego zadania, więc przypadkowa zależność przerywa `sbt testFull` z listą naruszeń.

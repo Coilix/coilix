@@ -1,6 +1,6 @@
 # COILIX-00040: Model autoryzacji w rdzeniu (`security`)
 
-> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Wzorem jest `2_common/auth` bulldozera (`Role`, `PrivilegeProvider`, `SecuredResourceSettings`, `AuthorizationIndex`) i dokument `authorization-keycloak-business-partner-model.md`; koncepcje, nie kod.
+> Zrobiony (ADR 0073). Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Wzorem jest `2_common/auth` bulldozera (`Role`, `PrivilegeProvider`, `SecuredResourceSettings`, `AuthorizationIndex`) i dokument `authorization-keycloak-business-partner-model.md`; koncepcje, nie kod.
 
 ## Cel
 
