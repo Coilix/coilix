@@ -1,91 +1,121 @@
 # COILIX-00023: Moduł HTTP (`web`)
 
-> Szkic do doszlifowania. Kierunek uzgodniony z opiekunem 2026-11-18, szczegóły API mogą się jeszcze zmienić.
+> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Zastępuje szkic z 2026-11-18, który zakładał Jetty, wątki blokujące i `F[_]`. Moduł korzysta z modelu autoryzacji z COILIX-00040 i z JSON z COILIX-00024.
 
 ## Cel
 
-Aplikacja wystawia endpointy HTTP przez trait z adnotacjami, który jest jednocześnie kontraktem serwera i klienta. Błędy, które da się wykryć w czasie kompilacji (brak deserializatora ciała, brak dekodera parametru, niezgodność ścieżki z parametrami), kończą kompilację, a nie start albo obsługę żądania.
+Aplikacja wystawia ogólne endpointy HTTP przez trait z adnotacjami, który jest kontraktem. Kontrolerem jest bean z `@Controller`, który ten trait implementuje. Błędy, które da się wykryć przy kompilacji (brak kodeka ciała, brak dekodera parametru, niezgodna ścieżka, brak obsługi typu błędu), kończą kompilację. GraphQL (COILIX-00025) to zwykły endpoint na tym module, a nie osobny mechanizm. Moduł zastępuje warstwę `http` bulldozera na pekko-http.
 
 ## Stan obecny
 
-- `21_web` jest pusty, a moduł jest opcjonalny i podłącza się przez `CoilixModule` (COILIX-00010).
-- Rdzeń działa przez refleksję w runtime (ADR 0002). Makra są wyjątkiem dla sprawdzeń, które bez nich przeszłyby do runtime (ADR 0013).
-- Są typy wartości (`@ValueType`), enumy (`@Enumerated`), `Validator`, `EditOption` i `Secret` (COILIX-00022).
-- Kontener jest synchroniczny. Efekty `F[_]` są w analizie (COILIX-00020).
+- `21_web` jest pusty, moduł jest opcjonalny i podłącza się przez `CoilixModule` (COILIX-00010).
+- Runtime Coilix jest na `IO`, `Resource` i fs2 (ADR 0042, 0043), a błędy przewidywalne są typowane w `EitherT` (ADR 0050).
+- Są typy wartości (`@ValueType`), enumy (`@Enumerated`), `Validator`, `EditOption` i `Secret` (COILIX-00022), zdrowie aplikacji (`09_diagnostics`) i `FatalErrorHandler` (COILIX-00030).
+- Bulldozer ma moduł `http` na pekko-http z GraphQL i WebSocketem. Jego inicjatywy pokazują braki do uniknięcia: CORS zahardkodowany na `localhost:4200` (`INIT-…-CORS`), log żądań z nagłówkami `Authorization` i `Cookie` (`INIT-…-HTTPLOG`, P0), `System.exit(1)` w obsłudze wyjątku i brak wyłączania endpointów (`INIT-…-HTTPREST`).
 
 ## Zakres
 
-1. Adnotacje w nowym module Java `web-annotations`: `@HttpApi(path)`, `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`, `@Path`, `@Query`, `@Header`, `@Body`.
-2. Kontrakt jako trait:
+### 1. Kontrakt i kontroler
 
-   ```scala
-   @HttpApi("/vehicles")
-   trait VehicleApi {
-     @Get("/{vin}")
-     def find(@Path vin: Vin): IO[Response[Vehicle]]
+```scala
+@HttpApi("/vehicles")
+@ErrorConverter[VehicleErrors]
+trait VehicleApi {
+  @Get("/{vin}")
+  @Requires(Vehicles.Read)
+  def find(@Path vin: Vin, @Context user: FleetUser): EitherT[IO, VehicleError, Response[Vehicle]]
 
-     @Post("")
-     def create(@Body command: CreateVehicle): IO[Response[Vehicle]]
+  @Post("")
+  @ErrorConverter[RegistrationErrors]
+  def register(@Body @Valid command: RegisterVehicle): EitherT[IO, RegistrationError, Response[Vehicle]]
 
-     @Delete("/{vin}")
-     def delete(@Path vin: Vin): IO[Response[Nothing]]
-   }
+  @Get("")
+  @Public
+  def list(@Query model: Option[String]): IO[List[Vehicle]]
+}
 
-   object VehicleApi {
-     given HttpEndpoints[VehicleApi] = HttpEndpoints.derived
-   }
-   ```
+@Controller
+case class VehicleController(registry: VehicleRegistry) extends VehicleApi { ... }
+```
 
-   Kontrolerem jest bean implementujący trait. Kontekst znajduje go przy starcie i pobiera `given HttpEndpoints` z obiektu towarzyszącego traitu. Brak `given` to błąd startu z podpowiedzią.
-3. `HttpEndpoints.derived` (makro) sprawdza przy kompilacji:
-   - dla każdego `@Body T` istnieje `given BodyReader[T]`,
-   - dla każdego `@Path`, `@Query`, `@Header T` istnieje `given ParamDecoder[T]`; dla `@ValueType` i `@Enumerated` makro tworzy go samo,
-   - dla typu zwracanego `F[Response[A]]` istnieje `given ResponseEffect[F]`,
-   - zmienne ścieżki (`{vin}`) odpowiadają parametrom `@Path`, a trasy w traicie się nie dublują.
+- Adnotacje są adnotacjami Scali (`StaticAnnotation`) w module `web` i czyta je makro przy kompilacji, jak `@ProtoNumber`. Mogą więc przyjmować typy i obiekty, np. `@ErrorConverter[X]` albo `@Requires(Vehicles.Read)`.
+- Endpointy wystawia tylko bean z `@Controller`. Inna implementacja traitu, np. stub w teście albo przyszły klient, ich nie wystawia. Dwa kontrolery tego samego traitu to błąd startu, chyba że rozstrzyga `@Primary` albo profil.
+- `HttpEndpoints.derived` (makro) dla traitu sprawdza parametry, kodeki, zmienne ścieżki, typy błędów i unikalność tras. Wynikiem jest dispatcher bez refleksji przy obsłudze żądania. Makro zbiera też opis endpointów (ścieżki, typy, statusy), z którego skorzysta OpenAPI.
 
-   Wynikiem jest dispatcher bez refleksji przy obsłudze żądania.
-4. `Response[+A]`: sealed trait ze statusem i nagłówkami, warianty bez ciała (`Response[Nothing]`) i z ciałem. Konstruktory z ciałem (`Response.ok`, `Response.created`) wymagają `using BodyWriter[A]` i zapamiętują writer w odpowiedzi. Endpoint zawsze zwraca `Response`, a nie gołą wartość ani `Option`.
-5. `BodyReader[A]` i `BodyWriter[A]`: lista obsługiwanych media types, odczyt i zapis. Writery łączy się (`json.orElse(xml)`), a wybór robi negocjacja `Accept` (406, gdy nic nie pasuje). Moduł `web` nie zależy od żadnej biblioteki JSON; mosty są w modułach integracyjnych (COILIX-00024).
-6. `ResponseEffect[F]`: instancje dla `Response[A]` (styl blokujący) i `Future[Response[A]]` w `web`. `IO` i `ZIO` w modułach integracyjnych z COILIX-00020.
-7. Błędy: 400 dla błędów deserializacji i naruszeń `Validator`, w formacie Problem Details (RFC 9457), z kodami naruszeń z ADR 0013. Typ błędu nie jest w sygnaturze (`Response[A]`, a nie `Response[E, A]`).
-8. Klient z tego samego traitu: `HttpClient.of[VehicleApi](baseUri)`, przez `java.lang.reflect.Proxy` i `java.net.http.HttpClient`, z tymi samymi `BodyReader`/`BodyWriter`.
-9. Silnik za SPI `HttpServerEngine`, domyślnie Jetty 12 w module integracyjnym `web-jetty`. Kontrakt SPI od początku obejmuje ciało strumieniowe i WebSocket, bo potrzebuje ich GraphQL (COILIX-00025); implementacja strumieni może przyjść w osobnym kroku.
-10. Wykonanie blokujące, wątek na żądanie: wątki wirtualne na JDK 21+, wykryte w runtime, zwykła pula na JDK 17. Spięcie z `TaskExecutor`, gdy powstanie COILIX-00005.
-11. `HttpFilter` jako beany, uporządkowane; przez nie wchodzi `security-web`. Kontekst żądania (np. zalogowany użytkownik) dostępny dla handlerów.
-12. Cykl życia: serwer startuje po zbudowaniu kontekstu i zamyka się z kontekstem z limitem czasu. Klucze `coilix.web.host`, `coilix.web.port`, `coilix.web.shutdown-timeout`.
+### 2. Parametry
+
+- `@Path`, `@Query` (także `Option[T]` i `List[T]`) i `@Header` przez `ParamDecoder[T]`. Dla `@ValueType` i `@Enumerated` makro tworzy go samo.
+- `@Body` przez `BodyReader[T]` (JSON z COILIX-00024), a walidacja ciała tylko z `@Valid` i `given Validator[T]`. Naruszenia dają 400 Problem Details z listą `violations` (ścieżka pola, kod, argumenty).
+- `@Context T`: wartość z kontekstu żądania, np. `Principal` z COILIX-00040 albo typ aplikacji z `PrincipalMapper[T]`. Makro wymaga dostawcy typu.
+
+### 3. Typy zwracane i `Response`
+
+| Sygnatura | Odpowiedź |
+|---|---|
+| `EitherT[IO, E, Response[A]]` | `Right`: odpowiedź; `Left`: błąd przez `HttpError` albo konwerter |
+| `IO[Response[A]]` | pełna kontrola nad statusem i nagłówkami |
+| `IO[A]` | 200 z ciałem |
+| `IO[Unit]` | 204 |
+
+`Response[A]` niesie status, nagłówki i opcjonalne ciało zapisywane przez `BodyWriter[A]` z negocjacją `Accept` (406 bez dopasowania).
+
+### 4. Błędy
+
+- Błąd `E <: HttpError` zna swój status i treść Problem Details (RFC 9457).
+- Błąd domenowy, który o HTTP nie wie, mapuje konwerter `ErrorConverter[E]` (bean, może mieć zależności). Wskazuje go `@ErrorConverter[X]` nad endpointem albo traitem API, a makro sprawdza, że obsługuje `E`.
+- Kolejność: konwerter endpointu, konwerter API, globalny bean `ErrorConverter`, a na końcu 500.
+- Błąd nieobsłużony i wyjątek w `IO` dają 500 Problem Details z ogólnym komunikatem i `errorId`, tym samym co w logu z pełnym wyjątkiem. Klasa i komunikat wyjątku trafiają do odpowiedzi tylko z `coilix.web.errors.include-details: true` (np. profil `dev`). Błąd fatalny idzie do `FatalErrorHandler`.
+- Każdy komunikat ma klucz i argumenty (jak `Violation`) i domyślny tekst angielski. Język wybiera wołający: `Accept-Language` (tagi BCP 47, RFC 9110), potem claim `locale` zalogowanego użytkownika, potem angielski. Odpowiedź ma `Content-Language` i `Vary: Accept-Language`. Tłumaczenia dostarcza COILIX-00034, a logi są zawsze po angielsku.
+
+### 5. Filtry i kontekst żądania
+
+- `HttpFilter` jako bean z `@Order`, zawężalny do ścieżek albo traitów API: `filter(request, next): IO[HttpResponse]`. Furtka dla niskopoziomowych rzeczy: bean z `Middleware` http4s.
+- Wbudowane filtry: uwierzytelnianie i autoryzacja (COILIX-00040, COILIX-00042), CORS z `coilix.web.cors`, identyfikator żądania (z `traceparent` W3C albo `X-Request-Id`, inaczej generowany) w MDC przez `IOLocal`, w nagłówku odpowiedzi i w `errorId`, log dostępu, który zawsze maskuje `Authorization`, `Cookie`, `Set-Cookie` i nagłówki z configu.
+- Bezpieczeństwo: domyślna odmowa. Endpoint bez `@Public` wymaga uwierzytelnienia, a `@RolesAllowed` i `@Requires` nad endpointem albo traitem dokładają role i uprawnienia (COILIX-00040). 401 i 403 jako Problem Details.
+
+### 6. Serwer, port zarządzania i cykl życia
+
+- http4s z serwerem Ember na runtime `IO` aplikacji, `coilix.web.host`, `coilix.web.port`.
+- Osobny serwer zarządzania na `coilix.web.management.port` z `/health/liveness` i `/health/readiness` z `09_diagnostics` (także `ProcessingHealth`), później z metrykami i OpenAPI. Działa też na podach bez żadnego `@HttpApi` (pody procesorów) i poza polityką bezpieczeństwa API. Całe API zarządzania wyłącza się kluczem, np. przy lokalnym uruchomieniu z IntelliJ.
+- Pojedynczy endpoint albo cały trait API można wyłączyć z configu.
+- Zamykanie: readiness przechodzi w `Down`, po `drain-delay` serwer przestaje przyjmować połączenia i czeka na trwające żądania do `shutdown-timeout`.
+
+### 7. Testy
+
+Testkit daje klienta w pamięci na `HttpApp` kontekstu: żądania przechodzą przez filtry, routing, błędy i JSON bez otwierania portu.
 
 ## Proponowany projekt
 
 | Moduł | Poziom | Zawartość |
 |---|---|---|
-| `web-annotations` | adnotacje funkcji (Java) | adnotacje z pkt 1 |
-| `web` | funkcja | `Response`, `HttpEndpoints`, `BodyReader`/`BodyWriter`, `ParamDecoder`, `ResponseEffect`, routing, filtry, SPI silnika, klient |
-| `web-jetty` | integracja | silnik Jetty 12 |
+| `web` | funkcja | adnotacje, `HttpEndpoints` (makro), `Response`, `HttpError`, `ErrorConverter`, `ParamDecoder`, `BodyReader`/`BodyWriter`, `HttpFilter`, serwer Ember, port zarządzania, egzekwowanie autoryzacji z `11_security` |
+| `web-circe` | integracja | most JSON z COILIX-00024 |
+| `testkit` | rdzeń (testy) | klient w pamięci |
 
-Numery katalogów: kolejne wolne od `20` (ADR 0018). Decyzja o makrach jest w [ADR 0015](../docs/adr/0015-http-and-serialization-by-macros-and-givens.md).
+## Kroki (osobne PR-y, kolejność z ADR 0072)
+
+1. Szkielet `web`: kontrakt, makro, cztery formy zwracane, błędy z `errorId`, filtry, autoryzacja z COILIX-00040 i domyślna odmowa, serwer i port zarządzania, wyłączanie endpointów, testkit. Ciała jako tekst albo bajty.
+2. JSON przez `web-circe` (COILIX-00024 krok 1) i `@Valid`.
+3. Strumienie: `Stream[IO, A]` jako ciało (SSE, NDJSON) i `@WebSocket`, przed GraphQL.
+4. Później: klient HTTP z kontraktu, OpenAPI (osobny moduł, `/openapi.json` na porcie zarządzania).
 
 ## Kryteria akceptacji
 
-1. Demo wystawia endpointy z kontraktu-traitu i woła je klientem z tego samego traitu.
-2. Brak `BodyReader` dla `@Body`, brak `ParamDecoder` dla parametru, niezgodna zmienna ścieżki i podwójna trasa dają błąd kompilacji (testy przez `compileErrors`).
-3. Bean kontrolera bez `given HttpEndpoints` w obiekcie towarzyszącym traitu daje błąd startu z podpowiedzią.
-4. Negocjacja `Accept`: dwa writery, wybór właściwego, 406 bez dopasowania.
-5. Błąd deserializacji i naruszenia walidacji dają 400 w formacie Problem Details.
-6. Serwer zamyka się z kontekstem i czeka na trwające żądania do limitu czasu.
-7. `web` jest wyłączalny kluczem `coilix.modules.web.enabled` i nie łamie `checkModuleLayers`.
+1. Demo wystawia endpointy z kontraktu-traitu przez kontroler z `@Controller` i woła je klientem testkitu.
+2. Brak kodeka dla `@Body`, brak `ParamDecoder` dla parametru, niezgodna zmienna ścieżki, podwójna trasa i typ błędu bez `HttpError` ani konwertera dają błąd kompilacji (testy przez `compileErrors`).
+3. Konwerter endpointu ma pierwszeństwo przed konwerterem API, a błąd bez konwertera daje 500 z `errorId` bez szczegółów wyjątku, chyba że jest `include-details`.
+4. Endpoint bez `@Public` odpowiada 401 bez uwierzytelnienia, a bez wymaganej roli albo uprawnienia 403.
+5. Port zarządzania odpowiada na liveness i readiness, także bez żadnego kontrolera, i da się go wyłączyć.
+6. Log dostępu nie zawiera wartości `Authorization` ani `Cookie`, a CORS bierze dozwolone origin z configu.
+7. Zamknięcie kontekstu najpierw zgłasza readiness `Down`, potem czeka na trwające żądania do limitu.
+8. `web` jest wyłączalny kluczem `coilix.modules.web.enabled` i nie łamie `checkModuleLayers`.
 
 ## Poza zakresem
 
-- Serializacja JSON i mosty do bibliotek (COILIX-00024).
-- GraphQL (COILIX-00025).
-- Instancje `ResponseEffect` dla `IO` i `ZIO` (COILIX-00020).
-- Zasięgi request i session (COILIX-00015).
-- OpenAPI (osobny task po ustabilizowaniu API).
+- JSON i opis kształtu (COILIX-00024), GraphQL (COILIX-00025), JWT i Keycloak (COILIX-00042).
+- Klient z kontraktu i OpenAPI (krok 4), zasięgi request i session.
 
 ## Ryzyka i otwarte pytania
 
-- Makro czytające adnotacje Javy z traitu: trzeba potwierdzić w prototypie, że quotes widzą adnotacje parametrów metod traitu.
-- Kontrakt tagless final (`VehicleApi[F[_]]`): makro widzi konkretny typ przy `HttpEndpoints.derived[VehicleApi[IO]]`, ale kontekst musi dopasować bean `VehicleApi[IO]` mimo wymazywania typów.
-- Jawny `given` w obiekcie towarzyszącym czy `derives HttpEndpoints`: do decyzji przy prototypie.
-- Mapowanie błędów domenowych na status (np. 409) bez typu błędu w sygnaturze.
-- Silnik: Jetty 12 jest propozycją, alternatywą jest Netty.
+- Makro czytające adnotacje Scali z parametrów metod traitu i argumenty-obiekty (`@Requires(Vehicles.Read)`): potwierdzić w prototypie kroku 1.
+- Zawężanie `HttpFilter` do ścieżek i traitów: dokładna forma do ustalenia w kroku 1.

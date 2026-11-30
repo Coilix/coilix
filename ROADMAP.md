@@ -29,11 +29,13 @@ The goal of the first release is a usable dependency injection container with co
 | COILIX-00017 | startup benchmarks |
 | COILIX-00018 | `sbt new` project template |
 | COILIX-00020 | cats-effect integration: `IO` and `Resource` beans, `IORuntime` from Coilix pools, `CoilixIOApp` |
-| COILIX-00023 | `web` module: HTTP contracts as annotated traits, `Response`, compile-time checked endpoints (draft) |
-| COILIX-00024 | serialization: declarative type shape, circe integration and the HTTP bridge (draft) |
+| COILIX-00040 | `security` core module: principal, roles and permissions as code, deny by default |
+| COILIX-00023 | `web` module on http4s and Ember: HTTP contracts as annotated traits, typed errors, management port |
+| COILIX-00041 | `cache` core module on Caffeine, then `@Cacheable` |
+| COILIX-00042 | `keycloak` module: token validation with JWKS for several realms |
+| COILIX-00024 | JSON on circe: `EncoderObject`, `DecoderObject` and `JsonObject` handles, declarative type shape, the HTTP bridge |
 | COILIX-00025 | GraphQL on Sangria over the `web` module (draft) |
-| COILIX-00029 | Pekko Streams integration: `ActorSystem` beans, `IO` stream bridges, Pekko processors |
-| | `data` and `security` modules (not yet specified) |
+| | `data` module (not yet specified) |
 
 ## Known limitations
 

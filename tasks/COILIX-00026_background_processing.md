@@ -672,9 +672,9 @@ Kolejność: najpierw Kafka (bez niej nie ma stanowego przetwarzania z bulldozer
 7. `Concurrency` (równoległość z potwierdzeniami w kolejności) i `BatchProcessor`. Zrobione (ADR 0069): `ElementProcessor` jako wspólny rodzic, `Concurrency.parallel` i `perKey` na `parEvalMap` z potwierdzeniami w kolejności źródła całego sharda, `BatchProcessor` z `Batching`, `BatchResult` i ponowieniem nieudanych elementów pojedynczo.
 8. `StatefulProcessor`, `Step`, `StateStore` w pamięci ze slotami, tick i retencja, epoka i kontrola `slotCount`. Zrobione (ADR 0070) bez epoki (zbędna po ADR 0066): etapy `State`, `Emit`, `Tick`, `InMemoryStateStore` ze slotami i kontrolą `slotCount`, tick na semaforze, `parallelism` po kluczach.
 9. `pause`, `resume`, `ProcessingHealth` (bez `reshard` i przekazania sharda, decyzja z 2026-11-30). Zrobione (ADR 0071): `WorkerState.Paused`, sygnał wstrzymania w `Shard` z `pauseWhen` w `ShardStream` i `PartitionReader`, `ProcessingHealth` i wskaźnik gotowości `processing`.
-10. Po COILIX-00027 (API między replikami): `cluster` w managerze i endpointy procesorów do sterowania i statusów w całej grupie, `replay` (także dead letter z `DeadLetterBrowser`) na właściwej replice (bez `coordinated`, `reshard` i odcisków configu, decyzja z 2026-11-30).
+10. Odłożony (decyzja opiekuna z 2026-12-01, ADR 0072): przy statycznych grupach bez reshardingu sterowanie w grupie nie ma odbiorcy; wraca, gdy powstanie pod API (COILIX-00023) albo operator (COILIX-00039). Pierwotnie: po COILIX-00027 (API między replikami): `cluster` w managerze i endpointy procesorów do sterowania i statusów w całej grupie, `replay` (także dead letter z `DeadLetterBrowser`) na właściwej replice (bez `coordinated`, `reshard` i odcisków configu, decyzja z 2026-11-30).
 11. Przewodnik w obu językach (z manifestem StatefulSetu) i procesory w demo.
-12. `processing-cats-effect` (po COILIX-00020) i `processing-pekko` (COILIX-00029).
+12. ~~`processing-cats-effect` (po COILIX-00020) i `processing-pekko` (COILIX-00029).~~ Nieaktualne: procesory są na `IO` i fs2 w samym `processing` (COILIX-00032), a Pekko wycofano.
 13. Konektory, `processing-web` i `processing-micrometer`.
 
 ## Kryteria akceptacji

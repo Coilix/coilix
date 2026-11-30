@@ -76,6 +76,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0069](0069-concurrency-and-batch-processors.md) | Współbieżność w shardzie i procesory paczkowe | proponowana |
 | [0070](0070-stateful-processors.md) | Procesory stanowe | proponowana |
 | [0071](0071-pause-resume-and-processing-health.md) | Wstrzymanie shardów i zdrowie procesorów | proponowana |
+| [0072](0072-web-security-cache-and-json-design.md) | Projekt modułów web, security, cache i JSON | proponowana |
 
 ## Nowa decyzja
 
