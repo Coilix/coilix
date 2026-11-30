@@ -23,7 +23,20 @@ enum ProcessingSetupError {
   case InvalidSettings(processor: String, problem: String)
 
   /**
-   * The [[dev.coilix.processing.FailureHandling]] of a [[dev.coilix.processing.StatelessProcessor]] has rules that would break
+   * A setting in the code of an [[dev.coilix.processing.ElementProcessor]] is out of range, such as a concurrency of 0 or an
+   * empty batch.
+   *
+   * @param processor
+   *   the name of the processor
+   * @param processorClass
+   *   the class of the processor
+   * @param problems
+   *   what is wrong
+   */
+  case InvalidDefinition(processor: String, processorClass: Class[?], problems: List[String])
+
+  /**
+   * The [[dev.coilix.processing.FailureHandling]] of an [[dev.coilix.processing.ElementProcessor]] has rules that would break
    * its consistency, such as dropping elements at the `Acknowledge` stage.
    *
    * @param processor
@@ -81,6 +94,8 @@ enum ProcessingSetupError {
       case InvalidSettings(processor, problem)                         => s"Processor $processor $problem"
       case UnknownAssignment(name)                                     => unknownAssignment(name)
       case DuplicateIdentifier(id, classes)                            => s"Processors ${classes.mkString(" and ")} have the same identifier $id"
+      case InvalidDefinition(processor, processorClass, problems)      =>
+        s"${describe(processor, processorClass)} is invalid: ${problems.mkString("; ")}"
       case InvalidFailureHandling(processor, processorClass, problems) =>
         invalidFailureHandling(processor, processorClass, problems)
       case NoEngine(processor, processorClass)                         => s"${describe(processor, processorClass)} has no engine: $noEngineHint"

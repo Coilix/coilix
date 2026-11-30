@@ -318,6 +318,17 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
     }
   }
 
+  test("fails at startup when a processor has a concurrency below one") {
+    startupFailure[InvalidProcessorException](CoilixTestSetup.forPackages("dev.coilix.processing.crowded")).map { error =>
+      assert(
+        messages(
+          error
+        ).exists(_.contains("Processor crowded (dev.coilix.processing.crowded.Crowded) is invalid: has concurrency 0")),
+        messages(error)
+      )
+    }
+  }
+
   test("fails at startup when failure handling drops elements after processing") {
     startupFailure[InvalidProcessorException](CoilixTestSetup.forPackages("dev.coilix.processing.reckless")).map { error =>
       assert(

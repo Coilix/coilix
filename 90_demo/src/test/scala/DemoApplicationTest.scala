@@ -76,6 +76,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "fiberEngine",
         "fileJobArchive",
         "findingReporter",
+        "fleetRegistry",
         "fleetScan",
         "freeLiftsHandler",
         "fullJobLog",

@@ -5,6 +5,7 @@ import cats.effect.IO
 import dev.coilix.annotation.Bean
 import dev.coilix.annotation.ConditionalOnMissingBean
 import dev.coilix.annotation.Configuration
+import dev.coilix.demo.vehicle.Vin
 import dev.coilix.processing.DeadLetterBrowser
 import dev.coilix.processing.WorkerState
 import java.security.KeyPair
@@ -27,6 +28,10 @@ final class WorkshopConfiguration {
   /** The diagnostic station with its state made in `IO`; Coilix then starts it as a `ServiceLifecycle`. */
   @Bean
   def diagnosticStation(): IO[DiagnosticStation] = IO.ref(false).map(DiagnosticStation(_))
+
+  /** The registry of the manufacturer with nothing uploaded yet. */
+  @Bean
+  def fleetRegistry(): IO[FleetRegistry] = IO.ref(List.empty[List[Vin]]).map(FleetRegistry(_))
 
   /** The warranty desk with no claim approved yet, reading rejected claims from the dead letters of the processors. */
   @Bean

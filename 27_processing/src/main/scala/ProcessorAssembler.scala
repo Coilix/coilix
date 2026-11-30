@@ -123,12 +123,19 @@ private[processing] final class ProcessorAssembler(
     configured: FailureSettings
   ): Either[ProcessingSetupError, Option[FailureHandling]] =
     definition match {
-      case processor: StatelessProcessor[?] => effectiveFailures(processor, configured).map(Some(_))
+      case processor: ElementProcessor[?] => validDefinition(processor) *> effectiveFailures(processor, configured).map(Some(_))
       case _ => Right(None)
     }
 
+  private def validDefinition(processor: ElementProcessor[?]): Either[ProcessingSetupError, Unit] =
+    Either.cond(
+      processor.problems.isEmpty,
+      (),
+      ProcessingSetupError.InvalidDefinition(processor.id.name, processor.getClass, processor.problems)
+    )
+
   private def effectiveFailures(
-    processor:  StatelessProcessor[?],
+    processor:  ElementProcessor[?],
     configured: FailureSettings
   ): Either[ProcessingSetupError, FailureHandling] =
     configured

@@ -80,6 +80,25 @@ final class StatelessProcessorTest extends CatsEffectSuite {
     }
   }
 
+  engine.test("processes elements in parallel and acknowledges them in the order of the source") { (engine, _) =>
+    val journal  = Journal()
+    val parallel = new StatelessProcessor[String] {
+      override val id: ProcessorId = TestProcessor.Ticker
+
+      override def source(shard: Shard): Stream[IO, String] = Stream("slow", "fast")
+
+      override def process(element: String, context: ElementContext): IO[Unit] =
+        IO.sleep(if (element == "slow") 100.millis else 1.milli) *> IO(journal.add(s"process $element"))
+
+      override def acknowledge(element: String, context: ElementContext): IO[Unit] = IO(journal.add(s"ack $element"))
+
+      override def concurrency: Concurrency[String] = Concurrency.parallel(2)
+    }
+    ran(engine, parallel, journal) *> ended(journal).map { _ =>
+      assertEquals(journal.all, Vector("process fast", "process slow", "ack slow", "ack fast", "finished"))
+    }
+  }
+
   engine.test("retries a failed element in the worker until it succeeds") { (engine, _) =>
     val journal = Journal()
     val flaky   = processor(

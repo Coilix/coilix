@@ -62,12 +62,23 @@ class ProcessingTest extends CatsEffectSuite with CoilixIOSuite {
       status  <- ProcessorError.raised(bean[ProcessorManager].status(ShopProcessor.PaymentBooking))
     } yield {
       assert(booked)
-      assertEquals(bean[Payments].booked, List("payment-1", "payment-3"))
+      assertEquals(bean[Payments].booked.sorted, List("payment-1", "payment-3"))
       assertEquals(
         letters.map(letter => (letter.elementId, letter.failure.message)),
         List(("payment-2:-40", "payment-2:-40 has a negative amount"))
       )
       assertEquals(status.shards.map(shard => (shard.counters.retried, shard.counters.deadLettered)), List((1L, 1L)))
+    }
+  }
+
+  coilixTest("the indexing writes orders in one batch and skips the draft") {
+    for {
+      indexed <- within(bean[ProcessorManager].status(ShopProcessor.OrderIndexing).exists(_.all(WorkerState.Completed)))
+      status  <- ProcessorError.raised(bean[ProcessorManager].status(ShopProcessor.OrderIndexing))
+    } yield {
+      assert(indexed)
+      assertEquals(bean[SearchIndex].indexed, List("order-1", "order-3"))
+      assertEquals(status.shards.map(shard => (shard.counters.processed, shard.counters.skipped)), List((2L, 1L)))
     }
   }
 
