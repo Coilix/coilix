@@ -1,5 +1,6 @@
 package dev.coilix.kafka
 
+import dev.coilix.common.proto.ProtoCodec
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -36,6 +37,21 @@ trait TopicCodec[A] {
 
 /** The given codecs and the creation of new ones. */
 object TopicCodec {
+
+  /**
+   * A protobuf message or value written by its [[dev.coilix.common.proto.ProtoCodec]], usually given in the companion of the
+   * message:
+   *
+   * ```scala
+   * final case class OrderPlaced(@ProtoNumber(1) id: UUID, @ProtoNumber(2) total: BigDecimal) derives ProtoCodec
+   *
+   * object OrderPlaced {
+   *   given TopicCodec[OrderPlaced] = TopicCodec.proto
+   * }
+   * ```
+   */
+  def proto[A](using codec: ProtoCodec[A]): TopicCodec[A] =
+    instance(codec.encode, bytes => codec.decode(bytes).left.map(IllegalArgumentException(_)))
 
   /** The given codec of `A`. */
   def apply[A](using codec: TopicCodec[A]): TopicCodec[A] = codec

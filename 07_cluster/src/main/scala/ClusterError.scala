@@ -51,7 +51,7 @@ enum ClusterError {
   case HandlerFailed(member: Member, endpoint: String, failure: String)
 
   /**
-   * A request or a response could not be read, usually because the replicas run different versions of its type.
+   * A request or a response could not be read, for example because a field changed its type or a required message is missing.
    *
    * @param member
    *   the replica

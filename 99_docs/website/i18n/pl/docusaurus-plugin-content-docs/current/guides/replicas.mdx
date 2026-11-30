@@ -51,7 +51,7 @@ Ustaw tożsamość we właściwościach testu, żeby sprawdzić część pracy j
 
 ## Wywołuj inne repliki
 
-Repliki wywołują się nawzajem przez endpointy. Endpoint ma nazwę oraz typy żądania i odpowiedzi, których kodeki zamieniają je na bajty. Kodeki są gotowe dla typów prostych, `Option`, `List` i `Map`, a case classy i enumy wyprowadzają swoje przez `derives ClusterCodec`:
+Repliki wywołują się nawzajem przez endpointy. Endpoint ma nazwę oraz typy żądania i odpowiedzi, które idą jako wiadomości [protobuf](protobuf.mdx), więc repliki różnych wersji się rozumieją. Kodeki są gotowe dla typów prostych, `Option`, `List` i `Map`, a case classy i enumy wyprowadzają swoje z ponumerowanymi polami przez `derives ProtoCodec`:
 
 <CodeBlock language="scala" title="ClearPrices.scala">{ClearPrices}</CodeBlock>
 

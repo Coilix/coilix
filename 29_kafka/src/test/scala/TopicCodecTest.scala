@@ -1,5 +1,7 @@
 package dev.coilix.kafka
 
+import dev.coilix.common.proto.ProtoCodec
+import dev.coilix.common.proto.ProtoNumber
 import java.util.UUID
 import munit.FunSuite
 import org.apache.kafka.common.serialization.IntegerSerializer
@@ -11,6 +13,14 @@ class TopicCodecTest extends FunSuite {
 
   private def roundTrip[A: TopicCodec](value: A): Either[Throwable, A] =
     TopicCodec[A].decode(TopicCodec[A].encode(value))
+
+  private final case class Reading(@ProtoNumber(1) sensor: String, @ProtoNumber(2) value: Double) derives ProtoCodec
+
+  test("writes a protobuf message with its codec and reports bytes that are not one") {
+    val codec = TopicCodec.proto[Reading]
+    assertEquals(codec.decode(codec.encode(Reading("boiler", 81.5))), Right(Reading("boiler", 81.5)))
+    assertEquals(codec.decode(Array[Byte](0x0a, 0x09)).left.map(_.getMessage), Left("Bytes of length 9 at byte 1 go past the end"))
+  }
 
   test("encodes and decodes text, bytes, numbers and identifiers") {
     val id = UUID.randomUUID()

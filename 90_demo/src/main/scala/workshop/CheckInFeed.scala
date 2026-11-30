@@ -28,7 +28,11 @@ case class CheckInFeed(clients: KafkaClients) extends ContextLifecycleListener {
 
   /** Publishes one record per vehicle, keyed by its VIN, and waits until Kafka confirms them. */
   def announce(vehicles: List[Vin]): IO[Unit] =
-    kafka.traverse_(client => client.publishAll(WorkshopTopics.checkIns, vehicles.map(_.value -> "reception")))
+    kafka.traverse_(client =>
+      IO.realTimeInstant.flatMap(now =>
+        client.publishAll(WorkshopTopics.checkIns, vehicles.map(_.value -> CheckInAnnouncement("reception", now)))
+      )
+    )
 
   override def onContextStarted(context: ApplicationContext): IO[Unit] =
     kafka.fold(logF.info("No Kafka client for check-ins; the feed announces nothing"))(createTopic)

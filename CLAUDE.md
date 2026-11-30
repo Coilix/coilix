@@ -19,7 +19,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 
 | Katalog | Projekt sbt | Pakiet | Język | Zawartość |
 |---|---|---|---|---|
-| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, `IOLogger` dla `logF` (ADR 0046) |
+| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065) |
 | `02_annotations` | `annotations` | `dev.coilix.annotation` | Java | adnotacje runtime |
 | `03_slf4s_plugin` | `slf4s-plugin` | `dev.coilix.slf4s` | Scala | plugin kompilatora `@Slf4s` (pola `log` i `logF`) |
 | `04_config` | `config` | `dev.coilix.config` | Scala | ładowanie konfiguracji i nadpisywanie komponentów |
