@@ -4,6 +4,7 @@ import cats.data.EitherT
 import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.config.ConfigurationException
+import dev.coilix.context.BeanCreationException
 import dev.coilix.context.NoSuchBeanException
 import dev.coilix.processing.Journal.awaitUntil
 import dev.coilix.processing.fleet.Ticker
@@ -255,6 +256,51 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
           assertEquals(letters.map(letter => (letter.elementId, letter.deliveries)), List(("bad", 2)))
         }
       }
+  }
+
+  test("takes the failure handling of the configuration instead of the code") {
+    val journal = Journal()
+    CoilixTestSetup
+      .forPackages("dev.coilix.processing.poison")
+      .addBean(journal)
+      .withProperties("coilix.processors.booking.failures.otherwise.name" -> "dead-letter")
+      .withIORuntime(munitIORuntime)
+      .useIO {
+        val manager = bean[ProcessorManager]
+        for {
+          completed <- awaited(manager.status(TestProcessor.Booking).io.map(_.all(WorkerState.Completed)))
+          shard     <- manager.status(TestProcessor.Booking).io.map(_.shards.head)
+        } yield {
+          assert(completed, journal.all)
+          assertEquals(journal.all, Vector("book good 1", "book bad 1", "book late 1"))
+          assertEquals((shard.restarts, shard.counters.deadLettered), (0, 1L))
+        }
+      }
+  }
+
+  test("fails at startup when the configured failure handling names an unknown exception") {
+    val setup = CoilixTestSetup
+      .forPackages("dev.coilix.processing.poison")
+      .addBean(Journal())
+      .withProperties(
+        "coilix.processors.booking.failures.otherwise.name"       -> "retry",
+        "coilix.processors.booking.failures.poison.after"         -> "2",
+        "coilix.processors.booking.failures.poison.decision.name" -> "panic"
+      )
+    startupFailure[InvalidProcessorException](setup).map { error =>
+      assert(messages(error).exists(_.contains("poison has unknown decision 'panic'")), messages(error))
+    }
+  }
+
+  test("fails at startup when an error class lists a type that is not an exception") {
+    val setup = CoilixTestSetup
+      .forPackages("dev.coilix.processing.poison")
+      .addBean(Journal())
+      .withProfiles("wrong-error-classes")
+    startupFailure[BeanCreationException](setup).map { error =>
+      assert(Option(error.getCause).exists(_.isInstanceOf[ConfigurationException]), messages(error))
+      assert(messages(error).exists(_.contains("java.lang.String is not an exception class")), messages(error))
+    }
   }
 
   test("stops a shard as failed without a restart on the decision Stop") {

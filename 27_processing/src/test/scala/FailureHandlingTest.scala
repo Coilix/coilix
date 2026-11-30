@@ -38,6 +38,13 @@ final class FailureHandlingTest extends munit.FunSuite {
     assertEquals(handling.decide(timeout, FailureStage.Process, 1), Restart)
   }
 
+  test("matches a rule by the class of the error") {
+    val handling = FailureHandling.on(ErrorClass.Transient)(Pause(1.second)).on(ErrorClass.Permanent)(DeadLetter)
+    assertEquals(handling.decide(timeout, FailureStage.Process, 1, ErrorClass.Transient), Pause(1.second))
+    assertEquals(handling.decide(timeout, FailureStage.Process, 1, ErrorClass.Permanent), DeadLetter)
+    assertEquals(handling.decide(timeout, FailureStage.Process, 1), Restart)
+  }
+
   test("passes over rules that drop elements at a stage that does not allow it") {
     val handling = FailureHandling.on[IllegalArgumentException](Skip).otherwise(DeadLetter)
     assertEquals(handling.decide(invalid, FailureStage.Acknowledge, 1), Restart)

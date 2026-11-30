@@ -11,20 +11,20 @@ package dev.coilix.processing
  * @param stage
  *   the only stage the rule applies to, or any stage
  * @param matches
- *   whether the rule applies to the error
+ *   whether the rule applies to the error with its class from the [[dev.coilix.processing.ErrorClassifier]]
  * @param decision
  *   what follows a matching failure
  */
 case class FailureRule(
   description: String,
   stage:       Option[FailureStage],
-  matches: Throwable => Boolean,
+  matches: (Throwable, ErrorClass) => Boolean,
   decision:    FailureDecision
 ) {
 
-  /** Whether the rule decides about `error` at `at`. */
-  def appliesTo(error: Throwable, at: FailureStage): Boolean =
-    stage.fold(at.allowsLoss || !decision.dropsElement)(_ == at) && matches(error)
+  /** Whether the rule decides about `error` of class `errorClass` at `at`. */
+  def appliesTo(error: Throwable, errorClass: ErrorClass, at: FailureStage): Boolean =
+    stage.fold(at.allowsLoss || !decision.dropsElement)(_ == at) && matches(error, errorClass)
 
   /** The reason why this rule is invalid, if it is. */
   def problem: Option[String] =

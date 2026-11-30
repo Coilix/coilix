@@ -3,6 +3,7 @@ package workshop
 
 import cats.effect.IO
 import dev.coilix.processing.ElementContext
+import dev.coilix.processing.ErrorClass
 import dev.coilix.processing.FailureDecision
 import dev.coilix.processing.FailureHandling
 import dev.coilix.processing.Shard
@@ -15,7 +16,9 @@ import fs2.Stream
  * [[dev.coilix.demo.workshop.WarrantyDesk]].
  *
  * Chassis faults, whose codes start with `C`, are not covered: their claims fail with
- * [[dev.coilix.demo.workshop.ClaimRejectedException]] and go to dead letters, while the other claims are approved.
+ * [[dev.coilix.demo.workshop.ClaimRejectedException]], which `application.yaml` lists as a permanent error class, so they go
+ * to dead letters, while the other claims are approved. The configuration also sends a claim that fails on its third
+ * delivery to dead letters, instead of stopping the shard on the fifth.
  *
  * @param properties
  *   the fleet of the workshop
@@ -42,5 +45,5 @@ case class WarrantyClaimReview(properties: WorkshopProperties, desk: WarrantyDes
 
   override def elementId(claim: WarrantyClaim): String = claim.id
 
-  override def failures: FailureHandling = FailureHandling.on[ClaimRejectedException](FailureDecision.DeadLetter)
+  override def failures: FailureHandling = FailureHandling.on(ErrorClass.Permanent)(FailureDecision.DeadLetter)
 }

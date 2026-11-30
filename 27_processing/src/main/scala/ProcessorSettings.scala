@@ -30,6 +30,9 @@ import scala.concurrent.duration.FiniteDuration
  *   [[dev.coilix.processing.StreamProcessor]] has already read, before it is cancelled; half of the stop timeout by default
  * @param restart
  *   the restart policy
+ * @param failures
+ *   the parts of the [[dev.coilix.processing.FailureHandling]] of a [[dev.coilix.processing.StatelessProcessor]] that replace
+ *   its code
  */
 final case class ProcessorSettings(
   shards:          Option[Int]            = None,
@@ -40,7 +43,8 @@ final case class ProcessorSettings(
   onCompletion:    Option[String]         = None,
   completionDelay: Option[FiniteDuration] = None,
   drainTimeout:    Option[FiniteDuration] = None,
-  restart:         RestartSettings        = RestartSettings()
+  restart:         RestartSettings        = RestartSettings(),
+  failures:        FailureSettings        = FailureSettings()
 ) {
 
   /** These settings with each missing key taken from `fallback`. */
@@ -54,7 +58,8 @@ final case class ProcessorSettings(
       onCompletion.orElse(fallback.onCompletion),
       completionDelay.orElse(fallback.completionDelay),
       drainTimeout.orElse(fallback.drainTimeout),
-      restart.orElse(fallback.restart)
+      restart.orElse(fallback.restart),
+      failures.orElse(fallback.failures)
     )
 
   /**
@@ -122,6 +127,7 @@ object ProcessorSettings {
       onCompletion    = environment.get[String](s"$path.on-completion"),
       completionDelay = environment.get[FiniteDuration](s"$path.completion-delay"),
       drainTimeout    = environment.get[FiniteDuration](s"$path.drain-timeout"),
-      restart         = RestartSettings.read(environment, s"$path.restart")
+      restart         = RestartSettings.read(environment, s"$path.restart"),
+      failures        = environment.get[FailureSettings](s"$path.failures").getOrElse(FailureSettings())
     )
 }

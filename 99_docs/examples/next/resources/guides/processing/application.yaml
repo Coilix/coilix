@@ -1,6 +1,10 @@
 coilix:
   processors:
     shutdown-timeout: 20s
+    error-classes:
+      transient:
+        - java.util.concurrent.TimeoutException
+        - com.example.processing.LedgerBusyException
     defaults:
       restart:
         backoff:
@@ -15,3 +19,11 @@ coilix:
       pinned-replica: 0
     order-loading:
       drain-timeout: 10s
+    payment-booking:
+      failures:
+        rules:
+          - error-class: transient
+            decision: { name: retry, attempts: 5, after-retries: pause, pause: 1m }
+          - on: com.example.processing.InvalidPaymentException
+            decision: { name: dead-letter }
+        poison: { after: 3, decision: { name: stop } }

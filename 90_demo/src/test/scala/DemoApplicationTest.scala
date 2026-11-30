@@ -65,6 +65,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "ed25519TokenVerifier",
         "engineDriver",
         "environment",
+        "errorClassifier",
         "eventBus",
         "eventRecorder",
         "eventsConfiguration",

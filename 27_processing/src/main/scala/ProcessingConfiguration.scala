@@ -6,12 +6,13 @@ import dev.coilix.annotation.ConditionalOnMissingBean
 import dev.coilix.annotation.Configuration
 import dev.coilix.cluster.ReplicaIdentity
 import dev.coilix.common.ResourceIO
+import dev.coilix.config.ConfigurationException
 import dev.coilix.config.Environment
 import dev.coilix.context.CollectedComponents
 import dev.coilix.events.EventPublisher
 
 /**
- * The beans of the `processing` module: `processingSettings`, `deadLetterQueue`, `fiberEngine`, which runs the shards of
+ * The beans of the `processing` module: `processingSettings`, `deadLetterQueue`, `errorClassifier`, `fiberEngine`, which runs the shards of
  * processors on fibers, and `processorManager`.
  */
 @Configuration
@@ -31,9 +32,24 @@ final class ProcessingConfiguration {
   def deadLetterQueue(settings: ProcessingSettings): IO[InMemoryDeadLetterQueue] =
     InMemoryDeadLetterQueue.create(settings.deadLetterCapacity)
 
+  /**
+   * The [[dev.coilix.processing.ConfiguredErrorClassifier]] with the types of `coilix.processors.error-classes`, unless the
+   * application has its own [[dev.coilix.processing.ErrorClassifier]].
+   *
+   * @throws dev.coilix.config.ConfigurationException
+   *   if a listed name is not the class of an exception, which stops the startup
+   */
+  @Bean
+  @ConditionalOnMissingBean(Array(classOf[ErrorClassifier]))
+  def errorClassifier(settings: ProcessingSettings): ConfiguredErrorClassifier =
+    ConfiguredErrorClassifier
+      .from(settings.errorClasses, getClass.getClassLoader)
+      .fold(problem => throw ConfigurationException(problem), identity)
+
   /** The engine of the processors of this module, whose fibers are cancelled when the context closes. */
   @Bean
-  def fiberEngine(deadLetters: DeadLetterQueue): ResourceIO[FiberEngine] = FiberEngine.resource(deadLetters)
+  def fiberEngine(deadLetters: DeadLetterQueue, classifier: ErrorClassifier): ResourceIO[FiberEngine] =
+    FiberEngine.resource(deadLetters, classifier)
 
   /** The manager of every processor, which closes the processors when the context closes. */
   @Bean

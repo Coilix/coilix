@@ -56,8 +56,14 @@ coilix:
             max-attempts: 3
             initial-delay: 200ms
   processors:
+    error-classes:
+      permanent:
+        - dev.coilix.demo.workshop.ClaimRejectedException
     parts-desk-intake:
       enabled: false
+    warranty-claim-review:
+      failures:
+        poison: { after: 3, decision: { name: dead-letter } }
   boot:
     startup-message-formatter:
       class: dev.coilix.demo.PrefixedStartupMessageFormatter

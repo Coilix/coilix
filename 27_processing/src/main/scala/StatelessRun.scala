@@ -14,9 +14,14 @@ import scala.concurrent.duration.FiniteDuration
  * an [[dev.coilix.processing.ElementFailedException]]. An element is forgotten by the delivery counts once it is acknowledged.
  */
 @Slf4s
-private[processing] case class StatelessRun[A](processor: StatelessProcessor[A], shard: Shard, deadLetters: DeadLetterQueue) {
+private[processing] case class StatelessRun[A](
+  processor:   StatelessProcessor[A],
+  shard:       Shard,
+  deadLetters: DeadLetterQueue,
+  classifier:  ErrorClassifier
+) {
 
-  private val handling = processor.failures
+  private val handling = shard.failures.getOrElse(processor.failures)
 
   private val describedLength = 200
 
@@ -40,7 +45,9 @@ private[processing] case class StatelessRun[A](processor: StatelessProcessor[A],
   private def attempted(step: FailedStep[A], context: ElementContext): IO[Unit] =
     step
       .action(context)
-      .handleErrorWith(error => recovered(step, context, error, handling.decide(error, step.stage, context.delivery), 0))
+      .handleErrorWith(error =>
+        recovered(step, context, error, handling.decide(error, step.stage, context.delivery, classifier.classify(error)), 0)
+      )
 
   private def recovered(
     step:     FailedStep[A],

@@ -1,0 +1,5 @@
+coilix:
+  processors:
+    error-classes:
+      permanent:
+        - java.lang.String

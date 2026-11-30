@@ -72,6 +72,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0065](0065-protobuf-codec.md) | Kodek protobuf w rdzeniu | proponowana |
 | [0066](0066-processor-groups-without-resharding.md) | Grupy procesorów bez dynamicznego reshardingu | proponowana |
 | [0067](0067-element-failure-handling.md) | Obsługa błędów pojedynczych elementów procesorów | proponowana |
+| [0068](0068-error-classes-and-configured-failure-rules.md) | Klasy błędów i reguły obsługi błędów z configu | proponowana |
 
 ## Nowa decyzja
 

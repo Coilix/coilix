@@ -325,7 +325,7 @@ object DefaultProcessorManager {
   ): IO[List[(ShardKey, ShardRun)]] = {
     val state = if (processor.settings.enabled) WorkerState.Idle else WorkerState.Stopped
     processor.shards.traverse { slots =>
-      Shard.create(processor.id, slots, identity.self, processor.settings.drainTimeout).map(shard =>
+      Shard.create(processor.id, slots, identity.self, processor.settings.drainTimeout, processor.settings.failures).map(shard =>
         ShardKey(processor.id, slots.shard) -> ShardRun(ShardSupervision(state, now), shard)
       )
     }
