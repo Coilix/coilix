@@ -16,6 +16,12 @@ object TestProcessor {
 
   case object Orphan extends TestProcessor
 
+  case object Booking extends TestProcessor
+
+  case object Halting extends TestProcessor
+
+  case object Reckless extends TestProcessor
+
   case object LegacyName extends TestProcessor {
     override def name: String = "legacy_flow"
   }

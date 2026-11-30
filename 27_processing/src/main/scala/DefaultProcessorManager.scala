@@ -203,15 +203,23 @@ case class DefaultProcessorManager(
 
       override def crashed(stage: FailureStage, error: Throwable): IO[Unit] =
         control.post(DefaultProcessorManager.this.crashed(key, generation, stage, error))
+
+      override def halted(stage: FailureStage, error: Throwable): IO[Unit] =
+        control.post(failed(key, generation, stage, error)(WorkerEvent.Halted(_)))
     }
 
   private def crashed(key: ShardKey, generation: Long, stage: FailureStage, error: Throwable): IO[Unit] =
-    isCurrent(key, generation).ifM(reportCrash(key, stage, error), IO.unit)
+    failed(key, generation, stage, error)(WorkerEvent.Crashed(_))
 
-  private def reportCrash(key: ShardKey, stage: FailureStage, error: Throwable): IO[Unit] =
+  private def failed(key: ShardKey, generation: Long, stage: FailureStage, error: Throwable)(
+    event: FailureInfo => WorkerEvent
+  ): IO[Unit] =
+    isCurrent(key, generation).ifM(reportFailure(key, stage, error, event), IO.unit)
+
+  private def reportFailure(key: ShardKey, stage: FailureStage, error: Throwable, event: FailureInfo => WorkerEvent): IO[Unit] =
     logF.warn(s"Shard $key failed in stage $stage", error) *>
       IO.realTimeInstant.map(FailureInfo.of(stage, error, _)).flatMap(failure =>
-        events.enqueue(ProcessorEvent.ShardFailed(key.id, key.shard, failure)) *> handle(key, WorkerEvent.Crashed(failure))
+        events.enqueue(ProcessorEvent.ShardFailed(key.id, key.shard, failure)) *> handle(key, event(failure))
       )
 
   private def stopWorker(key: ShardKey, timeout: FiniteDuration): IO[Unit] =

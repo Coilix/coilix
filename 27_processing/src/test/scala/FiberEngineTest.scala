@@ -29,6 +29,9 @@ final class FiberEngineTest extends CatsEffectSuite {
 
       override def crashed(stage: FailureStage, error: Throwable): IO[Unit] =
         IO(journal.add(s"crashed in $stage: ${error.getMessage}"))
+
+      override def halted(stage: FailureStage, error: Throwable): IO[Unit] =
+        IO(journal.add(s"halted in $stage: ${error.getMessage}"))
     }
 
   private def processor(work: Shard => IO[Unit], preparation: Shard => IO[Unit] = _ => IO.unit): IOProcessor =

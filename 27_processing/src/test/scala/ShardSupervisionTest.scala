@@ -50,6 +50,17 @@ final class ShardSupervisionTest extends FunSuite {
     assertEquals((step.supervision.restarts, step.commands), (2, List(WorkerCommand.Release(ReleaseReason.Failed))))
   }
 
+  test("fails a shard at once without a restart when the work halts") {
+    val step = after(running, WorkerEvent.Halted(failure))
+    assertEquals((step.supervision.state, step.supervision.restarts), (WorkerState.Failed, 0))
+    assertEquals((step.supervision.lastFailure, step.commands), (Some(failure), List(WorkerCommand.Release(ReleaseReason.Failed))))
+  }
+
+  test("ends a stopping shard when its work halts") {
+    val stopping = after(running, WorkerEvent.StopRequested(ReleaseReason.Stopped)).supervision
+    assertEquals(after(stopping, WorkerEvent.Halted(failure)).supervision.state, WorkerState.Stopped)
+  }
+
   test("starts a failed shard again with fresh attempts") {
     val failed = after(running, WorkerEvent.Crashed(failure), WorkerEvent.RestartDue, WorkerEvent.Crashed(failure))
     val step   = after(failed.supervision.copy(state = WorkerState.Failed), WorkerEvent.StartRequested)

@@ -20,4 +20,7 @@ object WorkshopProcessor {
    * disabled unless the demo runs with Kafka.
    */
   case object PartsDeskIntake extends WorkshopProcessor
+
+  /** Reviews the warranty claims of the fleet one by one, configured under `coilix.processors.warranty-claim-review`. */
+  case object WarrantyClaimReview extends WorkshopProcessor
 }

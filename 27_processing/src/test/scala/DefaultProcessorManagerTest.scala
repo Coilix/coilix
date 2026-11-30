@@ -229,6 +229,60 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
     }
   }
 
+  test("restarts on a failed element and sends it to dead letters on its second delivery") {
+    val journal = Journal()
+    CoilixTestSetup
+      .forPackages("dev.coilix.processing.poison")
+      .addBean(journal)
+      .withProperties(
+        "coilix.processors.booking.restart.backoff.initial" -> "5ms",
+        "coilix.processors.booking.restart.backoff.max"     -> "5ms"
+      )
+      .withIORuntime(munitIORuntime)
+      .useIO {
+        val manager = bean[ProcessorManager]
+        for {
+          completed <- awaited(manager.status(TestProcessor.Booking).io.map(_.all(WorkerState.Completed)))
+          shard     <- manager.status(TestProcessor.Booking).io.map(_.shards.head)
+          letters   <- bean[DeadLetterBrowser].list(TestProcessor.Booking, 10)
+        } yield {
+          assert(completed, journal.all)
+          assertEquals(
+            journal.all,
+            Vector("book good 1", "book bad 1", "book good 1", "book bad 2", "book late 1")
+          )
+          assertEquals((shard.restarts, shard.counters.deadLettered), (1, 1L))
+          assertEquals(letters.map(letter => (letter.elementId, letter.deliveries)), List(("bad", 2)))
+        }
+      }
+  }
+
+  test("stops a shard as failed without a restart on the decision Stop") {
+    val journal = Journal()
+    CoilixTestSetup.forPackages("dev.coilix.processing.halting").addBean(journal).withIORuntime(munitIORuntime).useIO {
+      val manager = bean[ProcessorManager]
+      for {
+        failed <- awaited(manager.status(TestProcessor.Halting).io.map(_.all(WorkerState.Failed)))
+        shard  <- manager.status(TestProcessor.Halting).io.map(_.shards.head)
+      } yield {
+        assert(failed, journal.all)
+        assertEquals((journal.count("attempt broken"), shard.restarts), (1, 0))
+        assertEquals(shard.lastFailure.map(_.message), Some("broken is broken"))
+      }
+    }
+  }
+
+  test("fails at startup when failure handling drops elements after processing") {
+    startupFailure[InvalidProcessorException](CoilixTestSetup.forPackages("dev.coilix.processing.reckless")).map { error =>
+      assert(
+        messages(
+          error
+        ).exists(_.contains("Processor reckless (dev.coilix.processing.reckless.Reckless) has invalid failure handling")),
+        messages(error)
+      )
+    }
+  }
+
   test("fails at startup when a bean injects a processor") {
     startupFailure[NoSuchBeanException](CoilixTestSetup.forPackages("dev.coilix.processing.misuse")).map { error =>
       assert(messages(error).exists(_.contains("Processor")), messages(error))

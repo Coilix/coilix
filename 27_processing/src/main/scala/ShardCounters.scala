@@ -14,12 +14,24 @@ import java.time.Instant
  *   when an element was last reported as processed
  * @param processingTime
  *   the steps measured with [[dev.coilix.processing.ShardMetrics.timed]]
+ * @param retried
+ *   the steps of elements repeated by [[dev.coilix.processing.FailureDecision.Retry]]
+ * @param paused
+ *   the pauses of the shard by [[dev.coilix.processing.FailureDecision.Pause]]
+ * @param skipped
+ *   the elements dropped by [[dev.coilix.processing.FailureDecision.Skip]]
+ * @param deadLettered
+ *   the elements sent to the [[dev.coilix.processing.DeadLetterQueue]]
  */
 final case class ShardCounters(
   received:       Long,
   processed:      Long,
   lastProcessed:  Option[Instant],
-  processingTime: ProcessingTime
+  processingTime: ProcessingTime,
+  retried:        Long = 0,
+  paused:         Long = 0,
+  skipped:        Long = 0,
+  deadLettered:   Long = 0
 )
 
 /** The empty [[dev.coilix.processing.ShardCounters]]. */

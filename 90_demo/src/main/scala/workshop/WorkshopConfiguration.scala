@@ -5,6 +5,7 @@ import cats.effect.IO
 import dev.coilix.annotation.Bean
 import dev.coilix.annotation.ConditionalOnMissingBean
 import dev.coilix.annotation.Configuration
+import dev.coilix.processing.DeadLetterBrowser
 import dev.coilix.processing.WorkerState
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -26,6 +27,11 @@ final class WorkshopConfiguration {
   /** The diagnostic station with its state made in `IO`; Coilix then starts it as a `ServiceLifecycle`. */
   @Bean
   def diagnosticStation(): IO[DiagnosticStation] = IO.ref(false).map(DiagnosticStation(_))
+
+  /** The warranty desk with no claim approved yet, reading rejected claims from the dead letters of the processors. */
+  @Bean
+  def warrantyDesk(deadLetters: DeadLetterBrowser): IO[WarrantyDesk] =
+    IO.ref(List.empty[String]).map(WarrantyDesk(_, deadLetters))
 
   /** The watch of the background processors with no shard state seen yet. */
   @Bean

@@ -35,6 +35,18 @@ case class ShardMetrics(counters: Ref[IO, ShardCounters]) {
       counters.update(current => current.copy(processed = current.processed + count, lastProcessed = Some(now)))
     )
 
+  /** Counts a step of an element repeated by [[dev.coilix.processing.FailureDecision.Retry]]. */
+  def recordRetried: IO[Unit] = counters.update(current => current.copy(retried = current.retried + 1))
+
+  /** Counts a pause of the shard by [[dev.coilix.processing.FailureDecision.Pause]]. */
+  def recordPaused: IO[Unit] = counters.update(current => current.copy(paused = current.paused + 1))
+
+  /** Counts an element dropped by [[dev.coilix.processing.FailureDecision.Skip]]. */
+  def recordSkipped: IO[Unit] = counters.update(current => current.copy(skipped = current.skipped + 1))
+
+  /** Counts an element sent to the [[dev.coilix.processing.DeadLetterQueue]]. */
+  def recordDeadLettered: IO[Unit] = counters.update(current => current.copy(deadLettered = current.deadLettered + 1))
+
   /** Runs `work`, and when it succeeds counts `count` processed elements and the time it took. */
   def timed[A](work: IO[A], count: Long): IO[A] =
     work.timed.flatMap((took, result) => recordStep(took, count).as(result))

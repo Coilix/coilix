@@ -18,6 +18,9 @@ enum WorkerEvent {
   /** The work failed. */
   case Crashed(failure: FailureInfo)
 
+  /** The work failed and must not be restarted, after the decision `Stop` of a [[dev.coilix.processing.FailureHandling]]. */
+  case Halted(failure: FailureInfo)
+
   /** The delay before a restart has passed. */
   case RestartDue
 

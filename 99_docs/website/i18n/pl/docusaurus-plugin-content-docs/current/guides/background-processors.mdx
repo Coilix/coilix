@@ -10,6 +10,7 @@ import ShopProcessor from '!!raw-loader!@examples/scala/processing/ShopProcessor
 import InvoiceExport from '!!raw-loader!@examples/scala/processing/InvoiceExport.scala';
 import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala';
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
+import PaymentBooking from '!!raw-loader!@examples/scala/processing/PaymentBooking.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
 import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
@@ -61,6 +62,29 @@ Ten procesor zapisuje zamówienia paczkami po 50 albo co 5 sekund. Jego źródł
 
 `prepare` działa przed każdym startem sharda, np. żeby odtworzyć jego offsety. `onAcquired` i `onReleased` mówią, kiedy ta replika przejmuje i oddaje shard, z powodem: `Shutdown`, `Stopped`, `Completed` albo `Failed`.
 
+## Obsługa błędów pojedynczych elementów
+
+`StatelessProcessor[A]` obsługuje elementy po kolei: `process` przetwarza element, a `acknowledge`, domyślnie puste, mówi źródłu, że element jest gotowy, np. zatwierdza jego offset. Gdy krok się nie powiedzie, `failures` decyduje, co dalej, bez restartu całego sharda:
+
+| Decyzja | Skutek |
+|---|---|
+| `retry(backoff).upTo(n)` | ponawia krok w workerze po opóźnieniu z backoffu, najwyżej `n` razy, potem bierze decyzję po `then` |
+| `Pause(duration)` | wstrzymuje shard i ponawia krok po tym czasie, aż się uda, np. gdy baza danych nie działa |
+| `Skip` | potwierdza element bez efektu i zapisuje go w logu |
+| `DeadLetter` | publikuje element do kolejki dead letter, a potem go potwierdza |
+| `Restart` | restartuje shard według jego polityki restartu; element nie został potwierdzony, więc wraca |
+| `Stop` | shard od razu przechodzi w `Failed` i czeka na uruchomienie przez menedżera |
+
+Reguły sprawdza się po kolei. Dopasowują typ wyjątku albo jednej z jego przyczyn (`on`), etap (`at`) albo predykat (`when`), a `otherwise` ustawia decyzję, gdy żadna nie pasuje. Najpierw działa `poisonAfter(n)`: element dostarczony po raz `n`, po restartach, dostaje jego decyzję, więc jeden zły element nie blokuje sharda na zawsze. Dostarczenia liczy się po `elementId`, domyślnie tekście elementu. Bez reguł błąd restartuje shard, a piąte dostarczenie tego samego elementu go zatrzymuje.
+
+Ta księgowość ponawia zajętą księgę trzy razy, a potem wstrzymuje się na minutę między próbami, i wysyła płatność z ujemną kwotą do dead letter:
+
+<CodeBlock language="scala" title="PaymentBooking.scala">{PaymentBooking}</CodeBlock>
+
+Element może przepaść tylko po błędzie `process`. Reguła bez etapu, która pominęłaby element albo wysłała go do dead letter, nie dotyczy nieudanego potwierdzenia, a reguła, która robi to na etapie `Acknowledge`, przerywa start błędem.
+
+Dead letter trafiają do beana `DeadLetterQueue`. Domyślny zapisuje każdy element w logu i trzyma w pamięci ostatnie `dead-letter-capacity` elementów, domyślnie 1000, do odczytu przez `list` z `DeadLetterBrowser`. Aplikacja może zarejestrować własny bean `DeadLetterQueue`, np. zapisujący do tabeli. Gdy publikacja dead letter się nie powiedzie, shard się restartuje, więc element nie ginie. Liczniki sharda liczą `retried`, `paused`, `skipped` i `deadLettered`.
+
 ## Sloty, shardy i repliki
 
 Dane procesora dzielą się na sloty, domyślnie 256 albo tyle, ile procesor podaje w `defaultSlots`, np. partycje tematu w [procesorze Kafki](kafka.mdx#procesory-czytające-temat). Slot jest stały: `ShardKeys.slotOf` daje dla klucza ten sam slot niezależnie od liczby shardów i replik. Slot `s` należy do sharda `s % shards`, a każdy shard działa na jednej replice:
@@ -81,6 +105,7 @@ Liczba shardów to `shards` procesora albo `defaultShards` jego klasy. Pozostał
 - `shards` nie może być większe niż `slots`,
 - `enabled: false` zostawia procesor zatrzymany, dopóki nie uruchomi się go przez menedżera, a `autostart: false` zostawia bezczynne wszystkie procesory,
 - `on-completion` to `stop`, domyślnie, więc shard, którego praca się skończyła, przechodzi w `Completed`, albo `restart`, który uruchamia go ponownie po `completion-delay`,
+- `dead-letter-capacity` to liczba dead letter, które trzyma domyślna kolejka,
 - `shutdown-timeout` to czas, przez który zatrzymanie procesora i zamykanie aplikacji czekają na jego shardy,
 - `drain-timeout` to czas, przez który praca sharda może jeszcze działać po sygnale zatrzymania, np. żeby zapisać to, co przeczytał strumień, zanim zostanie anulowana; domyślnie połowa czasu na zatrzymanie.
 
