@@ -1,6 +1,6 @@
 # 0015: HTTP i serializacja przez makra i givens
 
-- Status: proponowana (szkic do doszlifowania)
+- Status: częściowo zastąpiona przez ADR 0072 (silnik http4s z Emberem, `IO` zamiast wielu efektów, adnotacje Scali; makra i givens zostają)
 - Data: 2026-11-18
 - Task: COILIX-00023, COILIX-00024, COILIX-00025
 - Zawęża: ADR 0002 dla modułów HTTP i serializacji

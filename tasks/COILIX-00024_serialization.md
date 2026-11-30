@@ -1,89 +1,94 @@
-# COILIX-00024: Serializacja: opis typu, circe i most do HTTP
+# COILIX-00024: Serializacja JSON: uchwyty, opis kształtu i most do HTTP
 
-> Szkic do doszlifowania. Kierunek uzgodniony z opiekunem 2026-11-18, szczegóły API mogą się jeszcze zmienić.
+> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Zachowuje tradycję uchwytów z implicits (`EncoderObject`, `DecoderObject`, `JsonObject`, `ValueObject`), a opis zmian kształtu jest wspólny dla JSON i GraphQL (COILIX-00025).
 
 ## Cel
 
-Typy aplikacji serializuje się do JSON przez givens biblioteki JSON (na start circe), z pełnym wsparciem typów wartości, enumów, `EditOption` i `Secret`. Gdy trzeba zmienić kształt obiektu (usunąć, dodać albo przemianować pole), opisuje się to deklaratywnie i sprawdza w czasie kompilacji. Ten sam opis wykorzystuje później GraphQL (COILIX-00025).
+Typ dostaje jeden uchwyt odpowiadający temu, czego potrzebuje, zamiast osobnych instancji encodera, decodera i typów GraphQL. Uchwyt rozkłada się na wszystkie potrzebne `given` (także dla `Option`, `List` i `Seq`). Zmiany kształtu (usunięte, przemianowane albo dodane pole) opisuje się raz, sprawdza makrem i działają we wszystkim, co uchwyt daje.
 
 ## Stan obecny
 
-- `@ValueType`, `@Enumerated`, `EditOption` i `Secret` są w rdzeniu (COILIX-00022), ale bez integracji z żadną biblioteką JSON.
-- Biblioteka implicits opiekuna (`org.optimus:implicits`, Apache-2.0) ma:
-  - `AnyValOps.derive(to, from)`: kodek circe typu wartości jako surowej wartości,
-  - `EncoderOps`/`DecoderOps.derive(support)` z `EncodingSupport`/`DecodingSupport` (`Json => Json`, operacje na polach po nazwie jako stringu),
-  - kodeki `EditOption`: `null` = bez zmiany, `{"value": null}` = wyczyść, `{"value": x}` = ustaw,
-  - `InterfaceDecoderObject`/`InterfaceEncoderObject`: trait serializowany jako `{"<nazwa implementacji>": {...}}`,
-  - `OutputOps.derive(encodingSupport)(sangriaSettings*)`, gdzie zmiany pól trzeba opisać osobno dla JSON i dla Sangrii.
+- `@ValueType`, `@Enumerated`, `EditOption` i `Secret` są w rdzeniu (COILIX-00022), bez integracji z żadną biblioteką JSON.
+- Implicits (`org.optimus.marshaling.value`) ma hierarchię `EncoderObject`/`DecoderObject` → `JsonObject`, `InputObject`/`OutputObject` (Sangria) → `ValueObject`, companion `extends …` z `lazy val valueOps = ValueOps.derive()()()`, `AnyValObject` dla typów wartości, kodeki `EditOption` (`null` = bez zmiany, `{"value": null}` = wyczyść, `{"value": x}` = ustaw) i `EncodingSupport`/`DecodingSupport` na polach jako stringach, osobno dla JSON i Sangrii.
 
 ## Zakres
 
-1. Dwie drogi, ten sam wynik (givens `Encoder`/`Decoder`):
-   - bez zmian kształtu: natywne `derives Codec.AsObject` z circe,
-   - ze zmianami: `given` w obiekcie towarzyszącym zbudowany przez `CirceCodec.derive[A](encoding, decoding)`.
-2. Opis zmian jako dane, a nie funkcja `Json => Json`:
+### 1. Uchwyty
 
-   ```scala
-   object Vehicle {
-     given Codec.AsObject[Vehicle] = CirceCodec.derive[Vehicle](
-       encoding = EncodingSupport[Vehicle]
-         .removeField(_.internalId)
-         .renameField(_.createdAt, "registeredAt")
-         .addField("kind", "vehicle")
-         .addField("ownerKnown", _.owner.isDefined),
-       decoding = DecodingSupport[Vehicle]
-         .renameField("registeredAt", _.createdAt)
-         .addField(_.internalId, 0L)
-     )
-   }
-   ```
+| Potrzeba | Uchwyt | Moduł |
+|---|---|---|
+| tylko wysyłany | `EncoderObject` | `json` |
+| tylko przyjmowany | `DecoderObject` | `json` |
+| w obie strony | `JsonObject` | `json` |
+| GraphQL wejście | `InputObject` (decoder + typ wejściowy) | GraphQL (COILIX-00025) |
+| GraphQL wyjście | `OutputObject` (encoder + typ wyjściowy) | GraphQL (COILIX-00025) |
+| wszystko | `ValueObject` | GraphQL (COILIX-00025) |
 
-   - pola wskazuje się selektorem `_.field`, sprawdzanym makrem; string tylko dla pól, których klasa nie ma (nowe pole, stara nazwa przy dekodowaniu),
-   - `addField` przyjmuje stałą albo funkcję `A => V`; wartość przechodzi przez `Encoder[V]`,
-   - `beforeEncode(A => A)` i `afterDecode(A => A)` dla zmian wartości bez zmiany kształtu.
-3. Twarde sprawdzanie symetrii: gdy kodek dekoduje, a pole zostało usunięte albo przemianowane przy kodowaniu, makro wymaga wartości domyślnej, typu `Option`/`EditOption` albo uzupełnienia w `DecodingSupport`. Inaczej błąd kompilacji.
-4. Givens circe dla typów z rdzenia:
-   - `@ValueType`: kodek z jedynego pola (wzór `AnyValOps.derive`), bez obiektu towarzyszącego, wyzwalany adnotacją,
-   - `@Enumerated`: kodek po `@EnumName`,
-   - `EditOption[T]`: format z implicits; brak pola też znaczy „bez zmiany”,
-   - `Secret`: tylko `Decoder` (decyzja do potwierdzenia, zob. pytania).
-5. Interfejsy (sealed trait): dwie strategie, domyślnie `TypeEncoding.Wrapped`:
-   - `Wrapped`: `{"Electric": {"kw": 150}}`, odpowiada `@oneOf` input object w GraphQL,
-   - `Discriminator("type")`: `{"type": "Electric", "kw": 150}`, dla klientów REST i OpenAPI.
+```scala
+case class Person(name: String, age: Int) derives JsonObject
 
-   Implementacje z `Mirror.SumOf`; nazwa domyślnie prosta nazwa klasy, nadpisywana w builderze. Trait niezapieczętowany z jawną listą implementacji.
-6. Widoki: ta sama klasa może mieć dodatkowy, nazwany encoder (np. `adminView`), przekazywany jawnie do `Response.ok` (COILIX-00023).
-7. Most `web-circe`: `given [A](using Decoder[A]): BodyReader[A]` i `given [A](using Encoder[A]): BodyWriter[A]` dla `application/json`; błędy circe zamieniane na 400 Problem Details ze ścieżką pola. `@implicitNotFound` na `BodyReader`/`BodyWriter` podpowiada `derives Codec.AsObject` albo import mostu.
+case class Vehicle(vin: Vin, internalId: Long, registeredAt: Instant)
+
+object Vehicle extends JsonObject[Vehicle] {
+  override lazy val shape = Shape[Vehicle]
+    .removeField(_.internalId)
+    .renameField(_.registeredAt, "since")
+}
+```
+
+- Domyślnie `derives <Uchwyt>` bez companiona. Gdy trzeba zmienić kształt, companion `extends <Uchwyt>[A]` z `shape`.
+- Moduł `json` stoi na circe (jak implicits i bulldozer, a Sangria też na nim stoi).
+
+### 2. Typy rdzenia
+
+- `@ValueType`: kodek z jedynego pola, bez companiona.
+- `@Enumerated`: kodek po nazwie przypadku.
+- `EditOption[T]`: format z implicits; brak pola też znaczy „bez zmiany”.
+- `Secret`: tylko decoder. Kodowanie typu z polem `Secret` to błąd kompilacji z podpowiedzią (usuń pole przez `Shape` albo użyj osobnego typu odpowiedzi).
+
+### 3. Opis kształtu (`Shape`)
+
+- `removeField(_.f)`, `renameField(_.f, "nazwa")`, `addField("nazwa", stała albo A => V)`, `beforeEncode(A => A)`, `afterDecode(A => A)`.
+- Pola wskazuje się selektorem `_.field` sprawdzanym makrem; string tylko dla pól, których klasa nie ma.
+- Symetria: gdy uchwyt dekoduje, a pole usunięto albo przemianowano przy kodowaniu, makro wymaga wartości domyślnej, `Option`/`EditOption` albo uzupełnienia. Inaczej błąd kompilacji.
+- `Shape` leży w `common` (bez zależności), bo czytają go `json` i moduł GraphQL, które nie mogą zależeć od siebie.
+
+### 4. Sealed traity
+
+`TypeEncoding.Wrapped` (domyślnie, `{"Electric": {...}}`, odpowiada `@oneOf` w GraphQL) i `TypeEncoding.Discriminator("type")` dla klientów REST.
+
+### 5. Most do HTTP (`web-circe`)
+
+`BodyReader`/`BodyWriter` dla `application/json` z uchwytów; błędy dekodowania jako 400 Problem Details ze ścieżką pola. `@implicitNotFound` podpowiada uchwyt.
 
 ## Proponowany projekt
 
 | Moduł | Poziom | Zawartość |
 |---|---|---|
-| `common` | rdzeń | makro selektora pól, `EncodingSupport`/`DecodingSupport` jako opis, `TypeEncoding`, bez zależności zewnętrznych |
-| `circe` | funkcja | interpretacja opisu na kodeki circe, givens z pkt 4, interfejsy z pkt 5 |
-| `web-circe` | integracja (`web`, `circe`) | most z pkt 7 |
+| `common` | rdzeń | `Shape`, makro selektora pól, `TypeEncoding` |
+| `json` | funkcja | uchwyty `EncoderObject`, `DecoderObject`, `JsonObject` na circe, kodeki typów rdzenia |
+| `web-circe` | integracja (`web`, `json`) | most do HTTP |
 
-Opis zmian leży w `common`, bo `circe` i `sangria` to moduły funkcji i nie mogą zależeć od siebie ani od wspólnego modułu funkcji ([modularity.md](../docs/architecture/modularity.md)). Kolejne biblioteki (np. jsoniter, XML) dostają pary `coilix-<biblioteka>` i `web-<biblioteka>` według tego samego wzoru. Decyzja o givens i makrach jest w [ADR 0015](../docs/adr/0015-http-and-serialization-by-macros-and-givens.md).
+## Kroki (osobne PR-y)
+
+1. Uchwyty `EncoderObject`/`DecoderObject`/`JsonObject` przez `derives`, kodeki typów rdzenia z pkt 2 i most `web-circe` (krok 2 COILIX-00023).
+2. `Shape` z companionem `extends <Uchwyt>[A]` i sprawdzaniem symetrii, sealed traity w obu strategiach.
 
 ## Kryteria akceptacji
 
-1. Case class z `derives Codec.AsObject` z polami `@ValueType`, `@Enumerated`, `EditOption` koduje się i dekoduje bez dodatkowego kodu poza importem givens.
-2. `removeField`, `renameField`, `addField` (stała i funkcja), `beforeEncode`, `afterDecode` działają i mają testy.
-3. Selektor nieistniejącego pola i niesymetryczny kodek dają błąd kompilacji (`compileErrors`).
-4. Sealed trait koduje się i dekoduje w obu strategiach z pkt 5.
+1. Case class z `derives JsonObject` z polami `@ValueType`, `@Enumerated` i `EditOption` koduje się i dekoduje bez dodatkowego kodu.
+2. `derives EncoderObject` daje tylko encoder, a próba dekodowania jest błędem kompilacji.
+3. Typ z polem `Secret` nie daje się zakodować (błąd kompilacji), a daje się zdekodować.
+4. `removeField`, `renameField`, `addField`, `beforeEncode`, `afterDecode` działają; selektor nieistniejącego pola i niesymetryczny uchwyt dają błąd kompilacji.
 5. Endpoint z COILIX-00023 przyjmuje i zwraca JSON przez `web-circe`.
 6. Licencje nowych zależności przechodzą `sbt checkLicenses`.
 
 ## Poza zakresem
 
-- GraphQL i interpretacja opisu przez Sangrię (COILIX-00025).
-- Biblioteki JSON inne niż circe.
-- Mapowanie kolumn bazy danych dla typów wartości (moduł `data`, COILIX-00022).
+- Uchwyty GraphQL (`InputObject`, `OutputObject`, `ValueObject`) w COILIX-00025.
+- Biblioteki JSON inne niż circe, mapowanie kolumn bazy danych.
 
 ## Ryzyka i otwarte pytania
 
-- Inline given „dla każdego typu z `@ValueType`”: trzeba potwierdzić, że kompilator po cichu odrzuca kandydata, gdy makro nie znajdzie adnotacji. Inaczej potrzebny jest węższy typ albo znacznik.
-- Import mostów: jawny `import dev.coilix.web.circe.given` czy `-Yimports` jak w implicits.
-- `Secret`: brak `Encoder` (błąd kompilacji przy próbie wysłania) czy `Encoder` maskujący (`"***"`).
+- `given` dla każdego typu z `@ValueType`: potwierdzić, że kompilator po cichu odrzuca kandydata bez adnotacji.
 - Zakres przeniesienia makr z implicits (`OxMacro`): które części są ogólne, a które związane z Sangrią.
-- Nazwy implementacji interfejsu: tylko builder czy też adnotacja; adnotacja wymagałaby modułu adnotacji serializacji.
