@@ -22,7 +22,8 @@ import fs2.kafka.CommittableOffset
  * the flow emits for them are committed, and only then the consumer closes. The flow has `drain-timeout` of the processor to
  * end, like a [[dev.coilix.processing.StreamProcessor]]. The number of slots is by default the number of partitions in
  * [[dev.coilix.kafka.TopicSettings]] of the topic; the shards always read every partition the topic has on the brokers when
- * they start:
+ * they start. In [[dev.coilix.processing.Shard.metrics]] every record read counts as received and every offset the flow
+ * emits as processed:
  *
  * ```scala
  * @Processor

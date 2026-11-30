@@ -17,7 +17,8 @@ import scala.concurrent.duration.DurationInt
  *
  * The arrivals never end, so the last batch waits in the flow until the processor stops. Stopping ends the arrivals right
  * after the source, the flow saves the waiting batch and only then the shard is `Stopped`, so no checked-in vehicle is lost.
- * `coilix.processors.vehicle-check-in.drain-timeout` limits how long the batch may take to save.
+ * `coilix.processors.vehicle-check-in.drain-timeout` limits how long the batch may take to save. Every arrival counts as
+ * received in the counters of the shard, and each saved batch adds its vehicles as processed.
  */
 @Processor
 @Slf4s
@@ -30,8 +31,11 @@ final class VehicleCheckIn(properties: WorkshopProperties, checkIns: CheckInLog,
     Stream.emits(properties.vehicles) ++ Stream.never[IO]
 
   override def flow(shard: Shard): Pipe[IO, VehicleSettings, Unit] =
-    _.evalTap(vehicle => IO(checkIns.arrive(vehicle.vin))).groupWithin(10, 1.hour).evalMap(batch => saved(batch.toList.map(_.vin)))
+    _.evalTap(vehicle => IO(checkIns.arrive(vehicle.vin)))
+      .groupWithin(10, 1.hour)
+      .evalMap(batch => saved(shard, batch.toList.map(_.vin)))
 
-  private def saved(batch: List[Vin]): IO[Unit] =
-    IO(checkIns.save(batch)) *> feed.announce(batch) *> logF.info(s"Checked in ${batch.map(_.value).mkString(", ")}")
+  private def saved(shard: Shard, batch: List[Vin]): IO[Unit] =
+    IO(checkIns.save(batch)) *> feed.announce(batch) *> shard.metrics.recordProcessed(batch.size.toLong) *>
+      logF.info(s"Checked in ${batch.map(_.value).mkString(", ")}")
 }

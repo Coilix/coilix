@@ -11,6 +11,7 @@ import InvoiceExport from '!!raw-loader!@examples/scala/processing/InvoiceExport
 import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala';
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
+import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
 import ProcessingTest from '!!raw-loader!@examples/test/processing/ProcessingTest.scala';
 
@@ -98,6 +99,14 @@ Beans control processors through the `ProcessorManager`: `start`, `stop`, `resta
 The operations run one at a time on the control fiber of the manager and change only this replica. Starting a running processor or stopping a stopped one changes nothing. They return `EitherT[IO, ProcessorError, A]`: an identifier without a processor gives `ProcessorError.NoSuchProcessor`, and restarting a shard that another replica runs gives `ProcessorError.ShardNotOwned` with the replica that runs it. The caller decides what to do with the error, for example answer with `404`, check it with `fold` or `exists`, or fail the effect with `ProcessorError.raised`.
 
 Invalid settings, two processors with the same identifier and a processor without an engine stop the startup with the reason.
+
+## Statistics and events
+
+Each shard has counters in `shard.metrics`, which stay the same when its worker restarts. A `StreamProcessor` counts every element the flow takes from the source as received, and a Kafka processor also counts every offset its flow emits as processed. Other work reports itself: `recordProcessed` adds processed elements, and `timed` runs a step and counts its elements and its time, as `InvoiceExport` above does for each invoice. `status` returns the counters with the state of each shard: received and processed elements, when the last one was processed, and the count, total and longest time of the measured steps.
+
+When the state of a shard changes or its work fails, the manager publishes a `ProcessorEvent`: `ShardStateChanged` with the previous and the new state, and `ShardFailed` with the stage and the error. It publishes them in their order from a fiber of its own, so a slow listener never holds back the processors:
+
+<CodeBlock language="scala" title="ProcessorAlerts.scala">{ProcessorAlerts}</CodeBlock>
 
 ## Closing
 

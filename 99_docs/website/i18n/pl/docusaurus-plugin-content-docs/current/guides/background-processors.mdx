@@ -11,6 +11,7 @@ import InvoiceExport from '!!raw-loader!@examples/scala/processing/InvoiceExport
 import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala';
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
+import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
 import ProcessingTest from '!!raw-loader!@examples/test/processing/ProcessingTest.scala';
 
@@ -98,6 +99,14 @@ Beany sterują procesorami przez `ProcessorManager`: `start`, `stop`, `restart` 
 Operacje wykonują się po kolei na fiberze sterującym menedżera i zmieniają tylko tę replikę. Uruchomienie działającego procesora albo zatrzymanie zatrzymanego niczego nie zmienia. Zwracają `EitherT[IO, ProcessorError, A]`: identyfikator bez procesora daje `ProcessorError.NoSuchProcessor`, a restart sharda, który działa na innej replice, `ProcessorError.ShardNotOwned` z repliką, która go ma. O tym, co zrobić z błędem, decyduje wywołujący: może odpowiedzieć `404`, sprawdzić wynik przez `fold` albo `exists`, albo zakończyć efekt błędem przez `ProcessorError.raised`.
 
 Złe ustawienia, dwa procesory z tym samym identyfikatorem i procesor bez silnika zatrzymują start z podaniem przyczyny.
+
+## Statystyki i zdarzenia
+
+Każdy shard ma liczniki w `shard.metrics`, które zostają te same po restarcie jego workera. `StreamProcessor` liczy jako odebrany każdy element, który przepływ bierze ze źródła, a procesor Kafki liczy dodatkowo jako przetworzony każdy offset wyemitowany przez przepływ. Inna praca raportuje się sama: `recordProcessed` dodaje przetworzone elementy, a `timed` uruchamia krok i liczy jego elementy i czas, jak `InvoiceExport` wyżej dla każdej faktury. `status` zwraca liczniki razem ze stanem każdego sharda: elementy odebrane i przetworzone, czas ostatniego przetworzenia oraz liczbę, sumę i najdłuższy czas mierzonych kroków.
+
+Gdy stan sharda się zmienia albo jego praca pada, manager publikuje `ProcessorEvent`: `ShardStateChanged` z poprzednim i nowym stanem oraz `ShardFailed` z etapem i błędem. Publikuje je po kolei z własnego fibra, więc wolny odbiorca nigdy nie hamuje procesorów:
+
+<CodeBlock language="scala" title="ProcessorAlerts.scala">{ProcessorAlerts}</CodeBlock>
 
 ## Zamykanie
 

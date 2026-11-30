@@ -96,7 +96,9 @@ final class KafkaProcessorTest extends CatsEffectSuite {
         _         <- run.joinWithNever
         loaded    <- loading.loaded.get
         committed <- kafka.forTopic(topic).admin.committedOffsets(loading.group, latest.keySet)
+        counters  <- first.metrics.snapshot
       } yield {
+        assertEquals((counters.received, counters.processed), (expected, expected))
         assertEquals(loaded.map(_._1).toSet, Set(0, 2))
         assertEquals(loaded.size.toLong, expected)
         assertEquals(committed, latest.removed(TopicPartition(topic.name, 1)))

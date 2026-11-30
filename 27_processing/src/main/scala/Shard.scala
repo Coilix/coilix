@@ -2,6 +2,7 @@ package dev.coilix.processing
 
 import cats.effect.Deferred
 import cats.effect.IO
+import cats.syntax.all.*
 import dev.coilix.cluster.Member
 import scala.concurrent.duration.FiniteDuration
 
@@ -26,6 +27,8 @@ import scala.concurrent.duration.FiniteDuration
  *   the replica that runs the shard
  * @param stopSignal
  *   completed when the shard is asked to stop
+ * @param metrics
+ *   the counters of the shard, the same for every start of its worker on this replica
  * @param drainTimeout
  *   how long the work may run after the stop signal before it is cancelled, from `drain-timeout` of the processor; without it
  *   half of the stop timeout
@@ -35,6 +38,7 @@ case class Shard(
   slots:        SlotSet,
   replica:      Member,
   stopSignal:   Deferred[IO, Unit],
+  metrics:      ShardMetrics,
   drainTimeout: Option[FiniteDuration] = None
 ) {
 
@@ -53,6 +57,9 @@ case class Shard(
   /** Completes when the shard is asked to stop. */
   def stopped: IO[Unit] = stopSignal.get
 
+  /** The same shard for a new start of its worker: a new stop signal, the same counters. */
+  def renewed: IO[Shard] = Deferred[IO, Unit].map(signal => copy(stopSignal = signal))
+
   /** Asks the processor to stop its work on this shard. Asking again does nothing. */
   def requestStop: IO[Unit] = stopSignal.complete(()).void
 
@@ -63,12 +70,14 @@ case class Shard(
 /** Creation of [[dev.coilix.processing.Shard]] values. */
 object Shard {
 
-  /** A shard that is not stopping yet, with the `drain-timeout` of its processor. */
+  /** A shard that is not stopping yet and has done nothing, with the `drain-timeout` of its processor. */
   def create(
     processor:    ProcessorId,
     slots:        SlotSet,
     replica:      Member,
     drainTimeout: Option[FiniteDuration] = None
   ): IO[Shard] =
-    Deferred[IO, Unit].map(signal => Shard(processor, slots, replica, signal, drainTimeout))
+    (Deferred[IO, Unit], ShardMetrics.create).mapN((signal, metrics) =>
+      Shard(processor, slots, replica, signal, metrics, drainTimeout)
+    )
 }

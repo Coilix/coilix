@@ -34,7 +34,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `21_web` | `web` | `dev.coilix.web` | Scala | endpointy (planowane) |
 | `22_security` | `security` | `dev.coilix.security` | Scala | security (planowane) |
 | `26_processing_annotations` | `processing-annotations` | `dev.coilix.processing.annotation` | Java | adnotacja `@Processor` (ADR 0037) |
-| `27_processing` | `processing` | `dev.coilix.processing` | Scala | procesory tła z shardami, nadzorem i `ProcessorManager` na `IO` (ADR 0037, 0044) |
+| `27_processing` | `processing` | `dev.coilix.processing` | Scala | procesory tła z shardami, nadzorem i `ProcessorManager` na `IO`, statystyki shardów i `ProcessorEvent` (ADR 0037, 0044, 0063) |
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
 | `29_kafka` | `kafka` | `dev.coilix.kafka` | Scala | Kafka na fs2-kafka: nazwani klienci kilku klastrów, tematy z kodekami, zatwierdzanie paczkami i klient administracyjny (ADR 0059) |
 | `30_processing_kafka` | `processing-kafka` | `dev.coilix.processing.kafka` | Scala | procesory tła czytające Kafkę: partycje jako sloty shardów, zatwierdzanie przed zamknięciem konsumenta (ADR 0060) |

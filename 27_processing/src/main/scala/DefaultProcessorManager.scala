@@ -12,6 +12,7 @@ import dev.coilix.common.ResourceIO
 import dev.coilix.context.ApplicationContext
 import dev.coilix.context.CollectedComponents
 import dev.coilix.context.ContextLifecycleListener
+import dev.coilix.events.EventPublisher
 import java.time.Instant
 import java.util.concurrent.ThreadLocalRandom
 import scala.concurrent.duration.DurationInt
@@ -23,7 +24,9 @@ import scala.concurrent.duration.FiniteDuration
  * It creates the processors when it is created, starts the enabled ones when the context has started and
  * `coilix.processors.autostart` is true, and stops every shard in the first phase of closing, within
  * `coilix.processors.shutdown-timeout`, logging the shards that did not stop in time. Operations run one at a time on its
- * [[dev.coilix.processing.ControlLoop]], and the state of the shards is in a `Ref`, so reading it never waits.
+ * [[dev.coilix.processing.ControlLoop]], and the state of the shards is in a `Ref`, so reading it never waits. Changes of the
+ * state of a shard and its failures are published as [[dev.coilix.processing.ProcessorEvent]]s when the context has an
+ * `EventPublisher`.
  */
 @Slf4s
 case class DefaultProcessorManager(
@@ -32,7 +35,8 @@ case class DefaultProcessorManager(
   settings:   ProcessingSettings,
   runs:       Ref[IO, Map[ShardKey, ShardRun]],
   control:    ControlLoop,
-  supervisor: Supervisor[IO]
+  supervisor: Supervisor[IO],
+  events:     ProcessorEventQueue
 ) extends ProcessorManager
     with ContextLifecycleListener {
 
@@ -46,7 +50,7 @@ case class DefaultProcessorManager(
     ProcessingTopology(identity.self, identity.replicaCount, managed.map(topologyOf))
 
   override def status(id: ProcessorId): EitherT[IO, ProcessorError, ProcessorStatus] =
-    processorOf(id).semiflatMap(processor => runs.get.map(current => statusOf(processor, current)))
+    processorOf(id).semiflatMap(processor => runs.get.flatMap(current => statusOf(processor, current)))
 
   override def start(id: ProcessorId): EitherT[IO, ProcessorError, Unit] =
     processorOf(id).semiflatMap(startShards)
@@ -113,15 +117,17 @@ case class DefaultProcessorManager(
     ProcessorTopology(processor.id, resolved.slotCount, resolved.shardCount, resolved.assignment.name, processor.shards)
   }
 
-  private def statusOf(processor: ManagedProcessor, current: Map[ShardKey, ShardRun]): ProcessorStatus =
-    ProcessorStatus(
-      processor.id,
-      processor.shards.flatMap(slots => current.get(ShardKey(processor.id, slots.shard)).map(shardStatusOf(slots, _)))
-    )
+  private def statusOf(processor: ManagedProcessor, current: Map[ShardKey, ShardRun]): IO[ProcessorStatus] =
+    processor.shards
+      .flatMap(slots => current.get(ShardKey(processor.id, slots.shard)).map(slots -> _))
+      .traverse(shardStatusOf)
+      .map(ProcessorStatus(processor.id, _))
 
-  private def shardStatusOf(slots: SlotSet, run: ShardRun): ShardStatus = {
+  private def shardStatusOf(slots: SlotSet, run: ShardRun): IO[ShardStatus] = {
     val supervision = run.supervision
-    ShardStatus(slots, supervision.state, supervision.since, supervision.restarts, supervision.lastFailure)
+    run.shard.metrics.snapshot.map(
+      ShardStatus(slots, supervision.state, supervision.since, supervision.restarts, supervision.lastFailure, _)
+    )
   }
 
   private def logTopology(processor: ManagedProcessor): IO[Unit] = {
@@ -141,9 +147,15 @@ case class DefaultProcessorManager(
       now    <- IO.realTimeInstant
       random <- IO(ThreadLocalRandom.current.nextDouble())
       step    = run.supervision.on(event, now, byId(key.id).settings.policy, random)
-      _      <- update(key, _.copy(supervision = step.supervision))
+      _      <- supervised(key, run.supervision, step.supervision, now)
       _      <- step.commands.traverse_(execute(key, _))
     } yield ()
+
+  private def supervised(key: ShardKey, before: ShardSupervision, after: ShardSupervision, now: Instant): IO[Unit] =
+    update(key, _.copy(supervision = after)) *>
+      IO.whenA(before.state != after.state)(
+        events.enqueue(ProcessorEvent.ShardStateChanged(key.id, key.shard, before.state, after.state, now))
+      )
 
   private def isCurrent(key: ShardKey, generation: Long): IO[Boolean] =
     runs.get.map(_.get(key).exists(_.generation == generation))
@@ -174,7 +186,7 @@ case class DefaultProcessorManager(
       run       <- runOf(key)
       processor  = byId(key.id)
       generation = run.generation + 1
-      shard     <- Shard.create(processor.id, run.shard.slots, identity.self, processor.settings.drainTimeout)
+      shard     <- run.shard.renewed
       _         <- update(key, _.copy(shard = shard, generation = generation, worker = None))
       started   <- control.outside(processor.engine.start(processor.definition, shard, eventsOf(key, generation))).attempt
       _         <- started.fold(crashed(key, generation, FailureStage.Prepare, _), keepWorker(key, _))
@@ -198,7 +210,9 @@ case class DefaultProcessorManager(
 
   private def reportCrash(key: ShardKey, stage: FailureStage, error: Throwable): IO[Unit] =
     logF.warn(s"Shard $key failed in stage $stage", error) *>
-      IO.realTimeInstant.flatMap(now => handle(key, WorkerEvent.Crashed(FailureInfo.of(stage, error, now))))
+      IO.realTimeInstant.map(FailureInfo.of(stage, error, _)).flatMap(failure =>
+        events.enqueue(ProcessorEvent.ShardFailed(key.id, key.shard, failure)) *> handle(key, WorkerEvent.Crashed(failure))
+      )
 
   private def stopWorker(key: ShardKey, timeout: FiniteDuration): IO[Unit] =
     runOf(key).flatMap(_.worker.traverse_(_.stop(timeout).flatMap(logAbandoned(key, _, timeout)))) *>
@@ -238,7 +252,7 @@ case class DefaultProcessorManager(
     for {
       now <- IO.realTimeInstant
       step = run.supervision.on(WorkerEvent.StopRequested(reason), now, byId(key.id).settings.policy, 0.5)
-      _   <- update(key, _.copy(supervision = step.supervision))
+      _   <- supervised(key, run.supervision, step.supervision, now)
       _   <- step.commands.filterNot(_ == WorkerCommand.StopWorker).traverse_(execute(key, _))
     } yield step.commands.contains(WorkerCommand.StopWorker)
 
@@ -260,21 +274,23 @@ object DefaultProcessorManager {
 
   /**
    * A manager whose processors are created when the resource is acquired and closed, with their `@PreDestroy` methods,
-   * when it is released. The manager is the top layer of the setup of the processors, so a
+   * when it is released. Its [[dev.coilix.processing.ProcessorEvent]]s go to `publisher`, if there is one. The manager is the top layer of the setup of the processors, so a
    * [[dev.coilix.processing.ProcessingSetupError]] fails the resource with its exception and stops the startup.
    */
   def resource(
     collected: CollectedComponents,
     engines:   List[ProcessorEngine],
     identity:  ReplicaIdentity,
-    settings:  ProcessingSettings
+    settings:  ProcessingSettings,
+    publisher: Option[EventPublisher] = None
   ): ResourceIO[DefaultProcessorManager] =
     for {
       managed    <- Resource.make(assembled(collected, engines, identity, settings))(closed)
+      events     <- ProcessorEventQueue.resource(publisher)
       supervisor <- Supervisor[IO](await = false)
       control    <- ControlLoop.resource
       runs       <- Resource.eval(initialRuns(managed, identity).flatMap(Ref.of[IO, Map[ShardKey, ShardRun]]))
-    } yield DefaultProcessorManager(managed, identity, settings, runs, control, supervisor)
+    } yield DefaultProcessorManager(managed, identity, settings, runs, control, supervisor, events)
 
   private def assembled(
     collected: CollectedComponents,

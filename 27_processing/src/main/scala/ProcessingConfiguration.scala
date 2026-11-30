@@ -6,6 +6,7 @@ import dev.coilix.cluster.ReplicaIdentity
 import dev.coilix.common.ResourceIO
 import dev.coilix.config.Environment
 import dev.coilix.context.CollectedComponents
+import dev.coilix.events.EventPublisher
 
 /**
  * The beans of the `processing` module: `processingSettings`, `fiberEngine`, which runs
@@ -29,7 +30,8 @@ final class ProcessingConfiguration {
     collected: CollectedComponents,
     engines:   List[ProcessorEngine],
     identity:  ReplicaIdentity,
-    settings:  ProcessingSettings
+    settings:  ProcessingSettings,
+    publisher: Option[EventPublisher]
   ): ResourceIO[DefaultProcessorManager] =
-    DefaultProcessorManager.resource(collected, engines, identity, settings)
+    DefaultProcessorManager.resource(collected, engines, identity, settings, publisher)
 }

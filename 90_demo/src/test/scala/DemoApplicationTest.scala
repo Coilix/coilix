@@ -104,6 +104,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "processingConfiguration",
         "processingSettings",
         "processorManager",
+        "processorWatch",
         "readOnlyAccessPolicy",
         "recallBoard",
         "recallBriefing",

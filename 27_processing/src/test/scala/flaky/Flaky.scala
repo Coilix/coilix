@@ -13,5 +13,6 @@ final class Flaky(journal: Journal) extends IOProcessor {
   override def onReleased(shard: Shard, reason: ReleaseReason): IO[Unit] = IO(journal.add(s"released $shard $reason"))
 
   override def run(shard: Shard): IO[Unit] =
-    IO(journal.add(s"attempt $shard")) *> IO.raiseError(IllegalStateException("the warehouse is offline"))
+    IO(journal.add(s"attempt $shard")) *> shard.metrics.recordProcessed(1) *>
+      IO.raiseError(IllegalStateException("the warehouse is offline"))
 }

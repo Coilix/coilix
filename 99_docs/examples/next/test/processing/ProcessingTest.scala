@@ -20,6 +20,16 @@ class ProcessingTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  coilixTest("the counters of the export count every invoice sent and no shard failed") {
+    for {
+      _      <- within(bean[ProcessorManager].status(ShopProcessor.InvoiceExport).exists(_.all(WorkerState.Completed)))
+      status <- ProcessorError.raised(bean[ProcessorManager].status(ShopProcessor.InvoiceExport))
+    } yield {
+      assertEquals(status.shards.map(_.counters.processed).sum, bean[Invoices].customers.size.toLong)
+      assertEquals(bean[ProcessorAlerts].failed, Nil)
+    }
+  }
+
   coilixTest("maintenance stops and starts the order watch through the manager") {
     val maintenance = bean[Maintenance]
     for {
