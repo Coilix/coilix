@@ -39,7 +39,7 @@ A `KafkaTopic` has a name, the codecs of its keys and values, the client of its 
 
 <CodeBlock language="scala" title="ShopTopics.scala">{ShopTopics}</CodeBlock>
 
-Codecs for `String`, `Array[Byte]`, `Int`, `Long` and `UUID` are given. Another type maps a given codec with `imap`, for example `TopicCodec[String].imap(OrderId(_))(_.value)`. A record that cannot be decoded fails the stream that reads it with `RecordDecodingException`.
+Codecs for `String`, `Array[Byte]`, `Int`, `Long` and `UUID` are given. Another type maps a given codec with `imap`, for example `TopicCodec[String].imap(OrderId(_))(_.value)`, and a [protobuf](protobuf.mdx) message gets `TopicCodec.proto`. A record that cannot be decoded fails the stream that reads it with `RecordDecodingException`.
 
 ## Publish and read
 

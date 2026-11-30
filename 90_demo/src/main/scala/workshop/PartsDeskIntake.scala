@@ -29,13 +29,13 @@ import scala.concurrent.duration.DurationInt
  */
 @Processor
 @Slf4s
-case class PartsDeskIntake(clients: KafkaClients, desk: PartsDesk) extends KafkaProcessor[String, String] {
+case class PartsDeskIntake(clients: KafkaClients, desk: PartsDesk) extends KafkaProcessor[String, CheckInAnnouncement] {
 
   override val id: WorkshopProcessor = WorkshopProcessor.PartsDeskIntake
 
-  override val topic: KafkaTopic[String, String] = WorkshopTopics.checkIns
+  override val topic: KafkaTopic[String, CheckInAnnouncement] = WorkshopTopics.checkIns
 
-  override def flow(shard: Shard): Pipe[IO, CommittableConsumerRecord[IO, String, String], CommittableOffset[IO]] =
+  override def flow(shard: Shard): Pipe[IO, CommittableConsumerRecord[IO, String, CheckInAnnouncement], CommittableOffset[IO]] =
     _.groupWithin(5, 2.seconds).evalMap(batch => queued(batch.toList.map(_.record.key)).as(batch.map(_.offset))).unchunks
 
   private def queued(vins: List[String]): IO[Unit] =

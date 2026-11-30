@@ -1,0 +1,48 @@
+---
+id: protobuf
+title: Protobuf
+description: Zapisuj wiadomości w binarnym formacie protobuf z case class i enumów i opisuj je w plikach .proto.
+sidebar_position: 16
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import OrderPlaced from '!!raw-loader!@examples/scala/proto/OrderPlaced.scala';
+import OrderLine from '!!raw-loader!@examples/scala/proto/OrderLine.scala';
+import Priority from '!!raw-loader!@examples/scala/proto/Priority.scala';
+import OrderPlacedTest from '!!raw-loader!@examples/test/proto/OrderPlacedTest.scala';
+
+Ta strona pokazuje, jak zamienić case classy i enumy w wiadomości protobuf, binarnego formatu, który czytają też usługi w innych językach. Coilix używa go w wywołaniach między replikami i w tematach Kafki z wiadomościami.
+
+## Ponumeruj pola
+
+Każde pole case classy dostaje numer przez `@ProtoNumber`, a klasa wyprowadza swój `ProtoCodec`:
+
+<CodeBlock language="scala" title="OrderPlaced.scala">{OrderPlaced}</CodeBlock>
+
+<CodeBlock language="scala" title="OrderLine.scala">{OrderLine}</CodeBlock>
+
+W bajtach pole rozpoznaje się po numerze, a nie po nazwie, więc pole zachowuje swój numer na zawsze. Pole bez numeru, dwa pola z jednym numerem albo numer, na który protobuf nie pozwala, zatrzymują kompilację z nazwą pola.
+
+## Typy
+
+Kodeki są gotowe dla `Int`, `Long`, `Boolean`, `Double`, `Float`, `String`, `IArray[Byte]`, `UUID` i `BigDecimal` (jako tekst), `Instant` i `FiniteDuration` (jako standardowe `Timestamp` i `Duration`), `Option` (pole `optional`), `List` (pole `repeated`) i `Map`. Case class wewnątrz innej staje się zagnieżdżoną wiadomością. Inny typ dostaje kodek przez `imap` gotowego, np. `ProtoCodec[String].imap(OrderId(_))(_.value)`.
+
+Enum, którego przypadki nie mają pól, staje się enumem protobuf. Daj jednemu przypadkowi numer 0: to wartość brakującego pola.
+
+<CodeBlock language="scala" title="Priority.scala">{Priority}</CodeBlock>
+
+Enum, którego przypadki mają pola, staje się wiadomością z `oneof` jego przypadków, każdy z własnym numerem.
+
+## Zmiana wiadomości
+
+Czytelnik pomija pola, których nie zna, a brakującemu polu daje wartość domyślną: `0`, `""`, `false`, `None` albo pustą listę. Można więc dodać nowe pole z nowym numerem, gdy repliki albo usługi działają jeszcze na starej wersji, i usunąć pole, jeśli jego numer nie zostanie użyty ponownie. Brak zagnieżdżonej wiadomości albo enuma bez wartości o numerze 0 to błąd z nazwą pola.
+
+## Kafka i wywołania między replikami
+
+Temat Kafki zapisuje wiadomość przez `TopicCodec.proto`, podany w obiekcie towarzyszącym wiadomości jak wyżej. Endpointy [wywołań między replikami](replicas.mdx#wywołuj-inne-repliki) biorą `ProtoCodec` żądania i odpowiedzi, więc repliki różnych wersji rozumieją się w trakcie rolling update.
+
+## Pliki .proto
+
+`ProtoFile.render` zapisuje plik `proto3` ze wszystkimi wiadomościami i enumami, których potrzebuje kodek, dla usług w innych językach:
+
+<CodeBlock language="scala" title="OrderPlacedTest.scala">{OrderPlacedTest}</CodeBlock>

@@ -1,6 +1,7 @@
 package com.example
 package replicas
 
-import dev.coilix.cluster.ClusterCodec
+import dev.coilix.common.proto.ProtoCodec
+import dev.coilix.common.proto.ProtoNumber
 
-final case class ClearPrices(sku: String) derives ClusterCodec
+final case class ClearPrices(@ProtoNumber(1) sku: String) derives ProtoCodec

@@ -2,6 +2,11 @@
 
 > Szkic do doszlifowania, wydzielony z COILIX-00026 na prośbę opiekuna z 2026-11-19: replika wie o pozostałych replikach i potrafi się z nimi komunikować przez API.
 
+## Uzupełnienie z 2026-11-30
+
+- Stack będzie miał operatora (COILIX-00039): aplikacja Coilix to pod z API albo pod z procesorami, jak w bulldozerze. Członek klastra dostaje grupę (`coilix.cluster.group`, np. `api` albo nazwa grupy procesorów). Numer i liczba replik oraz koordynator są liczone w obrębie grupy, a członkostwo obejmuje wszystkie pody aplikacji, więc pod API może wołać pody procesorów. Wykrywanie idzie przez usługi headless grup, które tworzy operator.
+- Wiadomości klastra są w protobuf (`ProtoCodec`, COILIX-00038, ADR 0065), a transport sieciowy to moduł `cluster-grpc` na grpc-java zamiast `cluster-http`: jedna generyczna metoda z bajtami `ProtoCodec`, bez generowania kodu, z limitami czasu, TLS/mTLS i podpisem wspólnym sekretem.
+
 ## Cel
 
 Każda replika aplikacji (pod w Kubernetesie) wie:

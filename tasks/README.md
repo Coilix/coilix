@@ -41,6 +41,8 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00035 | [Uniwersalne źródła, przepływy i ujścia procesorów Kafki](COILIX-00035_kafka_processor_sources_and_sinks.md) | wysoki | do zrobienia: zapisane jako usprawnienie na przyszłość (uwaga opiekuna z 2026-11-28) |
 | COILIX-00036 | [Alias `ResourceIO` i cykl życia serwisów](COILIX-00036_resource_io_and_lifecycle.md) | średni | zrobiony (`ResourceIO` i `ServiceLifecycle` w `common`, rozpoznawany przez skaner metod cyklu życia, ADR 0062) |
 | COILIX-00037 | [Warunki startu wnoszone przez moduły](COILIX-00037_startup_preconditions.md) | wysoki | do omówienia: pomysł opiekuna z 2026-11-28 |
+| COILIX-00038 | [Protobuf w rdzeniu](COILIX-00038_protobuf.md) | wysoki | zrobiony (`ProtoCodec` w `common`, `@ProtoNumber`, `ProtoFile`, endpointy klastra i `TopicCodec.proto`, ADR 0065) |
+| COILIX-00039 | [Operator Kubernetes dla stacku Coilix](COILIX-00039_kubernetes_operator.md) | wysoki | do omówienia: zapowiedź opiekuna z 2026-11-30 (pody API i pody procesorów, wzór `operator/` bulldozera) |
 
 Zależności między taskami:
 

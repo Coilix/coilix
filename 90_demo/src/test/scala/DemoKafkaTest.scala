@@ -54,6 +54,7 @@ final class DemoKafkaTest extends CatsEffectSuite with CoilixIOSuite {
         _         <- ProcessorError.raised(bean[ProcessorManager].stop(WorkshopProcessor.VehicleCheckIn))
         announced <- kafka
                        .subscribe(WorkshopTopics.checkIns, "owner-app")
+                       .filter(_.record.value.desk == "reception")
                        .scan(Set.empty[String])(_ + _.record.key)
                        .find(_ == fleet)
                        .compile

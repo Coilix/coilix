@@ -39,7 +39,7 @@ Klient ma własne dane logowania (`auth`, z hasłami i konfiguracją JAAS czytan
 
 <CodeBlock language="scala" title="ShopTopics.scala">{ShopTopics}</CodeBlock>
 
-Kodeki dla `String`, `Array[Byte]`, `Int`, `Long` i `UUID` są gotowe. Inny typ dostaje kodek przez `imap` gotowego, np. `TopicCodec[String].imap(OrderId(_))(_.value)`. Rekord, którego nie da się zdekodować, kończy czytający go strumień błędem `RecordDecodingException`.
+Kodeki dla `String`, `Array[Byte]`, `Int`, `Long` i `UUID` są gotowe. Inny typ dostaje kodek przez `imap` gotowego, np. `TopicCodec[String].imap(OrderId(_))(_.value)`, a wiadomość [protobuf](protobuf.mdx) dostaje `TopicCodec.proto`. Rekord, którego nie da się zdekodować, kończy czytający go strumień błędem `RecordDecodingException`.
 
 ## Publikuj i czytaj
 

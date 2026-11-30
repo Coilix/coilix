@@ -51,7 +51,7 @@ Set the identity in the test properties to check the share of one replica:
 
 ## Call other replicas
 
-Replicas call each other through endpoints. An endpoint has a name and the types of its request and its response, whose codecs turn them into bytes. Codecs are given for simple types, `Option`, `List` and `Map`, and case classes and enums derive theirs with `derives ClusterCodec`:
+Replicas call each other through endpoints. An endpoint has a name and the types of its request and its response, which travel as [protobuf](protobuf.mdx) messages, so replicas of different versions understand each other. Codecs are given for simple types, `Option`, `List` and `Map`, and case classes and enums derive theirs with numbered fields and `derives ProtoCodec`:
 
 <CodeBlock language="scala" title="ClearPrices.scala">{ClearPrices}</CodeBlock>
 
