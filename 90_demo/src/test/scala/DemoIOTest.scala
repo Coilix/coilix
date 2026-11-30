@@ -16,6 +16,8 @@ import dev.coilix.demo.workshop.ClaimRejectedException
 import dev.coilix.demo.workshop.DiagnosticStation
 import dev.coilix.demo.workshop.FaultCodeExport
 import dev.coilix.demo.workshop.FaultLedger
+import dev.coilix.demo.workshop.FaultSummary
+import dev.coilix.demo.workshop.FaultSummaryBoard
 import dev.coilix.demo.workshop.FileJobArchive
 import dev.coilix.demo.workshop.FleetRegistry
 import dev.coilix.demo.workshop.JobArchive
@@ -124,6 +126,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         processors.topology.processors.map(processor => (processor.id, processor.shards.map(_.shard))),
         List(
           (WorkshopProcessor.FaultCodeExport, List(0, 1)),
+          (WorkshopProcessor.FaultTally, List(0)),
           (WorkshopProcessor.FleetRegistryUpload, List(0)),
           (WorkshopProcessor.PartsDeskIntake, List(0)),
           (WorkshopProcessor.VehicleCheckIn, List(0)),
@@ -167,6 +170,16 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       )
       assertEquals(bean[ErrorClassifier].classify(ClaimRejectedException(WarrantyClaim(vin, "C0035"), "x")), ErrorClass.Permanent)
     }
+  }
+
+  coilixTest("collects the fault codes of each vehicle in a state and posts the summary when the scan is complete") {
+    for {
+      _         <- awaitedStatus(bean[ProcessorManager], WorkshopProcessor.FaultTally)(_.all(WorkerState.Completed))
+      summaries <- bean[FaultSummaryBoard].summaries
+    } yield assertEquals(
+      summaries,
+      List(FaultSummary(vin, List("P0301", "P0420", "C0035")), FaultSummary(Vin("TMBJJ7NE8J0000002"), Nil))
+    )
   }
 
   coilixTest("uploads the fleet to the registry of the manufacturer in one batch") {

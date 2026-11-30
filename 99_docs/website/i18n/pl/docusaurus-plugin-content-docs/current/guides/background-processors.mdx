@@ -12,6 +12,7 @@ import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
 import PaymentBooking from '!!raw-loader!@examples/scala/processing/PaymentBooking.scala';
 import OrderIndexing from '!!raw-loader!@examples/scala/processing/OrderIndexing.scala';
+import CartTotals from '!!raw-loader!@examples/scala/processing/CartTotals.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
 import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
@@ -99,6 +100,14 @@ Dead letter trafiają do beana `DeadLetterQueue`. Domyślny zapisuje każdy elem
 <CodeBlock language="scala" title="OrderIndexing.scala">{OrderIndexing}</CodeBlock>
 
 Współbieżność mniejsza niż 1 i paczka bez elementów albo czasu przerywają start.
+
+## Stan per klucz
+
+`StatefulProcessor[A, K, S, R]` trzyma stan typu `S` dla każdego klucza `K` swoich elementów, np. sumę koszyka. Dla każdego elementu Coilix czyta stan `key(element)` albo bierze `initial(key)`, gdy go nie ma, i wywołuje `step`, który zwraca `Step`: `Step.keep(state)` niczego nie zmienia, `Step.update(state, emit)` zapisuje nowy stan, a `Step.done(emit)` go usuwa. Stan jest zapisany albo usunięty, zanim `emit` przekaże wyniki dalej, a element jest potwierdzany dopiero po obu, więc krok po błędzie wykonuje się ponownie i musi być idempotentny. Błędy tych etapów to w `failures` etapy `Process`, `State`, `Emit` i `Acknowledge`; tylko po nieudanym `Process` element może zostać pominięty, bez zmiany stanu.
+
+<CodeBlock language="scala" title="CartTotals.scala">{CartTotals}</CodeBlock>
+
+Elementy z tym samym kluczem idą po kolei, a `parallelism` pozwala przetwarzać naraz kilka kluczy sharda. Z `tick` wszystkie stany sharda są regularnie odwiedzane, gdy żaden element nie jest przetwarzany: stan, który `retention` uznaje za do usunięcia, znika, a pozostałe przechodzą przez `onTick` z czasem bezczynności, który może je zamknąć przez `Step.done`. Domyślnie stany są w pamięci, podzielone po slotach, i przeżywają restarty workera, ale nie aplikacji; `store` może zwrócić inny `StateStore`, np. na bazie danych. Store otwarty z inną liczbą slotów zatrzymuje shard, bo jego klucze należałyby do innych slotów.
 
 ## Sloty, shardy i repliki
 

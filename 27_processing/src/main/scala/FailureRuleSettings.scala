@@ -20,7 +20,7 @@ import cats.syntax.all.*
  * @param errorClass
  *   `transient`, `permanent` or `unclassified`
  * @param stage
- *   `process` or `acknowledge`
+ *   `process`, `state`, `emit`, `tick` or `acknowledge`
  * @param decision
  *   what follows a matching failure
  */
@@ -68,7 +68,10 @@ case class FailureRuleSettings(
   private def stageOf: Either[String, Option[FailureStage]] =
     stage.traverse {
       case "process"     => Right(FailureStage.Process)
+      case "state"       => Right(FailureStage.State)
+      case "emit"        => Right(FailureStage.Emit)
+      case "tick"        => Right(FailureStage.Tick)
       case "acknowledge" => Right(FailureStage.Acknowledge)
-      case other         => Left(s"has unknown stage '$other', expected process or acknowledge")
+      case other         => Left(s"has unknown stage '$other', expected process, state, emit, tick or acknowledge")
     }
 }

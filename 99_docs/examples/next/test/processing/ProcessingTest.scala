@@ -82,6 +82,13 @@ class ProcessingTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  coilixTest("the cart totals keep a total per cart and save it at the checkout") {
+    within(bean[ProcessorManager].status(ShopProcessor.CartTotals).exists(_.all(WorkerState.Completed))).map { done =>
+      assert(done)
+      assertEquals(bean[Checkouts].saved, List("cart-1 paid 35"))
+    }
+  }
+
   private def within(condition: IO[Boolean]): IO[Boolean] =
     condition.ifM(IO.pure(true), IO.sleep(10.millis) *> within(condition)).timeoutTo(5.seconds, IO.pure(false))
 }

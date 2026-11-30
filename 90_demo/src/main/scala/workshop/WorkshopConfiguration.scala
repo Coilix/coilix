@@ -29,6 +29,10 @@ final class WorkshopConfiguration {
   @Bean
   def diagnosticStation(): IO[DiagnosticStation] = IO.ref(false).map(DiagnosticStation(_))
 
+  /** The board of fault scans with nothing posted yet. */
+  @Bean
+  def faultSummaryBoard(): IO[FaultSummaryBoard] = IO.ref(List.empty[FaultSummary]).map(FaultSummaryBoard(_))
+
   /** The registry of the manufacturer with nothing uploaded yet. */
   @Bean
   def fleetRegistry(): IO[FleetRegistry] = IO.ref(List.empty[List[Vin]]).map(FleetRegistry(_))
