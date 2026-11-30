@@ -2,6 +2,17 @@
 
 > Szkic do doszlifowania, wydzielony z COILIX-00026 na prośbę opiekuna z 2026-11-19: replika wie o pozostałych replikach i potrafi się z nimi komunikować przez API.
 
+## Decyzja z 2026-11-30: członkostwo statyczne od operatora
+
+Z operatorem (COILIX-00039) i bez dynamicznego reshardingu (ADR 0066) klaster nie potrzebuje własnego protokołu członkostwa. Tożsamość i topologię daje operator i StatefulSet, żywotność daje Kubernetes (restart poda z tym samym numerem, sondy readiness), a zgodność konfiguracji zapewnia operator, ustawiając ją wszystkim podom tak samo. Z tego wynika:
+
+- zostaje „zapytaj inny pod”: `ClusterEndpoint`, `ClusterHandler`, `ClusterClient` (`ask`, `broadcast`, `tell`, `askCoordinator`) na protobuf (ADR 0064, 0065),
+- członkowie, ich grupy (`coilix.cluster.group`) i adresy przychodzą statycznie z konfiguracji od operatora, a koordynator grupy to jej pod o numerze 0,
+- heartbeat, stany `Suspect`/`Down`/`Leaving`, epoka i wybór koordynatora, protokół dwufazowy i odciski configu odpadają (dawne kroki 2 cz. 2, 3 i 6),
+- `cluster-grpc` powstaje przy pierwszym konkretnym użyciu: sterowanie procesorami grupy z poda API albo operator jako klient endpointów podów.
+
+Sekcje niżej o heartbeacie, stanach członków, epoce, `ClusterCoordination` i odciskach configu są nieaktualne.
+
 ## Uzupełnienie z 2026-11-30
 
 - Stack będzie miał operatora (COILIX-00039): aplikacja Coilix to pod z API albo pod z procesorami, jak w bulldozerze. Członek klastra dostaje grupę (`coilix.cluster.group`, np. `api` albo nazwa grupy procesorów). Numer i liczba replik oraz koordynator są liczone w obrębie grupy, a członkostwo obejmuje wszystkie pody aplikacji, więc pod API może wołać pody procesorów. Wykrywanie idzie przez usługi headless grup, które tworzy operator.
@@ -200,7 +211,7 @@ final class UserLogout(cluster: Cluster) {
 
 1. Tożsamość repliki (`single`, `static`, `stateful-set`). Tego potrzebuje pierwsza wersja COILIX-00026. Zrobione (ADR 0021, przewodnik „Running several replicas”). Statyczne członkostwo bez transportu przechodzi do kroku 2 razem z `Cluster`.
 2. `ClusterClient`, endpointy, handlery, kodeki, transport `in-memory`, heartbeat, stany członków, koordynator i epoka. Część 1 zrobiona (ADR 0064): API na `IO`, kodeki na endpoincie z `derives ClusterCodec`, transporty `none` i `in-memory`, koordynator o najniższym numerze; część 2: heartbeat, `Suspect`/`Down`/`Leaving`, epoka i `MembershipListener`.
-3. Protokół dwufazowy i odciski configu.
+3. (Odpada, decyzja z 2026-11-30.) Protokół dwufazowy i odciski configu. W zamian: grupy podów i członkowie z adresami ze statycznej konfiguracji od operatora.
 4. `cluster-http` z podpisami.
 5. Przewodnik w obu językach z manifestem StatefulSetu, headless service i NetworkPolicy.
 6. `cluster-kubernetes`.
