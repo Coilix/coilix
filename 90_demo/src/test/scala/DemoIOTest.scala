@@ -27,6 +27,7 @@ import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
 import dev.coilix.demo.workshop.ServiceDesk
 import dev.coilix.demo.workshop.TroubleshootingDesk
+import dev.coilix.demo.workshop.WarrantyDesk
 import dev.coilix.demo.workshop.WorkshopProcessor
 import dev.coilix.diagnostics.Health
 import dev.coilix.diagnostics.HealthStatus
@@ -34,6 +35,7 @@ import dev.coilix.logging.LogLevel
 import dev.coilix.logging.LogLevels
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
+import dev.coilix.processing.ProcessorStatus
 import dev.coilix.processing.WorkerState
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
@@ -116,7 +118,8 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         List(
           (WorkshopProcessor.FaultCodeExport, List(0, 1)),
           (WorkshopProcessor.PartsDeskIntake, List(0)),
-          (WorkshopProcessor.VehicleCheckIn, List(0))
+          (WorkshopProcessor.VehicleCheckIn, List(0)),
+          (WorkshopProcessor.WarrantyClaimReview, List(0))
         )
       )
       assertEquals((beanOption[FaultCodeExport], shards), (None, "0 Completed, 1 Completed"))
@@ -136,6 +139,20 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         watched.view.filterKeys(_.startsWith("fault-code-export")).toMap,
         Map("fault-code-export#0" -> WorkerState.Completed, "fault-code-export#1" -> WorkerState.Completed)
       )
+    }
+  }
+
+  coilixTest("approves warranty claims one by one and sends the rejected ones to dead letters") {
+    val processors = bean[ProcessorManager]
+    val desk       = bean[WarrantyDesk]
+    for {
+      reviewed <- awaitedStatus(processors, WorkshopProcessor.WarrantyClaimReview)(_.all(WorkerState.Completed))
+      approved <- desk.approvedClaims
+      rejected <- desk.rejectedClaims
+    } yield {
+      assertEquals(approved, List(s"${vin.value}/P0301", s"${vin.value}/P0420"))
+      assertEquals(rejected, List(s"${vin.value}/C0035: Claim ${vin.value}/C0035 is rejected: chassis faults are not covered"))
+      assertEquals(reviewed.shards.map(shard => (shard.counters.processed, shard.counters.deadLettered)), List((2L, 1L)))
     }
   }
 
@@ -177,6 +194,14 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       .exists(_.all(WorkerState.Completed))
       .flatMap(done => if (done) IO.pure(true) else IO.sleep(10.millis) *> completed(processors))
       .timeoutTo(5.seconds, IO.pure(false))
+
+  private def awaitedStatus(processors: ProcessorManager, id: WorkshopProcessor)(
+    done: ProcessorStatus => Boolean
+  ): IO[ProcessorStatus] =
+    ProcessorError
+      .raised(processors.status(id))
+      .flatMap(status => if (done(status)) IO.pure(status) else IO.sleep(10.millis) *> awaitedStatus(processors, id)(done))
+      .timeout(5.seconds)
 
   test("connects the diagnostic station with ServiceLifecycle while the workshop is open") {
     for {

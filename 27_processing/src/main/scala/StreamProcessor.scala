@@ -1,8 +1,6 @@
 package dev.coilix.processing
 
 import cats.effect.IO
-import cats.effect.std.Queue
-import fs2.Chunk
 import fs2.Pipe
 import fs2.Stream
 
@@ -45,19 +43,8 @@ trait StreamProcessor[A] extends ProcessorDefinition {
   /**
    * The whole work on the shard: the source, ended by the stop signal of the shard, through the flow.
    *
-   * The source runs apart from the flow and hands its chunks over a synchronous queue that ends with `None`, so the stop signal
-   * interrupts only the reading, never a step of the flow, and the flow always sees the end of its elements.
+   * The source runs apart from the flow, so the stop signal interrupts only the reading, never a step of the flow, and the flow
+   * always sees the end of its elements.
    */
-  final def run(shard: Shard): IO[Unit] =
-    Stream
-      .eval(Queue.synchronous[IO, Option[Chunk[A]]])
-      .flatMap(queue => Stream.fromQueueNoneTerminatedChunk(queue).through(flow(shard)).concurrently(reading(shard, queue)))
-      .compile
-      .drain
-
-  private def reading(shard: Shard, queue: Queue[IO, Option[Chunk[A]]]): Stream[IO, Unit] =
-    source(shard).chunks
-      .evalMap(chunk => queue.offer(Some(chunk)) *> shard.metrics.recordReceived(chunk.size.toLong))
-      .interruptWhen(shard.stopped.attempt) ++
-      Stream.eval(queue.offer(None))
+  final def run(shard: Shard): IO[Unit] = ShardStream.run(shard, source(shard), flow(shard))
 }

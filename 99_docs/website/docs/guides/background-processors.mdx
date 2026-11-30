@@ -10,6 +10,7 @@ import ShopProcessor from '!!raw-loader!@examples/scala/processing/ShopProcessor
 import InvoiceExport from '!!raw-loader!@examples/scala/processing/InvoiceExport.scala';
 import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala';
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
+import PaymentBooking from '!!raw-loader!@examples/scala/processing/PaymentBooking.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
 import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
@@ -61,6 +62,29 @@ A source that ends by itself completes the work, and `on-completion` decides wha
 
 `prepare` runs before every start of a shard, for example to restore its offsets. `onAcquired` and `onReleased` tell when this replica takes over and gives up a shard, with the reason: `Shutdown`, `Stopped`, `Completed` or `Failed`.
 
+## Handle failures of single elements
+
+A `StatelessProcessor[A]` handles its elements one by one: `process` processes an element and `acknowledge`, empty by default, tells the source that the element is done, for example by committing its offset. When a step fails, `failures` decides what follows, without restarting the whole shard:
+
+| Decision | Effect |
+|---|---|
+| `retry(backoff).upTo(n)` | repeats the step in the worker after a delay from the backoff, at most `n` times, then takes the decision after `then` |
+| `Pause(duration)` | holds the shard and repeats the step after the duration until it succeeds, for example while a database is offline |
+| `Skip` | acknowledges the element without effect and logs it |
+| `DeadLetter` | publishes the element to the dead letter queue, then acknowledges it |
+| `Restart` | restarts the shard under its restart policy; the element was not acknowledged, so it comes back |
+| `Stop` | the shard becomes `Failed` at once and waits to be started through the manager |
+
+Rules are checked in order and match the type of the exception or of one of its causes (`on`), the stage (`at`) or a predicate (`when`); `otherwise` sets the decision when none matches. `poisonAfter(n)` goes first: an element delivered for the `n`-th time, after restarts, takes its decision, so one bad element does not block a shard forever. Deliveries are counted by `elementId`, the text of the element by default. Without rules a failure restarts the shard, and the fifth delivery of the same element stops it.
+
+This booking retries a busy ledger three times and then pauses for a minute between attempts, and sends a payment with a negative amount to dead letters:
+
+<CodeBlock language="scala" title="PaymentBooking.scala">{PaymentBooking}</CodeBlock>
+
+Only a failure of `process` may drop the element. A rule without a stage that would skip the element or send it to dead letters does not apply to a failed acknowledgement, and a rule that does it at the `Acknowledge` stage stops the startup with an error.
+
+Dead letters go to the `DeadLetterQueue` bean. The default one logs each element and keeps the latest `dead-letter-capacity` elements, 1000 by default, in memory, readable with `list` of `DeadLetterBrowser`. An application can register its own bean of `DeadLetterQueue`, for example one writing to a table. When publishing a dead letter fails, the shard restarts, so the element is not lost. The counters of a shard count `retried`, `paused`, `skipped` and `deadLettered`.
+
 ## Slots, shards and replicas
 
 The data of a processor is split into slots, 256 by default, or the number the processor gives in `defaultSlots`, such as the partitions of a Kafka topic in a [Kafka processor](kafka.mdx#processors-that-read-a-topic). A slot is fixed: `ShardKeys.slotOf` gives the same slot for a key whatever the number of shards or replicas. Slot `s` belongs to shard `s % shards`, and each shard runs on one replica:
@@ -81,6 +105,7 @@ The number of shards is `shards` of the processor, or `defaultShards` of its cla
 - `shards` must not be more than `slots`,
 - `enabled: false` leaves the processor stopped until it is started through the manager, and `autostart: false` leaves every processor idle,
 - `on-completion` is `stop`, the default, so a shard whose work ends becomes `Completed`, or `restart`, which starts it again after `completion-delay`,
+- `dead-letter-capacity` is how many dead letters the default queue keeps,
 - `shutdown-timeout` is how long stopping a processor, and closing the application, waits for its shards,
 - `drain-timeout` is how long the work of a shard may still run after the stop signal, for example to save what a stream has read, before it is cancelled; by default half of the stop timeout.
 

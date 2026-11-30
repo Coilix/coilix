@@ -32,6 +32,9 @@ import scala.concurrent.duration.FiniteDuration
  * @param drainTimeout
  *   how long the work may run after the stop signal before it is cancelled, from `drain-timeout` of the processor; without it
  *   half of the stop timeout
+ * @param deliveries
+ *   the deliveries of the elements of a [[dev.coilix.processing.StatelessProcessor]] that are not done yet, the same for every
+ *   start of its worker on this replica
  */
 case class Shard(
   processor:    ProcessorId,
@@ -39,7 +42,8 @@ case class Shard(
   replica:      Member,
   stopSignal:   Deferred[IO, Unit],
   metrics:      ShardMetrics,
-  drainTimeout: Option[FiniteDuration] = None
+  drainTimeout: Option[FiniteDuration],
+  deliveries:   DeliveryCounts
 ) {
 
   /** The index of the shard, from 0 until [[dev.coilix.processing.Shard.count]]. */
@@ -57,7 +61,7 @@ case class Shard(
   /** Completes when the shard is asked to stop. */
   def stopped: IO[Unit] = stopSignal.get
 
-  /** The same shard for a new start of its worker: a new stop signal, the same counters. */
+  /** The same shard for a new start of its worker: a new stop signal, the same counters and deliveries. */
   def renewed: IO[Shard] = Deferred[IO, Unit].map(signal => copy(stopSignal = signal))
 
   /** Asks the processor to stop its work on this shard. Asking again does nothing. */
@@ -77,7 +81,7 @@ object Shard {
     replica:      Member,
     drainTimeout: Option[FiniteDuration] = None
   ): IO[Shard] =
-    (Deferred[IO, Unit], ShardMetrics.create).mapN((signal, metrics) =>
-      Shard(processor, slots, replica, signal, metrics, drainTimeout)
+    (Deferred[IO, Unit], ShardMetrics.create, DeliveryCounts.create).mapN((signal, metrics, deliveries) =>
+      Shard(processor, slots, replica, signal, metrics, drainTimeout, deliveries)
     )
 }

@@ -56,7 +56,9 @@ object FiberWorker {
 
   private def worked(work: IO[Unit], events: WorkerEvents): IO[Unit] =
     work.attempt.flatMap {
-      case Left(error) => events.crashed(FailureStage.Process, error)
-      case Right(_)    => events.finished
+      case Left(failure: ElementFailedException) => failure.report(events)
+      case Left(_: ElementInterruptedException)  => events.finished
+      case Left(error)                           => events.crashed(FailureStage.Process, error)
+      case Right(_)                              => events.finished
     }
 }

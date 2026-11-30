@@ -23,6 +23,19 @@ enum ProcessingSetupError {
   case InvalidSettings(processor: String, problem: String)
 
   /**
+   * The [[dev.coilix.processing.FailureHandling]] of a [[dev.coilix.processing.StatelessProcessor]] has rules that would break
+   * its consistency, such as dropping elements at the `Acknowledge` stage.
+   *
+   * @param processor
+   *   the name of the processor
+   * @param processorClass
+   *   the class of the processor
+   * @param problems
+   *   what is wrong with each rule
+   */
+  case InvalidFailureHandling(processor: String, processorClass: Class[?], problems: List[String])
+
+  /**
    * The configured shard assignment is none of `round-robin`, `range`, `all` and `pinned`.
    *
    * @param name
@@ -65,11 +78,13 @@ enum ProcessingSetupError {
   /** The description of this error. */
   def message: String =
     this match {
-      case InvalidSettings(processor, problem)                => s"Processor $processor $problem"
-      case UnknownAssignment(name)                            => unknownAssignment(name)
-      case DuplicateIdentifier(id, classes)                   => s"Processors ${classes.mkString(" and ")} have the same identifier $id"
-      case NoEngine(processor, processorClass)                => s"${describe(processor, processorClass)} has no engine: $noEngineHint"
-      case SeveralEngines(processor, processorClass, engines) => severalEngines(processor, processorClass, engines)
+      case InvalidSettings(processor, problem)                         => s"Processor $processor $problem"
+      case UnknownAssignment(name)                                     => unknownAssignment(name)
+      case DuplicateIdentifier(id, classes)                            => s"Processors ${classes.mkString(" and ")} have the same identifier $id"
+      case InvalidFailureHandling(processor, processorClass, problems) =>
+        invalidFailureHandling(processor, processorClass, problems)
+      case NoEngine(processor, processorClass)                         => s"${describe(processor, processorClass)} has no engine: $noEngineHint"
+      case SeveralEngines(processor, processorClass, engines)          => severalEngines(processor, processorClass, engines)
     }
 
   /**
@@ -84,6 +99,9 @@ enum ProcessingSetupError {
 
   private def unknownAssignment(name: String): String =
     s"Unknown shard assignment '$name', expected round-robin, range, all or pinned"
+
+  private def invalidFailureHandling(processor: String, processorClass: Class[?], problems: List[String]): String =
+    s"${describe(processor, processorClass)} has invalid failure handling: ${problems.mkString("; ")}"
 
   private def severalEngines(processor: String, processorClass: Class[?], engines: List[String]): String =
     s"${describe(processor, processorClass)} has several engines: ${engines.mkString(", ")}"

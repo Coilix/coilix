@@ -2,6 +2,7 @@ package com.example
 package processing
 
 import cats.effect.IO
+import dev.coilix.processing.DeadLetterBrowser
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.WorkerState
@@ -51,6 +52,22 @@ class ProcessingTest extends CatsEffectSuite with CoilixIOSuite {
     } yield {
       assert(read && result.isComplete)
       assertEquals(bean[OrderStore].saved, List(bean[OrderFeed].incoming))
+    }
+  }
+
+  coilixTest("the booking retries a busy ledger and sends an invalid payment to dead letters") {
+    for {
+      booked  <- within(bean[ProcessorManager].status(ShopProcessor.PaymentBooking).exists(_.all(WorkerState.Completed)))
+      letters <- bean[DeadLetterBrowser].list(ShopProcessor.PaymentBooking, 10)
+      status  <- ProcessorError.raised(bean[ProcessorManager].status(ShopProcessor.PaymentBooking))
+    } yield {
+      assert(booked)
+      assertEquals(bean[Payments].booked, List("payment-1", "payment-3"))
+      assertEquals(
+        letters.map(letter => (letter.elementId, letter.failure.message)),
+        List(("payment-2:-40", "payment-2:-40 has a negative amount"))
+      )
+      assertEquals(status.shards.map(shard => (shard.counters.retried, shard.counters.deadLettered)), List((1L, 1L)))
     }
   }
 

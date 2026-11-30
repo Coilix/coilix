@@ -44,6 +44,7 @@ final case class ShardSupervision(
       case WorkerEvent.Prepared              => if (state == WorkerState.Preparing) moved(WorkerState.Running, now) else unchanged
       case WorkerEvent.Finished              => ended(now)(completed(now, policy.completion))
       case WorkerEvent.Crashed(failure)      => ended(now)(crashed(failure, now, policy.restart, random))
+      case WorkerEvent.Halted(failure)       => ended(now)(halted(failure, now))
       case WorkerEvent.RestartDue            => if (state == WorkerState.Backoff) started(now) else unchanged
       case WorkerEvent.StopRequested(reason) => stopping(reason, now)
       case WorkerEvent.WorkerStopped         => if (state == WorkerState.Stopping) stopped(now) else unchanged
@@ -98,6 +99,12 @@ final case class ShardSupervision(
         SupervisionStep(failed.copy(state = WorkerState.Failed), List(WorkerCommand.Release(ReleaseReason.Failed)))
     }
   }
+
+  private def halted(failure: FailureInfo, now: Instant): SupervisionStep =
+    SupervisionStep(
+      copy(state = WorkerState.Failed, since = now, lastFailure = Option(failure)),
+      List(WorkerCommand.Release(ReleaseReason.Failed))
+    )
 
   private def stopping(reason: ReleaseReason, now: Instant): SupervisionStep =
     state match {

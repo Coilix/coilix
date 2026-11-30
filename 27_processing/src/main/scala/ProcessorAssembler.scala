@@ -97,6 +97,7 @@ private[processing] final class ProcessorAssembler(
                     definition.defaultSlots,
                     identity.replicaCount
                   )
+      _        <- failureHandlingOf(definition)
       engine   <- engineOf(definition)
     } yield managedWith(component, resolved, engine)
   }
@@ -116,6 +117,19 @@ private[processing] final class ProcessorAssembler(
         .map(SlotSet(_, resolved.shardCount, resolved.slotCount))
     )
   }
+
+  private def failureHandlingOf(definition: ProcessorDefinition): Either[ProcessingSetupError, Unit] =
+    definition match {
+      case processor: StatelessProcessor[?] => validatedFailures(processor, processor.failures.problems)
+      case _ => Right(())
+    }
+
+  private def validatedFailures(definition: ProcessorDefinition, problems: List[String]): Either[ProcessingSetupError, Unit] =
+    Either.cond(
+      problems.isEmpty,
+      (),
+      ProcessingSetupError.InvalidFailureHandling(definition.id.name, definition.getClass, problems)
+    )
 
   private def engineOf(definition: ProcessorDefinition): Either[ProcessingSetupError, ProcessorEngine] =
     engines.filter(_.supports(definition)) match {
