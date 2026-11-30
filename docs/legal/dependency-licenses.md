@@ -23,6 +23,13 @@
 | `org.scodec:scodec-bits_3` (przez fs2-core) | 1.2.5 | BSD-3-Clause | `concurrency` | tak |
 | `org.slf4j:jul-to-slf4j`, `jcl-over-slf4j` | 2.0.20 | MIT, Apache-2.0 | `logging` | tak |
 | `org.apache.logging.log4j:log4j-to-slf4j`, `log4j-api` | 2.26.1 | Apache-2.0 | `logging` | tak |
+| `org.http4s:http4s-ember-server_3`, `http4s-ember-core_3`, `http4s-server_3`, `http4s-core_3`, `http4s-dsl_3` | 0.23.39 | Apache-2.0 | `web` | tak |
+| `org.http4s:http4s-crypto_3` (przez http4s) | 0.2.5 | Apache-2.0 | `web` | tak |
+| `co.fs2:fs2-io_3` (przez http4s) | 3.16.0 | MIT | `web` | tak |
+| `com.comcast:ip4s-core_3` (przez http4s) | 3.8.0 | Apache-2.0 | `web` | tak |
+| `org.typelevel:log4cats-core_3`, `case-insensitive_3`, `vault_3`, `literally_3` (przez http4s) | 2.8.0, 1.5.0, 3.7.0, 1.2.0 | Apache-2.0 | `web` | tak |
+| `org.typelevel:keypool_3` (przez http4s) | 0.4.11 | MIT | `web` | tak |
+| `com.twitter:hpack` (przez http4s) | 1.0.2 | Apache-2.0 | `web` | tak |
 | `com.github.fd4s:fs2-kafka_3` | 3.9.1 | Apache-2.0 | `kafka` | tak |
 | `org.apache.kafka:kafka-clients` (przez fs2-kafka) | 3.9.1 | Apache-2.0 | `kafka` | tak |
 | `com.github.luben:zstd-jni` (przez kafka-clients) | 1.5.6-4 | BSD-2-Clause | `kafka` | tak |

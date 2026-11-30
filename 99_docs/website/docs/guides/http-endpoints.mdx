@@ -1,0 +1,87 @@
+---
+id: http-endpoints
+title: HTTP endpoints
+description: Serve HTTP endpoints from annotated traits, with typed errors, access rules, filters and a management port for health.
+sidebar_position: 18
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import OrderApi from '!!raw-loader!@examples/scala/web/OrderApi.scala';
+import OrderError from '!!raw-loader!@examples/scala/web/OrderError.scala';
+import OrderController from '!!raw-loader!@examples/scala/web/OrderController.scala';
+import OrderApiTest from '!!raw-loader!@examples/test/web/OrderApiTest.scala';
+
+This page shows how to serve HTTP endpoints. The `web` module runs http4s with the Ember server on the runtime of the application. The endpoints are the methods of a trait with annotations, and a bean with `@Controller` implements it.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-web" % "<version>"
+```
+
+## Declare the endpoints
+
+`@HttpApi` gives the path of the trait, and `@Get`, `@Post`, `@Put`, `@Patch` and `@Delete` the path of each method after it. The trait derives `HttpEndpoints`, which reads the annotations at compile time:
+
+<CodeBlock language="scala" title="OrderApi.scala">{OrderApi}</CodeBlock>
+
+Each parameter says where its value comes from:
+
+- `@Path` takes a variable of the path, such as `{id}`,
+- `@Query` takes a query parameter: required for a plain type, optional as an `Option`, every value as a `List`,
+- `@Header("name")` takes a header,
+- `@Body` takes the body, and `@Valid` checks it with the given `Validator` of its type,
+- `@Context` takes the `Principal`, an `Option[Principal]`, the `AccessContext` or the `RequestContext` of the request.
+
+Values are decoded by a given `ParamDecoder`, which exists for text, numbers, `Boolean` and `UUID`; another type maps one, such as `ParamDecoder[String].map(OrderId(_))`. A value that cannot be decoded answers `400`.
+
+The trait does not compile when a parameter has no source or no decoder, a path variable has no `@Path` parameter, two methods serve the same route, or a method returns another type than the four below.
+
+## Return values and errors
+
+| Method returns | Response |
+|---|---|
+| `IO[A]` | `200` with the value as the body |
+| `IO[Unit]` | `204` |
+| `IO[Response[A]]` | the status, headers and body of the `Response` |
+| `EitherT[IO, E, Response[A]]` | the response, or the error `E` as a problem |
+
+The body is written by a given `BodyWriter`, which exists for text and bytes; the JSON module will bring writers for case classes.
+
+An error is answered in the format of Problem Details (RFC 9457) as `application/problem+json`, with a stable `code`, an English `detail`, its `arguments` and the `errorId` of the request. An error type that extends `HttpError` knows its problem:
+
+<CodeBlock language="scala" title="OrderError.scala">{OrderError}</CodeBlock>
+
+An error of the domain that knows nothing of HTTP is turned into a problem by an `HttpErrorConverter` bean, named with `@ErrorConverter[Converter]` on the method or on the trait. The converter of the method is asked first, then the one of the trait, then the problem of an `HttpError`, then a `FallbackErrorConverter` bean of the application. An error type with neither a converter nor `HttpError` does not compile, and an error that nothing answers at runtime gives `500`.
+
+A failure of the method also gives `500` with the `errorId` that the log line of the failure carries. The class and message of the failure appear in the answer only with `coilix.web.errors.include-details: true`, for development.
+
+## Controllers
+
+A bean with `@Controller` serves the endpoints of every trait it implements; another implementation of the trait, such as a stub in a test, does not:
+
+<CodeBlock language="scala" title="OrderController.scala">{OrderController}</CodeBlock>
+
+Two controllers that serve the same route stop the startup. A trait or a single method can be switched off with `coilix.web.disabled-endpoints`, such as `OrderApi` or `OrderApi.place`.
+
+## Access
+
+The endpoints follow the [access annotations](security.mdx) of the security model: without `@Public` an endpoint needs a principal, and `@RolesAllowed` and `@Requires` on the method or the trait require roles and permissions. A request with `Authorization: Bearer <token>` is authenticated by the `Authenticator` bean; no or invalid credentials answer `401`, a missing role or permission `403`. The example above is public as a whole.
+
+## Filters
+
+An `HttpFilter` bean sees every request it `appliesTo`, in the order of `@Order`, the lowest outermost, and calls `next` to go on. For what a filter cannot do, such as compression, an `HttpMiddleware` bean wraps the http4s application.
+
+Every request gets an identifier: the trace id of a `traceparent` header, an `X-Request-Id` header, or a new one. It goes to the MDC as `requestId`, to the `X-Request-Id` header of the response and to the `errorId` of problems. Each request is logged with its status and time; with `coilix.web.access-log.headers` its headers too, with `Authorization`, `Cookie` and `Set-Cookie` masked. CORS answers browsers from the origins in `coilix.web.cors.allowed-origins`.
+
+## The management port
+
+A second server on `coilix.web.management.port`, 8081 by default, answers `GET /health/liveness` and `GET /health/readiness` with the [health of the application](health-and-diagnostics.mdx), `503` when it is down. It runs on every replica, also on pods of background processors without endpoints, and outside the access rules of the endpoints. `coilix.web.management.enabled: false` switches it off, for example when a module runs locally from the IDE, and `coilix.web.enabled: false` switches off the server of the endpoints.
+
+When the context closes, readiness goes down first, the servers wait `drain-delay` so a load balancer stops sending requests, and then stop taking requests and wait for those in progress, and for idle connections, up to `shutdown-timeout`.
+
+## Test
+
+`WebTestClient` calls the endpoints of a context in memory, without a port, through the same filters, access rules and errors:
+
+<CodeBlock language="scala" title="OrderApiTest.scala">{OrderApiTest}</CodeBlock>

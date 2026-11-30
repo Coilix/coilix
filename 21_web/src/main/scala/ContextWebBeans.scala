@@ -1,0 +1,17 @@
+package dev.coilix.web
+
+import dev.coilix.common.TypeInfo
+import dev.coilix.context.ApplicationContext
+
+/**
+ * The [[dev.coilix.web.WebBeans]] of a running context.
+ *
+ * @param context
+ *   the context
+ * @param fallback
+ *   the fallback converter of the application, if it has one
+ */
+case class ContextWebBeans(context: ApplicationContext, fallback: Option[FallbackErrorConverter]) extends WebBeans {
+
+  override def bean[T: TypeInfo]: T = context.getBean[T]
+}

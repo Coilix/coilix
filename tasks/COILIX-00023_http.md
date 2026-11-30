@@ -1,6 +1,6 @@
 # COILIX-00023: Moduł HTTP (`web`)
 
-> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Zastępuje szkic z 2026-11-18, który zakładał Jetty, wątki blokujące i `F[_]`. Moduł korzysta z modelu autoryzacji z COILIX-00040 i z JSON z COILIX-00024.
+> Krok 1 zrobiony (ADR 0074). Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Zastępuje szkic z 2026-11-18, który zakładał Jetty, wątki blokujące i `F[_]`. Moduł korzysta z modelu autoryzacji z COILIX-00040 i z JSON z COILIX-00024.
 
 ## Cel
 
@@ -94,7 +94,7 @@ Testkit daje klienta w pamięci na `HttpApp` kontekstu: żądania przechodzą pr
 
 ## Kroki (osobne PR-y, kolejność z ADR 0072)
 
-1. Szkielet `web`: kontrakt, makro, cztery formy zwracane, błędy z `errorId`, filtry, autoryzacja z COILIX-00040 i domyślna odmowa, serwer i port zarządzania, wyłączanie endpointów, testkit. Ciała jako tekst albo bajty.
+1. Szkielet `web`: kontrakt, makro, cztery formy zwracane, błędy z `errorId`, filtry, autoryzacja z COILIX-00040 i domyślna odmowa, serwer i port zarządzania, wyłączanie endpointów, testkit. Ciała jako tekst albo bajty. Zrobiony (ADR 0074); `PrincipalMapper` w `@Context` i dekodery `@ValueType` przechodzą do następnych kroków.
 2. JSON przez `web-circe` (COILIX-00024 krok 1) i `@Valid`.
 3. Strumienie: `Stream[IO, A]` jako ciało (SSE, NDJSON) i `@WebSocket`, przed GraphQL.
 4. Później: klient HTTP z kontraktu, OpenAPI (osobny moduł, `/openapi.json` na porcie zarządzania).

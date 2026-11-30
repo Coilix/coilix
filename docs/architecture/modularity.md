@@ -37,9 +37,9 @@ security (rdzeń) ← web, GraphQL
 slf4s-plugin (plugin kompilatora dla modułów z @Slf4s)
 ```
 
-- `boot` zależy tylko od `context`, `concurrency` i `events` (moduły rdzenia, które podłączają się przez `CoilixModule` jak moduły funkcji, ADR 0020 i 0025), a `data` i `web` tylko od rdzenia (COILIX-00010). Pilnuje tego `checkModuleLayers` w buildzie.
+- `boot` zależy tylko od `context`, `concurrency` i `events` (moduły rdzenia, które podłączają się przez `CoilixModule` jak moduły funkcji, ADR 0020 i 0025), a `data` i `web` tylko od rdzenia (`web` od `concurrency`, `diagnostics` i `security`, COILIX-00010). Pilnuje tego `checkModuleLayers` w buildzie.
 - Numery katalogów idą zakresami (ADR 0018): biblioteki rdzenia `01`–`14`, `15_boot`, `16_testkit`, funkcje i integracje od `20`, niepublikowane aplikacje `90`–`98` i `99_docs`. Nowy moduł nie wymaga przenumerowania istniejących. Model autoryzacji ma numer rdzenia `11_security` (ADR 0073).
-- `data` i `web` są jeszcze puste.
+- `data` jest jeszcze pusty.
 - `config` zawiera trzy formaty (HOCON, properties, YAML). YAML ciągnie `snakeyaml-engine` do rdzenia. Opcjonalnie: wydzielić `config-yaml` jako moduł funkcji. Niski priorytet, bo biblioteka jest mała.
 
 ## SPI

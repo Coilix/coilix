@@ -32,7 +32,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `15_boot` | `boot` | `dev.coilix.boot` | Scala | start aplikacji, także jako `CoilixIOApp` z runnerami w `IO` (ADR 0033, 0034) |
 | `16_testkit` | `testkit` | `dev.coilix.testkit` | Scala | kontekst Coilix w testach munit, także w `IO` z munit-cats-effect (ADR 0016, 0035) |
 | `20_data` | `data` | `dev.coilix.data` | Scala | bazy danych (planowane) |
-| `21_web` | `web` | `dev.coilix.web` | Scala | endpointy (planowane) |
+| `21_web` | `web` | `dev.coilix.web` | Scala | endpointy HTTP na http4s i Emberze: kontrakt-trait z `derives HttpEndpoints` i `@Controller`, błędy jako Problem Details, filtry, port zarządzania ze zdrowiem, `WebTestClient` (ADR 0072, 0074) |
 | `26_processing_annotations` | `processing-annotations` | `dev.coilix.processing.annotation` | Java | adnotacja `@Processor` (ADR 0037) |
 | `27_processing` | `processing` | `dev.coilix.processing` | Scala | procesory tła z shardami, nadzorem i `ProcessorManager` na `IO`, statystyki shardów i `ProcessorEvent`, obsługa błędów elementów, klasy błędów, dead letter, współbieżność, paczki, stan per klucz, wstrzymanie i zdrowie (ADR 0037, 0044, 0063, 0067–0071) |
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
