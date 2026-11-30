@@ -17,4 +17,6 @@ object ShopProcessor {
   case object PaymentBooking extends ShopProcessor
 
   case object OrderIndexing extends ShopProcessor
+
+  case object CartTotals extends ShopProcessor
 }

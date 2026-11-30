@@ -73,6 +73,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "fatalErrorHandler",
         "fatalErrorSettings",
         "faultLedger",
+        "faultSummaryBoard",
         "fiberEngine",
         "fileJobArchive",
         "findingReporter",

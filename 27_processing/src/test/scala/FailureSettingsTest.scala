@@ -69,7 +69,7 @@ final class FailureSettingsTest extends FunSuite {
         |    { on: com.example.MissingException, decision: { name: skip } },
         |    { on: java.lang.String, decision: { name: skip } },
         |    { error-class: flaky, decision: { name: skip } },
-        |    { stage: emit, decision: { name: skip } },
+        |    { stage: send, decision: { name: skip } },
         |    { decision: { name: retry, after-retries: retry } }
         |  ]
         |  otherwise = { name: ignore }
@@ -81,7 +81,7 @@ final class FailureSettingsTest extends FunSuite {
         "rule 1 no exception class com.example.MissingException",
         "rule 2 java.lang.String is not an exception class",
         "rule 3 has unknown error-class 'flaky', expected transient, permanent or unclassified",
-        "rule 4 has unknown stage 'emit', expected process or acknowledge",
+        "rule 4 has unknown stage 'send', expected process, state, emit, tick or acknowledge",
         "rule 5 has unknown after-retries 'retry', expected restart, stop, skip, dead-letter or pause",
         "otherwise has unknown decision 'ignore', expected restart, stop, skip, dead-letter, pause or retry"
       )

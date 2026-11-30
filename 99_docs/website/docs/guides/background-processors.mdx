@@ -12,6 +12,7 @@ import OrderWatch from '!!raw-loader!@examples/scala/processing/OrderWatch.scala
 import OrderLoading from '!!raw-loader!@examples/scala/processing/OrderLoading.scala';
 import PaymentBooking from '!!raw-loader!@examples/scala/processing/PaymentBooking.scala';
 import OrderIndexing from '!!raw-loader!@examples/scala/processing/OrderIndexing.scala';
+import CartTotals from '!!raw-loader!@examples/scala/processing/CartTotals.scala';
 import Maintenance from '!!raw-loader!@examples/scala/processing/Maintenance.scala';
 import ProcessorAlerts from '!!raw-loader!@examples/scala/processing/ProcessorAlerts.scala';
 import ProcessingYaml from '!!raw-loader!@examples/resources/guides/processing/application.yaml';
@@ -99,6 +100,14 @@ A `BatchProcessor[A]` processes elements in batches, for example to write them w
 <CodeBlock language="scala" title="OrderIndexing.scala">{OrderIndexing}</CodeBlock>
 
 A concurrency below 1 and a batch without elements or time stop the startup.
+
+## Keep a state per key
+
+A `StatefulProcessor[A, K, S, R]` keeps a state of type `S` for each key `K` of its elements, such as the total of a shopping cart. For each element Coilix reads the state of `key(element)`, or `initial(key)` when it has none, and runs `step`, which returns a `Step`: `Step.keep(state)` changes nothing, `Step.update(state, emit)` stores the new state and `Step.done(emit)` removes it. The state is stored or removed before `emit` sends the results on, and the element is acknowledged only after both, so a step runs again after a failure and must be idempotent. Failures of these stages are `Process`, `State`, `Emit` and `Acknowledge` in `failures`; only a failed `Process` may skip the element, without changing the state.
+
+<CodeBlock language="scala" title="CartTotals.scala">{CartTotals}</CodeBlock>
+
+Elements with the same key are processed one after another; `parallelism` lets several keys of a shard be processed at once. With `tick`, every state of the shard is visited regularly while no element is processed: a state that `retention` finds removable is removed, and the others go through `onTick` with how long they have been idle, which can close them with `Step.done`. By default the states are kept in memory, split by slot, across restarts of the worker but not of the application; `store` can return another `StateStore`, for example one on a database. A store that was opened with another number of slots stops the shard, because its keys would belong to other slots.
 
 ## Slots, shards and replicas
 

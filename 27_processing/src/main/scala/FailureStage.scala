@@ -6,10 +6,19 @@ enum FailureStage {
   /** In [[dev.coilix.processing.ProcessorDefinition.prepare]]. */
   case Prepare
 
-  /** In the work of the processor itself, for a [[dev.coilix.processing.StatelessProcessor]] in its `process`. */
+  /** In the work of the processor itself, such as `process` of a [[dev.coilix.processing.StatelessProcessor]] or `step`. */
   case Process
 
-  /** In [[dev.coilix.processing.StatelessProcessor.acknowledge]], after the element was processed. */
+  /** In reading, storing or removing a state of a [[dev.coilix.processing.StatefulProcessor]]. */
+  case State
+
+  /** In [[dev.coilix.processing.StatefulProcessor.emit]], after the state was stored. */
+  case Emit
+
+  /** In [[dev.coilix.processing.StatefulProcessor.onTick]]. */
+  case Tick
+
+  /** In `acknowledge` of the processor, after the element was processed. */
   case Acknowledge
 
   /**

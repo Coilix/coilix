@@ -26,4 +26,7 @@ object WorkshopProcessor {
 
   /** Uploads the fleet to the registry of the manufacturer in batches, configured under `coilix.processors.fleet-registry-upload`. */
   case object FleetRegistryUpload extends WorkshopProcessor
+
+  /** Collects the fault codes of each vehicle into a summary, configured under `coilix.processors.fault-tally`. */
+  case object FaultTally extends WorkshopProcessor
 }
