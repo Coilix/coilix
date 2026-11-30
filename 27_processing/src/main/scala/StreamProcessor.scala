@@ -15,7 +15,9 @@ import fs2.Stream
  * element the flow is processing at that moment, go on through the flow, which then ends like on the end of the source:
  * batches are emitted, writes and commits finish. The flow has `drain-timeout` of the processor to end, by default
  * half of the stop timeout, and is cancelled after it. When the source ends by itself, the work is complete and
- * `on-completion` decides what happens next; a failure restarts it under the restart policy:
+ * `on-completion` decides what happens next; a failure restarts it under the restart policy. Every element handed to the
+ * flow counts as received in [[dev.coilix.processing.Shard.metrics]]; the flow reports processed elements itself, for
+ * example with `shard.metrics.recordProcessed`:
  *
  * ```scala
  * @Processor
@@ -54,6 +56,8 @@ trait StreamProcessor[A] extends ProcessorDefinition {
       .drain
 
   private def reading(shard: Shard, queue: Queue[IO, Option[Chunk[A]]]): Stream[IO, Unit] =
-    source(shard).chunks.evalMap(chunk => queue.offer(Some(chunk))).interruptWhen(shard.stopped.attempt) ++
+    source(shard).chunks
+      .evalMap(chunk => queue.offer(Some(chunk)) *> shard.metrics.recordReceived(chunk.size.toLong))
+      .interruptWhen(shard.stopped.attempt) ++
       Stream.eval(queue.offer(None))
 }

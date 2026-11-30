@@ -158,7 +158,7 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
           again    <- awaitUntil(journal.count("attempt flaky#0") == 6)
         } yield {
           assert(failed, journal.all)
-          assertEquals((attempts, shard.restarts), (3, 2))
+          assertEquals((attempts, shard.restarts, shard.counters.processed), (3, 2, 3L))
           assertEquals(
             shard.lastFailure.map(failure => (failure.stage, failure.message)),
             Some((FailureStage.Process, "the warehouse is offline"))
@@ -240,4 +240,42 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
 
   private def messages(error: Throwable): List[String] =
     List.unfold(Option(error))(_.map(current => (String.valueOf(current.getMessage), Option(current.getCause))))
+
+  test("publishes the state changes and the failures of shards as processor events in their order") {
+    val journal = Journal()
+    CoilixTestSetup
+      .forPackages("dev.coilix.processing.flaky")
+      .addBean(journal)
+      .withProperties(
+        "coilix.processors.flaky.restart.backoff.initial" -> "5ms",
+        "coilix.processors.flaky.restart.backoff.max"     -> "5ms",
+        "coilix.processors.flaky.restart.max-attempts"    -> "1"
+      )
+      .withIORuntime(munitIORuntime)
+      .useIO {
+        for {
+          published <- awaited(IO(recordedEvents[ProcessorEvent.ShardStateChanged].exists(_.to == WorkerState.Failed)))
+          failures   = recordedEvents[ProcessorEvent.ShardFailed]
+          states     = recordedEvents[ProcessorEvent.ShardStateChanged].map(change => (change.from, change.to))
+        } yield {
+          assert(published, states.toString)
+          assertEquals(
+            failures.map(failure => (failure.processor, failure.shard, failure.failure.message)).distinct,
+            List((TestProcessor.Flaky, 0, "the warehouse is offline"))
+          )
+          assertEquals(failures.size, 2)
+          assertEquals(
+            states,
+            List(
+              WorkerState.Idle      -> WorkerState.Preparing,
+              WorkerState.Preparing -> WorkerState.Running,
+              WorkerState.Running   -> WorkerState.Backoff,
+              WorkerState.Backoff   -> WorkerState.Preparing,
+              WorkerState.Preparing -> WorkerState.Running,
+              WorkerState.Running   -> WorkerState.Failed
+            )
+          )
+        }
+      }
+  }
 }

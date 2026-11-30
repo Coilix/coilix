@@ -57,7 +57,13 @@ private[kafka] case class PartitionReader[K, V](client: KafkaClient, topic: Kafk
     flow:     Pipe[IO, CommittableConsumerRecord[IO, K, V], CommittableOffset[IO]]
   ): IO[Unit] =
     consumer.records
+      .chunks
+      .evalTap(chunk => shard.metrics.recordReceived(chunk.size.toLong))
+      .unchunks
       .through(flow)
+      .chunks
+      .evalTap(chunk => shard.metrics.recordProcessed(chunk.size.toLong))
+      .unchunks
       .through(client.commits)
       .concurrently(Stream.eval(shard.stopped *> consumer.stopConsuming))
       .compile

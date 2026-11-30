@@ -5,11 +5,12 @@ import cats.effect.IO
 import dev.coilix.annotation.Bean
 import dev.coilix.annotation.ConditionalOnMissingBean
 import dev.coilix.annotation.Configuration
+import dev.coilix.processing.WorkerState
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.time.Clock
 
-/** Beans that need more than a constructor: the signing key of the workshop, the clock and the diagnostic station. */
+/** Beans that need more than a constructor: the signing key, the clock, the diagnostic station and the processor watch. */
 @Configuration
 final class WorkshopConfiguration {
 
@@ -25,4 +26,8 @@ final class WorkshopConfiguration {
   /** The diagnostic station with its state made in `IO`; Coilix then starts it as a `ServiceLifecycle`. */
   @Bean
   def diagnosticStation(): IO[DiagnosticStation] = IO.ref(false).map(DiagnosticStation(_))
+
+  /** The watch of the background processors with no shard state seen yet. */
+  @Bean
+  def processorWatch(): IO[ProcessorWatch] = IO.ref(Map.empty[String, WorkerState]).map(ProcessorWatch(_))
 }

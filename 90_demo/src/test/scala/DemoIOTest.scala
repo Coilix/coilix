@@ -16,6 +16,7 @@ import dev.coilix.demo.workshop.JobArchive
 import dev.coilix.demo.workshop.LiftBoard
 import dev.coilix.demo.workshop.ModuleCensus
 import dev.coilix.demo.workshop.PortalSession
+import dev.coilix.demo.workshop.ProcessorWatch
 import dev.coilix.demo.workshop.RecallBoard
 import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
@@ -117,6 +118,22 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  coilixTest("counts the exported vehicles of each shard and watches the shards through processor events") {
+    val processors = bean[ProcessorManager]
+    for {
+      _       <- completed(processors)
+      status  <- ProcessorError.raised(processors.status(WorkshopProcessor.FaultCodeExport))
+      watched <- watchedUntilCompleted(bean[ProcessorWatch])
+    } yield {
+      assertEquals(status.shards.map(_.counters.processed).sum, 2L)
+      assert(status.shards.forall(_.counters.processingTime.count == 1), status.toString)
+      assertEquals(
+        watched.view.filterKeys(_.startsWith("fault-code-export")).toMap,
+        Map("fault-code-export#0" -> WorkerState.Completed, "fault-code-export#1" -> WorkerState.Completed)
+      )
+    }
+  }
+
   coilixTest("saves the batch of checked-in vehicles waiting in the stream when the processor stops") {
     val checkIns = bean[CheckInLog]
     for {
@@ -165,6 +182,14 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
 
   private def stationState(station: DiagnosticStation): IO[(DiagnosticStation, Boolean)] =
     station.isConnected.map(connected => (station, connected))
+
+  private def watchedUntilCompleted(watch: ProcessorWatch): IO[Map[String, WorkerState]] =
+    watch.latest.flatMap(states =>
+      if (exportCompleted(states)) IO.pure(states) else IO.sleep(10.millis) *> watchedUntilCompleted(watch)
+    ).timeoutTo(5.seconds, watch.latest)
+
+  private def exportCompleted(states: Map[String, WorkerState]): Boolean =
+    List(0, 1).forall(shard => states.get(s"fault-code-export#$shard").contains(WorkerState.Completed))
 
   private def portalCheck(context: ConfigurableApplicationContext): IO[(PortalSession, List[String])] =
     context.getBean[RecallCheck].openRecalls.map(lines => (context.getBean[PortalSession], lines))

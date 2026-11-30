@@ -35,6 +35,7 @@ import dev.coilix.diagnostics.HealthStatus
 import dev.coilix.events.ApplicationStarted
 import dev.coilix.events.ContextReady
 import dev.coilix.events.EventBus
+import dev.coilix.processing.ProcessorEvent
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.WorkerState
 import dev.coilix.testkit.CoilixContextOps
@@ -133,7 +134,7 @@ final class DemoFeaturesTest extends FunSuite with CoilixContextOps {
     workshop.replaceBean[Notifier](notifier).withRunners.withSynchronousEvents.use {
       assertEquals(
         (
-          recordedEvents[AnyRef].map(_.getClass.getSimpleName).filterNot(_ == "HealthChanged"),
+          recordedEvents[AnyRef].filterNot(ofProcessors).map(_.getClass.getSimpleName).filterNot(_ == "HealthChanged"),
           recordedEvents[InspectionFinished].map(_.steps),
           notifier.messages.size
         ),
@@ -218,4 +219,10 @@ final class DemoFeaturesTest extends FunSuite with CoilixContextOps {
       assertEquals(beans[Clock], List(fixed))
     }
   }
+
+  private def ofProcessors(event: AnyRef): Boolean =
+    event match {
+      case _: ProcessorEvent => true
+      case _ => false
+    }
 }

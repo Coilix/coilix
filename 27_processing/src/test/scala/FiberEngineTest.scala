@@ -152,6 +152,28 @@ final class FiberEngineTest extends CatsEffectSuite {
       awaitUntil(journal.all == Vector("prepared", "saved 1", "saved 2", "saved 3", "finished")).map(assert(_, journal.all))
   }
 
+  engine.test("counts the elements a stream processor hands to its flow as received") { engine =>
+    val journal = Journal()
+    val finite  = streaming(Stream.emits(1 to 4).chunkLimit(3).unchunks, _.drain)
+    for {
+      counting <- shard
+      _        <- engine.start(finite, counting, recording(journal))
+      _        <- awaitUntil(journal.contains("finished"))
+      counters <- counting.metrics.snapshot
+    } yield assertEquals((counters.received, counters.processed), (4L, 0L))
+  }
+
+  test("keeps the counters of a shard for a new start of its worker") {
+    for {
+      first   <- shard
+      _       <- first.metrics.recordProcessed(2)
+      renewed <- first.renewed
+      _       <- first.requestStop
+      stopped <- renewed.stopRequested
+      kept    <- renewed.metrics.snapshot
+    } yield assertEquals((stopped, kept.processed), (false, 2L))
+  }
+
   engine.test("cancels a stream processor whose flow does not end within the drain timeout") { engine =>
     val journal = Journal()
     val hanging =
