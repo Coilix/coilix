@@ -10,6 +10,7 @@ import dev.coilix.concurrency.AsyncTasks
 import dev.coilix.context.ConfigurableApplicationContext
 import dev.coilix.context.ProxiedBean
 import dev.coilix.demo.vehicle.Vin
+import dev.coilix.demo.workshop.BayMaintenance
 import dev.coilix.demo.workshop.BookingDesk
 import dev.coilix.demo.workshop.CheckInLog
 import dev.coilix.demo.workshop.ClaimRejectedException
@@ -180,6 +181,20 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       summaries,
       List(FaultSummary(vin, List("P0301", "P0420", "C0035")), FaultSummary(Vin("TMBJJ7NE8J0000002"), Nil))
     )
+  }
+
+  coilixTest("pauses the check-in while the bays are closed, which degrades the health, and resumes it") {
+    val maintenance = bean[BayMaintenance]
+    for {
+      _      <- awaitedStatus(bean[ProcessorManager], WorkshopProcessor.VehicleCheckIn)(_.all(WorkerState.Running))
+      closed <- ProcessorError.raised(maintenance.closeBays)
+      paused <- ProcessorError.raised(bean[ProcessorManager].status(WorkshopProcessor.VehicleCheckIn))
+      _      <- ProcessorError.raised(maintenance.openBays)
+      opened <- awaitedStatus(bean[ProcessorManager], WorkshopProcessor.VehicleCheckIn)(_.all(WorkerState.Running))
+    } yield {
+      assertEquals((closed.status, closed.reasons), (HealthStatus.Degraded, List("vehicle-check-in#0 is Paused")))
+      assert(paused.all(WorkerState.Paused) && opened.all(WorkerState.Running))
+    }
   }
 
   coilixTest("uploads the fleet to the registry of the manufacturer in one batch") {

@@ -2,6 +2,7 @@ package com.example
 package processing
 
 import cats.effect.IO
+import dev.coilix.diagnostics.HealthStatus
 import dev.coilix.processing.DeadLetterBrowser
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
@@ -86,6 +87,20 @@ class ProcessingTest extends CatsEffectSuite with CoilixIOSuite {
     within(bean[ProcessorManager].status(ShopProcessor.CartTotals).exists(_.all(WorkerState.Completed))).map { done =>
       assert(done)
       assertEquals(bean[Checkouts].saved, List("cart-1 paid 35"))
+    }
+  }
+
+  coilixTest("maintenance holds the order loading, which degrades the health, and releases it") {
+    val maintenance = bean[Maintenance]
+    val loading     = bean[ProcessorManager].status(ShopProcessor.OrderLoading)
+    for {
+      _        <- within(loading.exists(_.all(WorkerState.Running)))
+      held     <- maintenance.holdLoading
+      _        <- maintenance.releaseLoading
+      released <- within(loading.exists(_.all(WorkerState.Running)))
+    } yield {
+      assertEquals((held.status, held.reasons), (HealthStatus.Degraded, List("order-loading#0 is Paused")))
+      assert(released)
     }
   }
 

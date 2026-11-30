@@ -4,6 +4,7 @@ import cats.effect.Deferred
 import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.cluster.Member
+import fs2.concurrent.SignallingRef
 import scala.concurrent.duration.FiniteDuration
 
 /**
@@ -35,6 +36,9 @@ import scala.concurrent.duration.FiniteDuration
  * @param deliveries
  *   the deliveries of the elements of a [[dev.coilix.processing.StatelessProcessor]] that are not done yet, the same for every
  *   start of its worker on this replica
+ * @param pauseSignal
+ *   whether the shard is paused through the [[dev.coilix.processing.ProcessorManager]], the same for every start of its
+ *   worker
  * @param failures
  *   the failure handling of a [[dev.coilix.processing.StatelessProcessor]] after its configuration, which takes precedence
  *   over [[dev.coilix.processing.StatelessProcessor.failures]]
@@ -47,6 +51,7 @@ case class Shard(
   metrics:      ShardMetrics,
   drainTimeout: Option[FiniteDuration],
   deliveries:   DeliveryCounts,
+  pauseSignal:  SignallingRef[IO, Boolean],
   failures:     Option[FailureHandling] = None
 ) {
 
@@ -68,6 +73,12 @@ case class Shard(
   /** The same shard for a new start of its worker: a new stop signal, the same counters and deliveries. */
   def renewed: IO[Shard] = Deferred[IO, Unit].map(signal => copy(stopSignal = signal))
 
+  /** Whether the shard is paused, so its source is held; an `IOProcessor` checks it between steps itself. */
+  def paused: IO[Boolean] = pauseSignal.get
+
+  /** Completes when the shard is not paused, at once when it is running. */
+  def awaitResumed: IO[Unit] = pauseSignal.waitUntil(!_)
+
   /** Asks the processor to stop its work on this shard. Asking again does nothing. */
   def requestStop: IO[Unit] = stopSignal.complete(()).void
 
@@ -86,7 +97,8 @@ object Shard {
     drainTimeout: Option[FiniteDuration]  = None,
     failures:     Option[FailureHandling] = None
   ): IO[Shard] =
-    (Deferred[IO, Unit], ShardMetrics.create, DeliveryCounts.create).mapN((signal, metrics, deliveries) =>
-      Shard(processor, slots, replica, signal, metrics, drainTimeout, deliveries, failures)
+    (Deferred[IO, Unit], ShardMetrics.create, DeliveryCounts.create, SignallingRef[IO, Boolean](false)).mapN(
+      (signal, metrics, deliveries, pause) =>
+        Shard(processor, slots, replica, signal, metrics, drainTimeout, deliveries, pause, failures)
     )
 }

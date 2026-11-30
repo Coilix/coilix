@@ -4,6 +4,7 @@ package processing
 import cats.data.EitherT
 import cats.effect.IO
 import dev.coilix.annotation.Component
+import dev.coilix.processing.ProcessingHealth
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.StopResult
@@ -14,6 +15,11 @@ final class Maintenance(processors: ProcessorManager) {
   def pauseOrders: IO[StopResult] = ProcessorError.raised(processors.stop(ShopProcessor.OrderWatch))
 
   def resumeOrders: EitherT[IO, ProcessorError, Unit] = processors.start(ShopProcessor.OrderWatch)
+
+  def holdLoading: IO[ProcessingHealth] =
+    ProcessorError.raised(processors.pause(ShopProcessor.OrderLoading)) *> processors.health
+
+  def releaseLoading: IO[Unit] = ProcessorError.raised(processors.resume(ShopProcessor.OrderLoading))
 
   def ordersRunning: IO[Boolean] =
     processors.status(ShopProcessor.OrderWatch).fold(_ => false, _.all(WorkerState.Running))

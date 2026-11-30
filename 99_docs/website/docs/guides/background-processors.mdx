@@ -142,11 +142,15 @@ When the work of a shard fails, only that shard waits for the backoff of `restar
 
 ## Control the processors
 
-Beans control processors through the `ProcessorManager`: `start`, `stop`, `restart` of a processor or of one shard, `status` with the state of each shard and its last failure, and `topology` with the shards of this replica:
+Beans control processors through the `ProcessorManager`: `start`, `stop`, `restart`, `pause` and `resume` of a processor or of one shard, `status` with the state of each shard and its last failure, `health` of this replica and `topology` with the shards of this replica:
 
 <CodeBlock language="scala" title="Maintenance.scala">{Maintenance}</CodeBlock>
 
 The operations run one at a time on the control fiber of the manager and change only this replica. Starting a running processor or stopping a stopped one changes nothing. They return `EitherT[IO, ProcessorError, A]`: an identifier without a processor gives `ProcessorError.NoSuchProcessor`, and restarting a shard that another replica runs gives `ProcessorError.ShardNotOwned` with the replica that runs it. The caller decides what to do with the error, for example answer with `404`, check it with `fold` or `exists`, or fail the effect with `ProcessorError.raised`.
+
+`pause` holds the source of every running shard without restarting it: the elements already read are still processed, the states of a `StatefulProcessor` stay in memory, and the shard is `Paused` until `resume`. A Kafka processor stops fetching records of its partitions. An `IOProcessor` has no source to hold, so it checks `shard.paused` or waits on `shard.awaitResumed` between its steps. Pausing a shard that does not run, or resuming one that is not paused, changes nothing, and a restart of a paused shard starts it unpaused.
+
+`health` is `Down` when a shard of this replica is `Failed`, `Degraded` when one waits to restart or is paused, and `Up` otherwise, with the reason for every such shard. The module adds it to the readiness of the application as the `processing` health indicator; a failed shard does not make the pod dead, so it does not touch liveness.
 
 Invalid settings, two processors with the same identifier and a processor without an engine stop the startup with the reason.
 

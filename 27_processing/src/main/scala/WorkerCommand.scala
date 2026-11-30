@@ -14,6 +14,10 @@ enum WorkerCommand {
   /** Stop the current worker and wait for it. */
   case StopWorker
 
+  case PauseWorker
+
+  case ResumeWorker
+
   /** Send [[dev.coilix.processing.WorkerEvent.RestartDue]] after the delay. */
   case ScheduleRestart(delay: FiniteDuration)
 

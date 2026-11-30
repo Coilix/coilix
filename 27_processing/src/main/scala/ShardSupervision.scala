@@ -42,6 +42,8 @@ final case class ShardSupervision(
       case WorkerEvent.StartRequested        => if (state.isActive) unchanged else acquired(now)
       case WorkerEvent.RestartRequested      => restarted(now)
       case WorkerEvent.Prepared              => if (state == WorkerState.Preparing) moved(WorkerState.Running, now) else unchanged
+      case WorkerEvent.PauseRequested        => paused(now)
+      case WorkerEvent.ResumeRequested       => resumed(now)
       case WorkerEvent.Finished              => ended(now)(completed(now, policy.completion))
       case WorkerEvent.Crashed(failure)      => ended(now)(crashed(failure, now, policy.restart, random))
       case WorkerEvent.Halted(failure)       => ended(now)(halted(failure, now))
@@ -63,21 +65,27 @@ final case class ShardSupervision(
 
   private def started(now: Instant): SupervisionStep = moved(WorkerState.Preparing, now, WorkerCommand.StartWorker)
 
+  private def paused(now: Instant): SupervisionStep =
+    if (state == WorkerState.Running) moved(WorkerState.Paused, now, WorkerCommand.PauseWorker) else unchanged
+
+  private def resumed(now: Instant): SupervisionStep =
+    if (state == WorkerState.Paused) moved(WorkerState.Running, now, WorkerCommand.ResumeWorker) else unchanged
+
   private def restarted(now: Instant): SupervisionStep =
     state match {
-      case WorkerState.Preparing | WorkerState.Running =>
+      case WorkerState.Preparing | WorkerState.Running | WorkerState.Paused =>
         moved(WorkerState.Preparing, now, WorkerCommand.StopWorker, WorkerCommand.StartWorker)
-      case WorkerState.Backoff                         =>
+      case WorkerState.Backoff                                              =>
         moved(WorkerState.Preparing, now, WorkerCommand.CancelRestart, WorkerCommand.StartWorker)
-      case WorkerState.Stopping                        => unchanged
-      case _                                           => acquired(now)
+      case WorkerState.Stopping                                             => unchanged
+      case _                                                                => acquired(now)
     }
 
   private def ended(now: Instant)(whenWorking: => SupervisionStep): SupervisionStep =
     state match {
-      case WorkerState.Preparing | WorkerState.Running => whenWorking
-      case WorkerState.Stopping                        => stopped(now)
-      case _                                           => unchanged
+      case WorkerState.Preparing | WorkerState.Running | WorkerState.Paused => whenWorking
+      case WorkerState.Stopping                                             => stopped(now)
+      case _                                                                => unchanged
     }
 
   private def completed(now: Instant, completion: CompletionPolicy): SupervisionStep =
@@ -108,14 +116,14 @@ final case class ShardSupervision(
 
   private def stopping(reason: ReleaseReason, now: Instant): SupervisionStep =
     state match {
-      case WorkerState.Preparing | WorkerState.Running =>
+      case WorkerState.Preparing | WorkerState.Running | WorkerState.Paused =>
         SupervisionStep(
           copy(state = WorkerState.Stopping, since = now, stopReason = Option(reason)),
           List(WorkerCommand.StopWorker)
         )
-      case WorkerState.Backoff                         =>
+      case WorkerState.Backoff                                              =>
         moved(WorkerState.Stopped, now, WorkerCommand.CancelRestart, WorkerCommand.Release(reason))
-      case _                                           => unchanged
+      case _                                                                => unchanged
     }
 
   private def stopped(now: Instant): SupervisionStep =

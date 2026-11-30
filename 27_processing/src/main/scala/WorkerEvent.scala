@@ -24,6 +24,12 @@ enum WorkerEvent {
   /** The delay before a restart has passed. */
   case RestartDue
 
+  /** The shard was asked to hold its source. */
+  case PauseRequested
+
+  /** The shard was asked to read its source again. */
+  case ResumeRequested
+
   /** The shard was asked to stop for the given reason. */
   case StopRequested(reason: ReleaseReason)
 

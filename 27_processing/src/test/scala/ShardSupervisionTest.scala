@@ -61,6 +61,27 @@ final class ShardSupervisionTest extends FunSuite {
     assertEquals(after(stopping, WorkerEvent.Halted(failure)).supervision.state, WorkerState.Stopped)
   }
 
+  test("pauses a running shard and resumes it") {
+    val paused  = after(running, WorkerEvent.PauseRequested)
+    val resumed = after(paused.supervision, WorkerEvent.ResumeRequested)
+    assertEquals((paused.supervision.state, paused.commands), (WorkerState.Paused, List(WorkerCommand.PauseWorker)))
+    assertEquals((resumed.supervision.state, resumed.commands), (WorkerState.Running, List(WorkerCommand.ResumeWorker)))
+  }
+
+  test("ignores a pause of a shard that does not run and a resume of one that is not paused") {
+    val backoff = after(running, WorkerEvent.Crashed(failure)).supervision
+    assertEquals(after(backoff, WorkerEvent.PauseRequested).supervision.state, WorkerState.Backoff)
+    assertEquals(after(running, WorkerEvent.ResumeRequested).commands, Nil)
+  }
+
+  test("stops, restarts and fails a paused shard like a running one") {
+    val paused = after(running, WorkerEvent.PauseRequested).supervision
+    assertEquals(after(paused, WorkerEvent.StopRequested(ReleaseReason.Stopped)).commands, List(WorkerCommand.StopWorker))
+    assertEquals(after(paused, WorkerEvent.RestartRequested).supervision.state, WorkerState.Preparing)
+    assertEquals(after(paused, WorkerEvent.Crashed(failure)).supervision.state, WorkerState.Backoff)
+    assertEquals(after(paused, WorkerEvent.Finished).supervision.state, WorkerState.Completed)
+  }
+
   test("starts a failed shard again with fresh attempts") {
     val failed = after(running, WorkerEvent.Crashed(failure), WorkerEvent.RestartDue, WorkerEvent.Crashed(failure))
     val step   = after(failed.supervision.copy(state = WorkerState.Failed), WorkerEvent.StartRequested)

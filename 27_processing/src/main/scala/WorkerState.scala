@@ -13,6 +13,9 @@ enum WorkerState {
   case Running
 
   /** Waiting for the delay of the restart policy before it starts again. */
+  /** The worker runs, but its source is held until the shard is resumed. */
+  case Paused
+
   case Backoff
 
   /** Waiting for the work to stop. */
@@ -28,5 +31,5 @@ enum WorkerState {
   case Failed
 
   /** Whether the shard has a worker or waits to start one again. */
-  def isActive: Boolean = this == Preparing || this == Running || this == Backoff || this == Stopping
+  def isActive: Boolean = this == Preparing || this == Running || this == Paused || this == Backoff || this == Stopping
 }
