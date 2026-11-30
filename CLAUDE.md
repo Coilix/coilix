@@ -25,7 +25,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `04_config` | `config` | `dev.coilix.config` | Scala | ładowanie konfiguracji i nadpisywanie komponentów |
 | `05_context` | `context` | `dev.coilix.context` | Scala | kontener IoC |
 | `06_concurrency` | `concurrency` | `dev.coilix.concurrency` | Scala | `IORuntime` cats-effect jako jedyna pula obliczeniowa (ADR 0031, 0042), fs2 (ADR 0043), wykonawca blokujący, harmonogram i beany w `IO` (ADR 0020, 0032) |
-| `07_cluster` | `cluster` | `dev.coilix.cluster` | Scala | tożsamość repliki, później członkostwo i API między replikami (ADR 0021) |
+| `07_cluster` | `cluster` | `dev.coilix.cluster` | Scala | tożsamość repliki i wywołania między replikami przez `ClusterClient` (ADR 0021, 0064) |
 | `08_events` | `events` | `dev.coilix.events` | Scala | zdarzenia aplikacji w pamięci z odbiorcami synchronicznymi i asynchronicznymi (ADR 0025) |
 | `09_diagnostics` | `diagnostics` | `dev.coilix.diagnostics` | Scala | zdrowie aplikacji (`Health`, wskaźniki) i kontrole wątków z wykrywaniem zakleszczeń (ADR 0039, 0040) |
 | `15_boot` | `boot` | `dev.coilix.boot` | Scala | start aplikacji, także jako `CoilixIOApp` z runnerami w `IO` (ADR 0033, 0034) |

@@ -2,6 +2,10 @@ package dev.coilix.demo
 
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
+import cats.syntax.all.*
+import dev.coilix.cluster.Cluster
+import dev.coilix.cluster.InMemoryClusterNetwork
+import dev.coilix.common.ResourceIO
 import dev.coilix.concurrency.AsyncTasks
 import dev.coilix.context.ConfigurableApplicationContext
 import dev.coilix.context.ProxiedBean
@@ -14,6 +18,7 @@ import dev.coilix.demo.workshop.FaultLedger
 import dev.coilix.demo.workshop.FileJobArchive
 import dev.coilix.demo.workshop.JobArchive
 import dev.coilix.demo.workshop.LiftBoard
+import dev.coilix.demo.workshop.LiftNetwork
 import dev.coilix.demo.workshop.ModuleCensus
 import dev.coilix.demo.workshop.PortalSession
 import dev.coilix.demo.workshop.ProcessorWatch
@@ -182,6 +187,29 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
 
   private def stationState(station: DiagnosticStation): IO[(DiagnosticStation, Boolean)] =
     station.isConnected.map(connected => (station, connected))
+
+  coilixTest("asks every workshop for its free lifts through the cluster, here only this one") {
+    bean[LiftNetwork].freeLifts.map(free => assertEquals(free, 2))
+  }
+
+  test("two workshops on one in-memory network add up the free lifts of both") {
+    InMemoryClusterNetwork.create.flatMap { network =>
+      (workshop(network, 0), workshop(network, 1)).tupled.use((first, second) =>
+        (first.getBean[LiftNetwork].freeLifts, second.getBean[Cluster].coordinator).tupled
+      )
+    }.map((free, coordinator) => assertEquals((free, coordinator.index), (4, 0)))
+  }
+
+  private def workshop(network: InMemoryClusterNetwork, index: Int): ResourceIO[ConfigurableApplicationContext] =
+    summon[CoilixTestSetup]
+      .withProperties(
+        "coilix.cluster.identity"      -> "static",
+        "coilix.cluster.replicas"      -> "2",
+        "coilix.cluster.replica-index" -> index.toString,
+        "coilix.cluster.transport"     -> "in-memory"
+      )
+      .addBean(network)
+      .resource
 
   private def watchedUntilCompleted(watch: ProcessorWatch): IO[Map[String, WorkerState]] =
     watch.latest.flatMap(states =>
