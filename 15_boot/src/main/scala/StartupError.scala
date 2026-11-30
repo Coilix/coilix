@@ -4,6 +4,7 @@ import cats.effect.IO
 import cats.effect.Resource
 import dev.coilix.common.CoilixException
 import dev.coilix.common.GenericType
+import dev.coilix.common.ResourceIO
 import dev.coilix.config.ConfigError
 import dev.coilix.context.ContextError
 import dev.coilix.context.NoSuchBeanException
@@ -108,6 +109,6 @@ enum StartupError {
 object StartupError {
 
   /** The value of `started`, failing the resource with the [[dev.coilix.boot.StartupError.exception]] of an error. */
-  def raised[A](started: ResourceT[StartupError, A]): Resource[IO, A] =
+  def raised[A](started: ResourceT[StartupError, A]): ResourceIO[A] =
     started.valueOrF(error => Resource.raiseError[IO, A, Throwable](error.exception))
 }

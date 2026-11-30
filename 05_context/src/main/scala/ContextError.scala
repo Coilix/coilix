@@ -4,6 +4,7 @@ import cats.effect.IO
 import cats.effect.Resource
 import dev.coilix.common.CoilixException
 import dev.coilix.common.GenericType
+import dev.coilix.common.ResourceIO
 
 /**
  * A predictable reason why a context cannot be planned or created, returned as the left side of
@@ -86,6 +87,6 @@ enum ContextError {
 object ContextError {
 
   /** The value of `created`, failing the resource with the [[dev.coilix.context.ContextError.exception]] of an error. */
-  def raised[A](created: ResourceT[ContextError, A]): Resource[IO, A] =
+  def raised[A](created: ResourceT[ContextError, A]): ResourceIO[A] =
     created.valueOrF(error => Resource.raiseError[IO, A, Throwable](error.exception))
 }

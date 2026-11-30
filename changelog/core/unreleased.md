@@ -1,5 +1,6 @@
 ### Added
 
+- `ResourceIO[A]` in `dev.coilix.common`, the same type as `Resource[IO, A]` under a short name, now used in the API of Coilix. `ServiceLifecycle` declares the start and the stop of a service as `start: IO[Unit]` and `stop: IO[Unit]`: a bean that extends it has them run like `@PostConstruct` and `@PreDestroy` methods returning `IO[Unit]`, a bean made by a `Resource` leaves them to its resource, and `ResourceIO.lifecycle` and `ResourceIO.lifecycleEval` make a resource of such a service outside a context (COILIX-00036).
 - `logF[F]` gives the logger of `@Slf4s` with calls in any effect `F` with `Sync`, as a `LoggerF[F]`, for code in `Resource[IO, *]`, `EitherT[IO, E, *]` or polymorphic code; `logF.info(...)` still returns `IO[Unit]` (COILIX-00033).
 - IoC container with constructor injection, `@Component`, `@Service`, `@Repository`, `@Qualifier`, `@Primary`, `@Order`, and `Option[T]` and `List[T]` dependencies (COILIX-00000).
 - `@Slf4s` compiler plugin that adds an SLF4J `log` field (COILIX-00000).

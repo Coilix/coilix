@@ -5,6 +5,7 @@ import cats.effect.Resource
 import cats.syntax.foldable.*
 import cats.syntax.parallel.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.ResourceIO
 import dev.coilix.context.BeanCreationException
 import dev.coilix.context.BeanDefinition
 import dev.coilix.context.BeanDestroyer
@@ -18,11 +19,11 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
 /**
- * Describes the creation of beans as a `Resource[IO, BeanRegistry]` for the [[dev.coilix.concurrency.IOEffectInterpreter]].
+ * Describes the creation of beans as a `ResourceIO[BeanRegistry]` for the [[dev.coilix.concurrency.IOEffectInterpreter]].
  *
  * The beans of one level are opened at the same time, each level after the previous one, and released in the reverse order of
  * levels. A plain bean is created in `IO.blocking` and its `@PreDestroy` methods run when it is released. A bean made by an
- * `IO[A]` gets the value of the effect, and one made by a `Resource[IO, A]` the value of the opened resource, which is closed
+ * `IO[A]` gets the value of the effect, and one made by a `ResourceIO[A]` the value of the opened resource, which is closed
  * after its `@PreDestroy` methods. A lazy or prototype plain bean is registered to be created on lookup, as without effects.
  *
  * `@PostConstruct` methods that return `IO[Unit]` run after those that return `Unit`, and a failure of one stops the startup with
@@ -40,13 +41,13 @@ import java.lang.reflect.Method
 final class IOBeanResources(instantiator: BeanInstantiator, destroyer: BeanDestroyer, timeouts: ShutdownTimeouts) {
 
   /** Opens the beans of `levels` on top of `registry` and gives the registry with all of them. */
-  def levels(levels: List[List[BeanDefinition]], registry: BeanRegistry): Resource[IO, BeanRegistry] =
+  def levels(levels: List[List[BeanDefinition]], registry: BeanRegistry): ResourceIO[BeanRegistry] =
     levels.foldLeft(Resource.pure[IO, BeanRegistry](registry))((opened, definitions) => opened.flatMap(level(definitions)))
 
-  private def level(definitions: List[BeanDefinition])(registry: BeanRegistry): Resource[IO, BeanRegistry] =
+  private def level(definitions: List[BeanDefinition])(registry: BeanRegistry): ResourceIO[BeanRegistry] =
     definitions.parTraverse(entry(registry)).map(_.foldLeft(registry)((current, register) => register(current)))
 
-  private def entry(registry: BeanRegistry)(definition: BeanDefinition): Resource[IO, BeanRegistry => BeanRegistry] =
+  private def entry(registry: BeanRegistry)(definition: BeanDefinition): ResourceIO[BeanRegistry => BeanRegistry] =
     definition.result match {
       case BeanResult.Plain if !definition.creation.atStartup => Resource.pure(deferred(definition))
       case BeanResult.Plain                                   => destroyable(definition, IO.blocking(instantiator.instantiate(definition, registry)))
@@ -72,22 +73,22 @@ final class IOBeanResources(instantiator: BeanInstantiator, destroyer: BeanDestr
   private def run(effect: AnyRef): IO[AnyRef] =
     effect.asInstanceOf[IO[AnyRef]]
 
-  private def open(definition: BeanDefinition)(resource: AnyRef): Resource[IO, AnyRef] =
+  private def open(definition: BeanDefinition)(resource: AnyRef): ResourceIO[AnyRef] =
     Resource
       .make(asResource(resource).allocated)((_, release) => timeouts.bounded(definition, release))
       .map(_._1)
 
   /**
    * `resource` as a `Resource` of `IO`. The cast is unchecked, because the type arguments are erased, but only beans whose
-   * factory returns `Resource[IO, A]` are opened here.
+   * factory returns `ResourceIO[A]` are opened here.
    */
   @SuppressWarnings(Array("org.wartremover.warts.AsInstanceOf"))
-  private def asResource(resource: AnyRef): Resource[IO, AnyRef] = resource.asInstanceOf[Resource[IO, AnyRef]]
+  private def asResource(resource: AnyRef): ResourceIO[AnyRef] = resource.asInstanceOf[ResourceIO[AnyRef]]
 
-  private def completed(definition: BeanDefinition, value: Resource[IO, AnyRef]): Resource[IO, BeanRegistry => BeanRegistry] =
+  private def completed(definition: BeanDefinition, value: ResourceIO[AnyRef]): ResourceIO[BeanRegistry => BeanRegistry] =
     value.flatMap(instance => destroyable(definition, IO.blocking(instantiator.complete(definition, instance))))
 
-  private def destroyable(definition: BeanDefinition, create: IO[RegisteredBean]): Resource[IO, BeanRegistry => BeanRegistry] =
+  private def destroyable(definition: BeanDefinition, create: IO[RegisteredBean]): ResourceIO[BeanRegistry => BeanRegistry] =
     Resource
       .make(create.flatTap(initialized))(bean => timeouts.bounded(definition, destroyed(bean)))
       .map(bean => _.register(bean.copy(lifecycle = bean.lifecycle.copy(destroy = Nil))))

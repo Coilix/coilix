@@ -1,6 +1,7 @@
 package dev.coilix.context
 
 import dev.coilix.common.GenericType
+import dev.coilix.common.ResourceIO
 
 /**
  * What the [[dev.coilix.context.InstanceFactory]] of a bean returns: the instance itself, or an effect that gives it.
@@ -26,7 +27,7 @@ enum BeanResult {
   case Deferred(effectType: GenericType, valueType: GenericType)
 
   /**
-   * The factory returns a resource that opens the instance and releases it when the context closes, such as `Resource[IO, A]`.
+   * The factory returns a resource that opens the instance and releases it when the context closes, such as `ResourceIO[A]`.
    *
    * @param resourceType
    *   the declared result type, such as `cats.effect.kernel.Resource[cats.effect.IO, Transactor]`

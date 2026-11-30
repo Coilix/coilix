@@ -2,9 +2,9 @@ package dev.coilix.kafka
 
 import cats.data.NonEmptySet
 import cats.effect.IO
-import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.ResourceIO
 import fs2.Pipe
 import fs2.Stream
 import fs2.kafka.CommittableConsumerRecord
@@ -115,7 +115,7 @@ case class KafkaClient(
     }
 
   /** A consumer of the topic in the group, closed with the resource, for work the streams above do not cover. */
-  def consumer[K, V](topic: KafkaTopic[K, V], group: String): Resource[IO, KafkaConsumer[IO, K, V]] =
+  def consumer[K, V](topic: KafkaTopic[K, V], group: String): ResourceIO[KafkaConsumer[IO, K, V]] =
     KafkaConsumer.resource(consumerSettings(topic, group))
 
   /** Commits the offsets in batches by the `commit` settings of the client, emitting nothing. */
@@ -165,7 +165,7 @@ case class KafkaClient(
 object KafkaClient {
 
   /** The client named `name` with its producer and admin client, closed with the resource. */
-  def resource(name: String, settings: KafkaClientSettings): Resource[IO, KafkaClient] =
+  def resource(name: String, settings: KafkaClientSettings): ResourceIO[KafkaClient] =
     for {
       producer <- KafkaProducer.resource(producerSettings(name, settings))
       admin    <- KafkaAdmin.resource(name, settings)

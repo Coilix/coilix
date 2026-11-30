@@ -1,10 +1,11 @@
 package dev.coilix.context
 
 import dev.coilix.common.GenericType
+import dev.coilix.common.ResourceIO
 import dev.coilix.config.ComponentProvider
 import dev.coilix.config.ConfigPath
 
-/** Recognizes result types of bean factories that are effects, such as `IO[A]` or `Resource[IO, A]`. */
+/** Recognizes result types of bean factories that are effects, such as `IO[A]` or `ResourceIO[A]`. */
 trait EffectfulResultRecognizer {
 
   /**

@@ -10,6 +10,7 @@ import ExchangeRates from '!!raw-loader!@examples/scala/catseffect/ExchangeRates
 import CatsEffectTest from '!!raw-loader!@examples/test/catseffect/CatsEffectTest.scala';
 import DatabaseConfiguration from '!!raw-loader!@examples/scala/catseffect/DatabaseConfiguration.scala';
 import ProductCache from '!!raw-loader!@examples/scala/catseffect/ProductCache.scala';
+import ShippingRates from '!!raw-loader!@examples/scala/catseffect/ShippingRates.scala';
 import PriceCheck from '!!raw-loader!@examples/scala/catseffect/PriceCheck.scala';
 import CatsEffectApplication from '!!raw-loader!@examples/scala/catseffect/CatsEffectApplication.scala';
 import PriceCheckTest from '!!raw-loader!@examples/test/catseffect/PriceCheckTest.scala';
@@ -54,7 +55,7 @@ Nie wołaj w beanach `unsafeRunSync` ani innych metod `unsafeRun*`: sam Coilix n
 
 ## Beany z IO i Resource
 
-Metoda `@Bean` może zwracać `IO[A]` albo `Resource[IO, A]`. Bean ma wtedy typ `A`: inne beany dostają wartość efektu albo otwarty zasób, nigdy samo `IO` ani `Resource`.
+Metoda `@Bean` może zwracać `IO[A]` albo `Resource[IO, A]`, krócej `ResourceIO[A]` z `dev.coilix.common`, czyli ten sam typ pod krótką nazwą. Bean ma wtedy typ `A`: inne beany dostają wartość efektu albo otwarty zasób, nigdy samo `IO` ani `Resource`.
 
 <CodeBlock language="scala" title="DatabaseConfiguration.scala">{DatabaseConfiguration}</CodeBlock>
 
@@ -89,6 +90,14 @@ Coilix wykonuje te efekty na beanie `ioRuntime`:
 - `IO` metody `@PreDestroy` uruchamia się przy zamykaniu aplikacji, przed metodami zwracającymi `Unit`, w tym samym limicie co finalizer zasobu. Jeśli się nie powiedzie, błąd trafia do logu, a zamykanie idzie dalej.
 
 Taki bean, tak jak bean z efektu, zawsze powstaje przy starcie, więc nie może być `@Lazy` ani `@Prototype`. Zadeklaruj metody w klasie beana albo, dla metody `@Bean`, w typie, który zwraca: Coilix znajduje je, zanim utworzy beana. Bez modułu `Coilix.run` odrzuca takie beany wyjątkiem `EffectfulBeanException`.
+
+## Serwisy ze startem i zatrzymaniem
+
+Serwis, który startuje i zatrzymuje się w `IO`, może rozszerzać `ServiceLifecycle` zamiast oznaczać metody adnotacjami:
+
+<CodeBlock language="scala" title="ShippingRates.scala">{ShippingRates}</CodeBlock>
+
+Coilix traktuje `start` jak metodę `@PostConstruct` zwracającą `IO[Unit]`, a `stop` jak taką metodę `@PreDestroy`, uruchamiane po metodach z adnotacjami tego samego rodzaju, więc obowiązują zasady z poprzedniej sekcji. Inaczej jest z beanem z `Resource`: zasób sam otwiera i zamyka wartość, więc Coilix nie woła drugi raz jej `start` i `stop`. Poza aplikacją, na przykład w teście albo w bibliotece, `ResourceIO.lifecycle(service)` robi zasób, który startuje serwis przy pozyskaniu i zatrzymuje go przy zwolnieniu, a `ResourceIO.lifecycleEval` robi to samo dla serwisu tworzonego przez `IO`.
 
 ## Runnery w IO
 

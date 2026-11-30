@@ -1,5 +1,6 @@
 package dev.coilix.context
 
+import dev.coilix.common.GenericType
 import dev.coilix.context.effects.LaterCount
 import dev.coilix.context.effects.LaterWarmup
 import dev.coilix.context.effects.LaterWarmups
@@ -10,6 +11,7 @@ import dev.coilix.context.lifecycle.InitWithArgument
 import dev.coilix.context.lifecycle.Journal
 import dev.coilix.context.lifecycle.OrderedInit
 import dev.coilix.context.lifecycle.Repository
+import dev.coilix.context.lifecycle.Turnstile
 import dev.coilix.context.lifecycle.Worker
 import munit.FunSuite
 
@@ -76,5 +78,22 @@ final class AnnotatedLifecycleMethodScannerTest extends FunSuite {
   test("rejects an effect of a value other than Unit") {
     val error = intercept[InvalidLifecycleMethodException](LaterWarmups.scanner.scan("laterCount", classOf[LaterCount]))
     assert(error.getMessage.startsWith("@PostConstruct method count of bean 'laterCount' must return Unit or"), error.getMessage)
+  }
+
+  test("adds start and stop of a ServiceLifecycle after the annotated methods of their kind") {
+    val methods = scanner.scan("turnstile", classOf[Turnstile])
+    assertEquals(
+      (methods.init.map(_.getName), methods.destroy.map(_.getName), methods.effectfulDestroy.map(_.getName)),
+      (List("start"), List("lock", "stop"), List("stop"))
+    )
+  }
+
+  test("leaves start and stop of a ServiceLifecycle to the Resource that makes the bean") {
+    val managed = BeanResult.Managed(GenericType.of(classOf[Object]), GenericType.of(classOf[Turnstile]))
+    val methods = scanner.scan("turnstile", classOf[Turnstile])
+    assertEquals(
+      (methods.ownedBy(managed).destroy.map(_.getName), methods.ownedBy(BeanResult.Plain)),
+      (List("lock"), methods)
+    )
   }
 }

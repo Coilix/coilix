@@ -1,6 +1,7 @@
 package dev.coilix.demo
 package workshop
 
+import cats.effect.IO
 import dev.coilix.annotation.Bean
 import dev.coilix.annotation.ConditionalOnMissingBean
 import dev.coilix.annotation.Configuration
@@ -8,7 +9,7 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.time.Clock
 
-/** Beans from classes the demo does not own: the signing key of the workshop and the clock. */
+/** Beans that need more than a constructor: the signing key of the workshop, the clock and the diagnostic station. */
 @Configuration
 final class WorkshopConfiguration {
 
@@ -20,4 +21,8 @@ final class WorkshopConfiguration {
   @Bean
   @ConditionalOnMissingBean
   def clock(): Clock = Clock.systemUTC()
+
+  /** The diagnostic station with its state made in `IO`; Coilix then starts it as a `ServiceLifecycle`. */
+  @Bean
+  def diagnosticStation(): IO[DiagnosticStation] = IO.ref(false).map(DiagnosticStation(_))
 }

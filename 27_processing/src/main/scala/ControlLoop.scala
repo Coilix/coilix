@@ -6,6 +6,7 @@ import cats.effect.IOLocal
 import cats.effect.Resource
 import cats.effect.std.Queue
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.ResourceIO
 
 /**
  * One fiber that runs the operations of the processor manager in order, so the state of the manager changes one operation
@@ -43,7 +44,7 @@ private[processing] case class ControlLoop(queue: Queue[IO, IO[Unit]], inside: I
 private[processing] object ControlLoop {
 
   /** A loop whose fiber runs while the resource is in use. */
-  def resource: Resource[IO, ControlLoop] =
+  def resource: ResourceIO[ControlLoop] =
     for {
       queue  <- Resource.eval(Queue.unbounded[IO, IO[Unit]])
       inside <- Resource.eval(IOLocal(false))

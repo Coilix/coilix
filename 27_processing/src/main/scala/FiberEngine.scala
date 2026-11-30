@@ -1,8 +1,8 @@
 package dev.coilix.processing
 
 import cats.effect.IO
-import cats.effect.Resource
 import cats.effect.std.Supervisor
+import dev.coilix.common.ResourceIO
 
 /**
  * The engine of the `processing` module: each shard works on its own fiber of the cats-effect runtime of the application.
@@ -33,6 +33,6 @@ case class FiberEngine(supervisor: Supervisor[IO]) extends ProcessorEngine {
 object FiberEngine {
 
   /** An engine whose fibers are cancelled when the resource is released. */
-  def resource: Resource[IO, FiberEngine] =
+  def resource: ResourceIO[FiberEngine] =
     Supervisor[IO](await = false).map(FiberEngine(_))
 }

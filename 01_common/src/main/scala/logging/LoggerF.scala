@@ -5,7 +5,7 @@ import cats.effect.Sync
 import org.slf4j.Logger
 
 /**
- * An SLF4J logger whose calls are values of the effect `F`, for any `F` with `Sync`: `IO`, `Resource[IO, *]`,
+ * An SLF4J logger whose calls are values of the effect `F`, for any `F` with `Sync`: `IO`, `ResourceIO[*]`,
  * `EitherT[IO, E, *]` or the `F` of polymorphic code.
  *
  * The `logF` field added by `@Slf4s` gives it as `logF[F]`:

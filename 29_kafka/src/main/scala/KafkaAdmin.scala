@@ -5,6 +5,7 @@ import cats.effect.Outcome
 import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.ResourceIO
 import java.time.Duration
 import org.apache.kafka.clients.admin.Admin
 import org.apache.kafka.clients.admin.ListConsumerGroupOffsetsSpec
@@ -158,7 +159,7 @@ case class KafkaAdmin(client: String, settings: KafkaAdminSettings, admin: Admin
 object KafkaAdmin {
 
   /** The admin client of the Kafka client named `name`, closed with the resource. */
-  def resource(name: String, client: KafkaClientSettings): Resource[IO, KafkaAdmin] =
+  def resource(name: String, client: KafkaClientSettings): ResourceIO[KafkaAdmin] =
     Resource
       .make(IO.blocking(Admin.create(properties(name, client))))(admin =>
         IO.blocking(admin.close(Duration.ofMillis(client.admin.timeout.toMillis)))

@@ -58,7 +58,7 @@ case class ReflectiveBeanDefinitionFactory(
     else Nil
 
   private def withLifecycle(definition: BeanDefinition): BeanDefinition =
-    definition.copy(lifecycle = lifecycleScanner.scan(definition.beanName, definition.beanClass))
+    definition.copy(lifecycle = lifecycleScanner.scan(definition.beanName, definition.beanClass).ownedBy(definition.result))
 
   private def withConditions(definition: BeanDefinition): BeanDefinition =
     definition.copy(conditions = conditionScanner.scan(definition))

@@ -1,9 +1,8 @@
 package dev.coilix.kafka
 
-import cats.effect.IO
-import cats.effect.Resource
 import dev.coilix.annotation.Bean
 import dev.coilix.annotation.Configuration
+import dev.coilix.common.ResourceIO
 import dev.coilix.config.Environment
 
 /**
@@ -20,5 +19,5 @@ final class KafkaConfiguration {
 
   /** The Kafka clients, whose producers, consumers and admin clients close with the context. */
   @Bean
-  def kafkaClients(settings: KafkaSettings): Resource[IO, KafkaClients] = KafkaClients.resource(settings)
+  def kafkaClients(settings: KafkaSettings): ResourceIO[KafkaClients] = KafkaClients.resource(settings)
 }

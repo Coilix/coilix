@@ -8,6 +8,7 @@ import dev.coilix.context.ProxiedBean
 import dev.coilix.demo.vehicle.Vin
 import dev.coilix.demo.workshop.BookingDesk
 import dev.coilix.demo.workshop.CheckInLog
+import dev.coilix.demo.workshop.DiagnosticStation
 import dev.coilix.demo.workshop.FaultCodeExport
 import dev.coilix.demo.workshop.FaultLedger
 import dev.coilix.demo.workshop.FileJobArchive
@@ -154,6 +155,16 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       .exists(_.all(WorkerState.Completed))
       .flatMap(done => if (done) IO.pure(true) else IO.sleep(10.millis) *> completed(processors))
       .timeoutTo(5.seconds, IO.pure(false))
+
+  test("connects the diagnostic station with ServiceLifecycle while the workshop is open") {
+    for {
+      opened <- summon[CoilixTestSetup].resource.use(context => stationState(context.getBean[DiagnosticStation]))
+      closed <- opened._1.isConnected
+    } yield assertEquals((opened._2, closed), (true, false))
+  }
+
+  private def stationState(station: DiagnosticStation): IO[(DiagnosticStation, Boolean)] =
+    station.isConnected.map(connected => (station, connected))
 
   private def portalCheck(context: ConfigurableApplicationContext): IO[(PortalSession, List[String])] =
     context.getBean[RecallCheck].openRecalls.map(lines => (context.getBean[PortalSession], lines))

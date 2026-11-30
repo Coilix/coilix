@@ -1,7 +1,7 @@
 package dev.coilix.context
 
-import cats.effect.IO
 import cats.effect.Resource
+import dev.coilix.common.ResourceIO
 
 /**
  * Creates the beans of a [[dev.coilix.context.ContextPlan]] from the first level that has a bean made by an effect, for an effect
@@ -33,5 +33,5 @@ trait EffectInterpreter {
     registry:     BeanRegistry,
     instantiator: BeanInstantiator,
     destroyer:    BeanDestroyer
-  ): Resource[IO, BeanRegistry]
+  ): ResourceIO[BeanRegistry]
 }

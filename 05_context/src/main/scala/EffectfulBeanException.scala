@@ -1,9 +1,10 @@
 package dev.coilix.context
 
 import dev.coilix.common.CoilixException
+import dev.coilix.common.ResourceIO
 
 /**
- * Thrown when a context with beans created by effects, such as `IO[A]` or `Resource[IO, A]`, or with lifecycle methods that
+ * Thrown when a context with beans created by effects, such as `IO[A]` or `ResourceIO[A]`, or with lifecycle methods that
  * return effects, such as `IO[Unit]`, is built by an interpreter that cannot run them.
  *
  * @param definitions

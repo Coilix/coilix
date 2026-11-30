@@ -1,8 +1,7 @@
 package dev.coilix.kafka
 
-import cats.effect.IO
-import cats.effect.Resource
 import cats.syntax.all.*
+import dev.coilix.common.ResourceIO
 
 /**
  * Every Kafka client of the application by its name, one per cluster from `coilix.kafka.clients`.
@@ -47,7 +46,7 @@ object KafkaClients {
   val Default: String = "default"
 
   /** A client for each entry of the settings, opened in alphabetical order and closed in the reverse order. */
-  def resource(settings: KafkaSettings): Resource[IO, KafkaClients] =
+  def resource(settings: KafkaSettings): ResourceIO[KafkaClients] =
     settings.clients.toList
       .sortBy(_._1)
       .traverse((name, client) => KafkaClient.resource(name, client).tupleLeft(name))

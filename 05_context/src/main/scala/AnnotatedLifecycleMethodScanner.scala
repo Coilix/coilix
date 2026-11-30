@@ -3,13 +3,15 @@ package dev.coilix.context
 import dev.coilix.annotation.PostConstruct
 import dev.coilix.annotation.PreDestroy
 import dev.coilix.common.GenericType
+import dev.coilix.common.ServiceLifecycle
 import java.lang.annotation.Annotation
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import scala.runtime.BoxedUnit
 
 /**
- * Finds methods annotated with `@PostConstruct` and `@PreDestroy` in the bean class and its superclasses.
+ * Finds methods annotated with `@PostConstruct` and `@PreDestroy` in the bean class and its superclasses, and `start` and `stop`
+ * of a bean that extends [[dev.coilix.common.ServiceLifecycle]], which come after the annotated methods of their kind.
  *
  * Private methods are included and made accessible. A method overridden in a subclass counts once. Methods of each kind are
  * ordered by name. A method returns `Unit` or an effect of `Unit` that the `recognizer` sees as deferred, such as `IO[Unit]`. This
@@ -24,8 +26,10 @@ case class AnnotatedLifecycleMethodScanner(
 
   override def scan(beanName: String, beanClass: Class[?]): LifecycleMethods =
     LifecycleMethods(
-      init    = annotated(beanName, beanClass, classOf[PostConstruct]),
-      destroy = annotated(beanName, beanClass, classOf[PreDestroy])
+      init    = (annotated(beanName, beanClass, classOf[PostConstruct]) ++ service(beanName, beanClass, "start")).distinctBy(
+        _.getName
+      ),
+      destroy = (annotated(beanName, beanClass, classOf[PreDestroy]) ++ service(beanName, beanClass, "stop")).distinctBy(_.getName)
     )
 
   private def annotated(beanName: String, beanClass: Class[?], annotation: Class[? <: Annotation]): List[Method] =
@@ -34,16 +38,21 @@ case class AnnotatedLifecycleMethodScanner(
       .filter(method => !method.isBridge && !method.isSynthetic && method.isAnnotationPresent(annotation))
       .distinctBy(_.getName)
       .sortBy(_.getName)
-      .map(validated(beanName, annotation))
+      .map(validated(beanName, s"@${annotation.getSimpleName} method"))
+
+  private def service(beanName: String, beanClass: Class[?], name: String): List[Method] =
+    if (classOf[ServiceLifecycle].isAssignableFrom(beanClass)) {
+      List(validated(beanName, s"ServiceLifecycle method")(beanClass.getMethod(name)))
+    } else {
+      Nil
+    }
 
   private def hierarchy(beanClass: Class[?]): List[Class[?]] =
     List.unfold(Option[Class[?]](beanClass))(_.map(current => (current, Option(current.getSuperclass))))
 
-  private def validated(beanName: String, annotation: Class[? <: Annotation])(method: Method): Method =
+  private def validated(beanName: String, kind: String)(method: Method): Method =
     problemOf(method)
-      .map(problem =>
-        throw InvalidLifecycleMethodException(s"@${annotation.getSimpleName} method ${method.getName} of bean '$beanName' $problem")
-      )
+      .map(problem => throw InvalidLifecycleMethodException(s"$kind ${method.getName} of bean '$beanName' $problem"))
       .getOrElse(method)
 
   private def problemOf(method: Method): Option[String] =

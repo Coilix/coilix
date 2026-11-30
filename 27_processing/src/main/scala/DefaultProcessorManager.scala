@@ -8,6 +8,7 @@ import cats.effect.std.Supervisor
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.cluster.ReplicaIdentity
+import dev.coilix.common.ResourceIO
 import dev.coilix.context.ApplicationContext
 import dev.coilix.context.CollectedComponents
 import dev.coilix.context.ContextLifecycleListener
@@ -267,7 +268,7 @@ object DefaultProcessorManager {
     engines:   List[ProcessorEngine],
     identity:  ReplicaIdentity,
     settings:  ProcessingSettings
-  ): Resource[IO, DefaultProcessorManager] =
+  ): ResourceIO[DefaultProcessorManager] =
     for {
       managed    <- Resource.make(assembled(collected, engines, identity, settings))(closed)
       supervisor <- Supervisor[IO](await = false)

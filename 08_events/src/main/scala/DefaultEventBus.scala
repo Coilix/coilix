@@ -5,11 +5,11 @@ import cats.effect.Deferred
 import cats.effect.IO
 import cats.effect.IOLocal
 import cats.effect.Ref
-import cats.effect.Resource
 import cats.effect.std.Supervisor
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.GenericType
+import dev.coilix.common.ResourceIO
 import dev.coilix.common.TypeInfo
 import dev.coilix.concurrency.RetryPolicy
 import dev.coilix.context.ApplicationContext
@@ -251,7 +251,7 @@ case class DefaultEventBus(
 object DefaultEventBus {
 
   /** A bus whose asynchronous deliveries still running when the resource is released are cancelled. */
-  def resource(settings: EventsSettings): Resource[IO, DefaultEventBus] =
+  def resource(settings: EventsSettings): ResourceIO[DefaultEventBus] =
     Supervisor[IO](await = false).evalMap { supervisor =>
       (
         Ref.of[IO, EventBusStatus](EventBusStatus(EventBusState.Starting, Nil)),
