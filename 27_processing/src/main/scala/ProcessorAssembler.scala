@@ -97,9 +97,9 @@ private[processing] final class ProcessorAssembler(
                     definition.defaultSlots,
                     identity.replicaCount
                   )
-      _        <- failureHandlingOf(definition)
+      failures <- failureHandlingOf(definition, settings.of(definition.id).failures)
       engine   <- engineOf(definition)
-    } yield managedWith(component, resolved, engine)
+    } yield managedWith(component, resolved.copy(failures = failures), engine)
   }
 
   private def managedWith(
@@ -118,18 +118,24 @@ private[processing] final class ProcessorAssembler(
     )
   }
 
-  private def failureHandlingOf(definition: ProcessorDefinition): Either[ProcessingSetupError, Unit] =
+  private def failureHandlingOf(
+    definition: ProcessorDefinition,
+    configured: FailureSettings
+  ): Either[ProcessingSetupError, Option[FailureHandling]] =
     definition match {
-      case processor: StatelessProcessor[?] => validatedFailures(processor, processor.failures.problems)
-      case _ => Right(())
+      case processor: StatelessProcessor[?] => effectiveFailures(processor, configured).map(Some(_))
+      case _ => Right(None)
     }
 
-  private def validatedFailures(definition: ProcessorDefinition, problems: List[String]): Either[ProcessingSetupError, Unit] =
-    Either.cond(
-      problems.isEmpty,
-      (),
-      ProcessingSetupError.InvalidFailureHandling(definition.id.name, definition.getClass, problems)
-    )
+  private def effectiveFailures(
+    processor:  StatelessProcessor[?],
+    configured: FailureSettings
+  ): Either[ProcessingSetupError, FailureHandling] =
+    configured
+      .applyTo(processor.failures, processor.getClass.getClassLoader)
+      .flatMap(handling => Either.cond(handling.problems.isEmpty, handling, handling.problems))
+      .left
+      .map(ProcessingSetupError.InvalidFailureHandling(processor.id.name, processor.getClass, _))
 
   private def engineOf(definition: ProcessorDefinition): Either[ProcessingSetupError, ProcessorEngine] =
     engines.filter(_.supports(definition)) match {

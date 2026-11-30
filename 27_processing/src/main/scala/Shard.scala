@@ -35,6 +35,9 @@ import scala.concurrent.duration.FiniteDuration
  * @param deliveries
  *   the deliveries of the elements of a [[dev.coilix.processing.StatelessProcessor]] that are not done yet, the same for every
  *   start of its worker on this replica
+ * @param failures
+ *   the failure handling of a [[dev.coilix.processing.StatelessProcessor]] after its configuration, which takes precedence
+ *   over [[dev.coilix.processing.StatelessProcessor.failures]]
  */
 case class Shard(
   processor:    ProcessorId,
@@ -43,7 +46,8 @@ case class Shard(
   stopSignal:   Deferred[IO, Unit],
   metrics:      ShardMetrics,
   drainTimeout: Option[FiniteDuration],
-  deliveries:   DeliveryCounts
+  deliveries:   DeliveryCounts,
+  failures:     Option[FailureHandling] = None
 ) {
 
   /** The index of the shard, from 0 until [[dev.coilix.processing.Shard.count]]. */
@@ -74,14 +78,15 @@ case class Shard(
 /** Creation of [[dev.coilix.processing.Shard]] values. */
 object Shard {
 
-  /** A shard that is not stopping yet and has done nothing, with the `drain-timeout` of its processor. */
+  /** A shard that is not stopping yet and has done nothing, with the `drain-timeout` and failure handling of its processor. */
   def create(
     processor:    ProcessorId,
     slots:        SlotSet,
     replica:      Member,
-    drainTimeout: Option[FiniteDuration] = None
+    drainTimeout: Option[FiniteDuration]  = None,
+    failures:     Option[FailureHandling] = None
   ): IO[Shard] =
     (Deferred[IO, Unit], ShardMetrics.create, DeliveryCounts.create).mapN((signal, metrics, deliveries) =>
-      Shard(processor, slots, replica, signal, metrics, drainTimeout, deliveries)
+      Shard(processor, slots, replica, signal, metrics, drainTimeout, deliveries, failures)
     )
 }

@@ -12,6 +12,7 @@ import dev.coilix.context.ProxiedBean
 import dev.coilix.demo.vehicle.Vin
 import dev.coilix.demo.workshop.BookingDesk
 import dev.coilix.demo.workshop.CheckInLog
+import dev.coilix.demo.workshop.ClaimRejectedException
 import dev.coilix.demo.workshop.DiagnosticStation
 import dev.coilix.demo.workshop.FaultCodeExport
 import dev.coilix.demo.workshop.FaultLedger
@@ -27,12 +28,17 @@ import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
 import dev.coilix.demo.workshop.ServiceDesk
 import dev.coilix.demo.workshop.TroubleshootingDesk
+import dev.coilix.demo.workshop.WarrantyClaim
 import dev.coilix.demo.workshop.WarrantyDesk
 import dev.coilix.demo.workshop.WorkshopProcessor
 import dev.coilix.diagnostics.Health
 import dev.coilix.diagnostics.HealthStatus
 import dev.coilix.logging.LogLevel
 import dev.coilix.logging.LogLevels
+import dev.coilix.processing.ErrorClass
+import dev.coilix.processing.ErrorClassifier
+import dev.coilix.processing.FailureDecision
+import dev.coilix.processing.PoisonRule
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.ProcessorStatus
@@ -153,6 +159,11 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       assertEquals(approved, List(s"${vin.value}/P0301", s"${vin.value}/P0420"))
       assertEquals(rejected, List(s"${vin.value}/C0035: Claim ${vin.value}/C0035 is rejected: chassis faults are not covered"))
       assertEquals(reviewed.shards.map(shard => (shard.counters.processed, shard.counters.deadLettered)), List((2L, 1L)))
+      assertEquals(
+        processors.processors.find(_.id == WorkshopProcessor.WarrantyClaimReview).flatMap(_.settings.failures).flatMap(_.poison),
+        Some(PoisonRule(3, FailureDecision.DeadLetter))
+      )
+      assertEquals(bean[ErrorClassifier].classify(ClaimRejectedException(WarrantyClaim(vin, "C0035"), "x")), ErrorClass.Permanent)
     }
   }
 

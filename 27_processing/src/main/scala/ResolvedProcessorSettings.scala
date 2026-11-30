@@ -17,6 +17,8 @@ import scala.concurrent.duration.FiniteDuration
  *   how its shards are supervised
  * @param drainTimeout
  *   how long the work of a shard may run after the stop signal before it is cancelled; without it half of the stop timeout
+ * @param failures
+ *   the failure handling of a [[dev.coilix.processing.StatelessProcessor]] with the parts its configuration replaces
  */
 final case class ResolvedProcessorSettings(
   shardCount:   Int,
@@ -24,5 +26,6 @@ final case class ResolvedProcessorSettings(
   assignment:   ShardAssignment,
   enabled:      Boolean,
   policy:       SupervisionPolicy,
-  drainTimeout: Option[FiniteDuration] = None
+  drainTimeout: Option[FiniteDuration]  = None,
+  failures:     Option[FailureHandling] = None
 )

@@ -75,13 +75,17 @@ A `StatelessProcessor[A]` handles its elements one by one: `process` processes a
 | `Restart` | restarts the shard under its restart policy; the element was not acknowledged, so it comes back |
 | `Stop` | the shard becomes `Failed` at once and waits to be started through the manager |
 
-Rules are checked in order and match the type of the exception or of one of its causes (`on`), the stage (`at`) or a predicate (`when`); `otherwise` sets the decision when none matches. `poisonAfter(n)` goes first: an element delivered for the `n`-th time, after restarts, takes its decision, so one bad element does not block a shard forever. Deliveries are counted by `elementId`, the text of the element by default. Without rules a failure restarts the shard, and the fifth delivery of the same element stops it.
+Rules are checked in order and match the type of the exception or of one of its causes (`on[E]`), its error class (`on(ErrorClass.Transient)`), the stage (`at`) or a predicate (`when`); `otherwise` sets the decision when none matches. `poisonAfter(n)` goes first: an element delivered for the `n`-th time, after restarts, takes its decision, so one bad element does not block a shard forever. Deliveries are counted by `elementId`, the text of the element by default. Without rules a failure restarts the shard, and the fifth delivery of the same element stops it.
 
 This booking retries a busy ledger three times and then pauses for a minute between attempts, and sends a payment with a negative amount to dead letters:
 
 <CodeBlock language="scala" title="PaymentBooking.scala">{PaymentBooking}</CodeBlock>
 
 Only a failure of `process` may drop the element. A rule without a stage that would skip the element or send it to dead letters does not apply to a failed acknowledgement, and a rule that does it at the `Acknowledge` stage stops the startup with an error.
+
+The error class comes from the `ErrorClassifier` bean, shared by all processors: an error is `Permanent` or `Transient` when it or one of its causes is an instance of a type listed under `error-classes`, and `Unclassified` otherwise. By default timeouts and refused connections are transient. An application can register its own bean of `ErrorClassifier`, for example one that reads the status of an HTTP error.
+
+The configuration can replace the failure handling of the code without a new build. Under `failures` of a processor, or of `defaults`, `rules` replace all rules of the code, `poison` its `poisonAfter` and `otherwise` its fallback; a part that is not set keeps the code. A rule matches `on` (an exception type), `error-class` or every error, optionally only at `stage`, and its `decision` has a `name`: `restart`, `stop`, `skip`, `dead-letter`, `pause` (with `pause`) or `retry` (with `attempts`, `backoff` and `after-retries`). The `application.yaml` in [Configuration](#configuration) lists the busy ledger as transient and replaces the rules of the payment booking. An unknown exception type, error class, stage or decision stops the startup with every problem listed.
 
 Dead letters go to the `DeadLetterQueue` bean. The default one logs each element and keeps the latest `dead-letter-capacity` elements, 1000 by default, in memory, readable with `list` of `DeadLetterBrowser`. An application can register its own bean of `DeadLetterQueue`, for example one writing to a table. When publishing a dead letter fails, the shard restarts, so the element is not lost. The counters of a shard count `retried`, `paused`, `skipped` and `deadLettered`.
 
@@ -105,7 +109,8 @@ The number of shards is `shards` of the processor, or `defaultShards` of its cla
 - `shards` must not be more than `slots`,
 - `enabled: false` leaves the processor stopped until it is started through the manager, and `autostart: false` leaves every processor idle,
 - `on-completion` is `stop`, the default, so a shard whose work ends becomes `Completed`, or `restart`, which starts it again after `completion-delay`,
-- `dead-letter-capacity` is how many dead letters the default queue keeps,
+- `dead-letter-capacity` is how many dead letters the default queue keeps, and `error-classes` lists the exception types of transient and permanent errors,
+- `failures` replaces the failure handling of a `StatelessProcessor`, described in [Handle failures of single elements](#handle-failures-of-single-elements),
 - `shutdown-timeout` is how long stopping a processor, and closing the application, waits for its shards,
 - `drain-timeout` is how long the work of a shard may still run after the stop signal, for example to save what a stream has read, before it is cancelled; by default half of the stop timeout.
 
