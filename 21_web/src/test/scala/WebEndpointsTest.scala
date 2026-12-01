@@ -45,18 +45,22 @@ final class WebEndpointsTest extends CatsEffectSuite with CoilixContextOps {
     }
   }
 
-  test("denies an endpoint without credentials, with invalid ones and without the needed permission") {
+  test(
+    "denies an endpoint without credentials, with invalid ones, with ones that cannot be checked and without the needed permission"
+  ) {
     withClient(garage) { client =>
       for {
         none      <- client.get("/garage/vehicles/WVW1")
         invalid   <- client.get("/garage/vehicles/WVW1", "Authorization" -> "Bearer forged")
+        offline   <- client.get("/garage/vehicles/WVW1", "Authorization" -> "Bearer offline")
         forbidden <- client.delete("/garage/vehicles/WVW1", mechanic)
         allowed   <- client.delete("/garage/vehicles/WVW1", foreman)
       } yield {
         assertEquals(
-          (none.status, invalid.status, forbidden.status, allowed.status),
-          (Status.Unauthorized, Status.Unauthorized, Status.Forbidden, Status.NoContent)
+          (none.status, invalid.status, offline.status, forbidden.status, allowed.status),
+          (Status.Unauthorized, Status.Unauthorized, Status.ServiceUnavailable, Status.Forbidden, Status.NoContent)
         )
+        assert(offline.body.contains("\"code\":\"web.authentication-unavailable\""), offline.body)
         assert(forbidden.body.contains("\"code\":\"web.forbidden\""), forbidden.body)
       }
     }

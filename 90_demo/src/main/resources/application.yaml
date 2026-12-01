@@ -42,10 +42,17 @@ workshop:
           kind: brakes
 
 coilix:
+  keycloak:
+    realms:
+      northside:
+        issuer: https://login.northside-garage.example/realms/northside
+        jwks-uri: classpath:keycloak/northside-jwks.json
   caches:
     recall-answers:
       time-to-live: 1h
       max-size: 1000
+    keycloak-tokens:
+      max-size: 10000
   logging:
     level: info
     levels:

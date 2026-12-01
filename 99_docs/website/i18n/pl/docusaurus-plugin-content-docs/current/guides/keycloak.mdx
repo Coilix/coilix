@@ -1,0 +1,78 @@
+---
+id: keycloak
+title: Keycloak
+description: Przyjmuj tokeny dostępu z kilku realmów Keycloaka, sprawdzane lokalnie kluczami każdego realmu, i zamieniaj je na principal żądania.
+sidebar_position: 21
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import KeycloakYaml from '!!raw-loader!@examples/resources/guides/keycloak/application.yaml';
+import StaffClaims from '!!raw-loader!@examples/scala/keycloak/StaffClaims.scala';
+import StaffClaimsTest from '!!raw-loader!@examples/test/keycloak/StaffClaimsTest.scala';
+
+Ta strona pokazuje, jak aplikacja przyjmuje tokeny dostępu [Keycloaka](https://www.keycloak.org/). Moduł `keycloak` sprawdza każdy token Bearer lokalnie, kluczami publicznymi jego realmu, więc żądanie nie czeka na Keycloaka. Token staje się `Principal` modelu [bezpieczeństwa](security.mdx), z którego [endpointy HTTP](http-endpoints.mdx) decydują o dostępie.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-keycloak" % "<version>"
+```
+
+Moduł zastępuje `NoAuthenticator` z modułu security, więc endpointy wymagające zalogowanego użytkownika zaczynają przyjmować tokeny dozwolonych realmów.
+
+## Dozwolone realmy
+
+Każdy realm, którego tokeny aplikacja przyjmuje, dostaje wpis w `coilix.keycloak.realms` z dokładnym claimem `iss` swoich tokenów:
+
+<CodeBlock language="yaml" title="application.yaml">{KeycloakYaml}</CodeBlock>
+
+| Klucz | Domyślnie | Znaczenie |
+|---|---|---|
+| `realms.<nazwa>.issuer` | wymagany | dokładny `iss` tokenów realmu |
+| `realms.<nazwa>.jwks-uri` | `<issuer>/protocol/openid-connect/certs` | skąd czytać klucze publiczne: `http(s):`, `classpath:` albo `file:` |
+| `realms.<nazwa>.audience` | brak | gdy ustawiony, token musi go mieć w `aud` |
+| `clock-skew` | `30s` | o ile mogą się różnić zegary przy sprawdzaniu `exp` i `nbf` |
+| `algorithms` | `[RS256]` | dozwolone algorytmy podpisu |
+| `keys-refresh-interval` | `10s` | najkrótszy odstęp między dwoma odczytami kluczy wywołanymi nieznanym identyfikatorem klucza |
+| `request-timeout` | `10s` | ile może trwać żądanie o klucze |
+
+Token innego wystawcy jest odrzucany przed odczytem jakiegokolwiek klucza, więc zmyślony token nie wywołuje żądania do Keycloaka.
+
+## Jak sprawdzany jest token
+
+1. Claim `iss` wybiera jeden z dozwolonych realmów. Służy tylko do wyboru realmu i sam w sobie nie jest zaufany.
+2. Algorytm musi być na liście `algorithms`, a `kid` tokenu wskazuje klucz realmu.
+3. Podpis jest sprawdzany tym kluczem. Klucze realmu są czytane raz i trzymane w cache `keycloak-keys`; równoległe żądania dzielą jeden odczyt.
+4. `exp` jest wymagany i, tak jak `nbf`, sprawdzany z `clock-skew`. Odbiorca jest sprawdzany, gdy realm go ustawia.
+
+Gdy Keycloak zmienia klucze, pierwszy token podpisany nowym kluczem ma nieznany `kid` i moduł czyta klucze realmu ponownie, najwyżej raz na `keys-refresh-interval`. Gdy kluczy nie da się odczytać, endpoint odpowiada `503` zamiast `401`, więc klienci zachowują tokeny.
+
+Principal sprawdzonego tokenu zostaje w cache `keycloak-tokens` do wygaśnięcia tokenu, pod kluczem będącym skrótem SHA-256 tokenu. Ustaw jego `max-size` w `coilix.caches`, jak w przykładzie wyżej.
+
+## Principal
+
+| Principal | Claim |
+|---|---|
+| `id` | `sub` |
+| `name` | `preferred_username` albo `sub` |
+| `realmRoles` | `realm_access.roles` |
+| `clientRoles` | `resource_access.<klient>.roles` |
+| `scopes` | `scope` |
+| `locale` | `locale` |
+| `attributes` | `realm` (nazwa dozwolonego realmu), `email`, `email_verified`, `given_name`, `family_name`, `name`, `sid`, `azp` |
+
+Token bez `sub` jest odrzucany. Keycloak pomija `sub` w lekkich tokenach dostępu, przeznaczonych do sprawdzania przez introspekcję, więc klient aplikacji potrzebuje zakresu klienta `basic`.
+
+Bean typu `ClaimsMapper` zastępuje mapowanie, np. żeby czytać claim z własnego mappera protokołu aplikacji:
+
+<CodeBlock language="scala" title="StaffClaims.scala">{StaffClaims}</CodeBlock>
+
+Beany typu `JwksSource` i `TokenVerifier` tak samo zastępują odczyt kluczy i sprawdzenia.
+
+## Test
+
+`KeycloakTestRealm` podpisuje własnym kluczem tokeny o kształcie tokenów Keycloaka. Test przekazuje aplikacji jego klucze przez `replaceBean[JwksSource]`, więc Keycloak nie musi działać:
+
+<CodeBlock language="scala" title="StaffClaimsTest.scala">{StaffClaimsTest}</CodeBlock>
+
+`KeycloakTestRealm.fromJwk` podpisuje zamiast tego stałym kluczem z zasobów testu, a jego `jwks` to zbiór kluczy publicznych do wystawienia albo wskazania w `jwks-uri`.

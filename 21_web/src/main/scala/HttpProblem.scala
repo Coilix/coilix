@@ -62,6 +62,10 @@ object HttpProblem {
   val unauthenticated: HttpProblem =
     HttpProblem(Status.Unauthorized, "web.unauthenticated", "The request needs valid credentials")
 
+  /** `503` for credentials that cannot be checked now, for example because the identity provider is down. */
+  val authenticationUnavailable: HttpProblem =
+    HttpProblem(Status.ServiceUnavailable, "web.authentication-unavailable", "The credentials cannot be checked now")
+
   /** `403` for a principal without a role or permission. */
   val forbidden: HttpProblem = HttpProblem(Status.Forbidden, "web.forbidden", "The principal may not call this endpoint")
 

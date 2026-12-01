@@ -1,0 +1,13 @@
+coilix:
+  keycloak:
+    realms:
+      staff:
+        issuer: https://login.example.com/realms/staff
+      partners:
+        issuer: https://login.example.com/realms/partners
+        audience: orders-api
+    clock-skew: 30s
+    algorithms: [RS256]
+  caches:
+    keycloak-tokens:
+      max-size: 10000

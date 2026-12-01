@@ -39,6 +39,7 @@ import dev.coilix.demo.workshop.WarrantyDesk
 import dev.coilix.demo.workshop.WorkshopProcessor
 import dev.coilix.diagnostics.Health
 import dev.coilix.diagnostics.HealthStatus
+import dev.coilix.keycloak.KeycloakTestRealm
 import dev.coilix.logging.LogLevel
 import dev.coilix.logging.LogLevels
 import dev.coilix.processing.ErrorClass
@@ -57,6 +58,7 @@ import dev.coilix.web.WebServer
 import dev.coilix.web.WebTestClient
 import munit.CatsEffectSuite
 import scala.concurrent.duration.DurationInt
+import scala.io.Source
 
 final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
   private given CoilixTestSetup = CoilixTestSetup.forApplication[DemoApplication.type]
@@ -215,13 +217,15 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
-  coilixTest("serves the service board over HTTP to the staff by their badges and roles") {
-    val ann = "Authorization" -> "Bearer badge-ann"
-    val bob = "Authorization" -> "Bearer badge-bob"
+  coilixTest("serves the service board over HTTP to the staff by their Keycloak tokens and roles") {
     bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
       for {
+        ann     <- staffToken("staff-1", "ann", "mechanic")
+        bob     <- staffToken("staff-2", "bob", "foreman")
+        forged  <- KeycloakTestRealm.generate(northside.name, northside.issuer).flatMap(_.token("staff-9", "eve", Set("foreman")))
         hours   <- client.get("/service-board/hours")
         nobody  <- client.get("/service-board/jobs")
+        refused <- client.get("/service-board/jobs", "Authorization" -> s"Bearer $forged")
         jobs    <- client.get("/service-board/jobs", ann)
         denied  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", ann)
         closed  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", bob)
@@ -230,8 +234,8 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       } yield {
         assertEquals((hours.status, hours.body), (Status.Ok, "Mon-Fri 7:00-18:00"))
         assertEquals(
-          (nobody.status, denied.status, closed.status, unknown.status),
-          (Status.Unauthorized, Status.Forbidden, Status.NoContent, Status.NotFound)
+          (nobody.status, refused.status, denied.status, closed.status, unknown.status),
+          (Status.Unauthorized, Status.Unauthorized, Status.Forbidden, Status.NoContent, Status.NotFound)
         )
         assertEquals(
           jobs.body.linesIterator.toList,
@@ -244,11 +248,11 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
   }
 
   coilixTest("sends the card of a job and edits its notes as JSON") {
-    val ann  = "Authorization" -> "Bearer badge-ann"
     val job  = "/service-board/jobs/WVWZZZ1KZ6W000001%20brakes"
     val edit = """{"customer":{"value":"Pads replaced"},"internal":null}"""
     bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
       for {
+        ann     <- staffToken("staff-1", "ann", "mechanic")
         edited  <- client.patch(s"$job/notes", edit, ann)
         cleared <- client.patch(s"$job/notes", """{"customer":{"value":null}}""", ann)
         card    <- client.get(job, ann)
@@ -303,6 +307,15 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
   }
 
   private val vin = Vin("WVWZZZ1KZ6W000001")
+
+  private val northside: KeycloakTestRealm = KeycloakTestRealm.fromJwk(
+    "northside",
+    "https://login.northside-garage.example/realms/northside",
+    Source.fromResource("keycloak/northside-signing-key.json").mkString
+  )
+
+  private def staffToken(subject: String, username: String, role: String): IO[(String, String)] =
+    northside.token(subject, username, realmRoles = Set(role)).map(token => "Authorization" -> s"Bearer $token")
 
   private def awaitArrivals(checkIns: CheckInLog): IO[Boolean] =
     IO(checkIns.arrivals.size == 2)
