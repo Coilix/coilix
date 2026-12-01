@@ -1,21 +1,25 @@
 import sbt.*
 
 object Dependencies {
-  val typesafeConfig:  ModuleID = "com.typesafe"    % "config"            % "1.4.9"
-  val snakeyamlEngine: ModuleID = "org.snakeyaml"   % "snakeyaml-engine"  % "3.2"
-  val reflections:     ModuleID = "org.reflections" % "reflections"       % "0.10.2"
-  val slf4jApi:        ModuleID = "org.slf4j"       % "slf4j-api"         % "2.0.20"
-  val slf4jSimple:     ModuleID = "org.slf4j"       % "slf4j-simple"      % "2.0.20"
-  val munit:           ModuleID = "org.scalameta"  %% "munit"             % "1.3.6"
-  val catsEffect:      ModuleID = "org.typelevel"  %% "cats-effect"       % "3.7.1"
-  val munitCatsEffect: ModuleID = "org.typelevel"  %% "munit-cats-effect" % "2.2.1"
-  val fs2Core:         ModuleID = "co.fs2"         %% "fs2-core"          % "3.16.0"
+  val typesafeConfig:    ModuleID = "com.typesafe"    % "config"              % "1.4.9"
+  val snakeyamlEngine:   ModuleID = "org.snakeyaml"   % "snakeyaml-engine"    % "3.2"
+  val reflections:       ModuleID = "org.reflections" % "reflections"         % "0.10.2"
+  val slf4jApi:          ModuleID = "org.slf4j"       % "slf4j-api"           % "2.0.20"
+  val slf4jSimple:       ModuleID = "org.slf4j"       % "slf4j-simple"        % "2.0.20"
+  val munit:             ModuleID = "org.scalameta"  %% "munit"               % "1.3.6"
+  val catsEffect:        ModuleID = "org.typelevel"  %% "cats-effect"         % "3.7.1"
+  val munitCatsEffect:   ModuleID = "org.typelevel"  %% "munit-cats-effect"   % "2.2.1"
+  val catsEffectTestkit: ModuleID = "org.typelevel"  %% "cats-effect-testkit" % "3.7.1"
+  val fs2Core:           ModuleID = "co.fs2"         %% "fs2-core"            % "3.16.0"
 
   /** The http4s server Ember and its DSL, for the web module. */
   val http4s: Seq[ModuleID] = Seq(
     "org.http4s" %% "http4s-ember-server" % "0.23.39",
     "org.http4s" %% "http4s-dsl"          % "0.23.39"
   )
+
+  /** The in-memory cache Caffeine, for the cache module. */
+  val caffeine: ModuleID = "com.github.ben-manes.caffeine" % "caffeine" % "3.3.1"
 
   /** The JSON library circe, for the json module. */
   val circeCore: ModuleID = "io.circe" %% "circe-core" % "0.14.17"

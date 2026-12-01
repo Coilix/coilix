@@ -19,7 +19,7 @@ Każdy moduł (JWKS i tokeny w `keycloak`, dane z bazy, odpowiedzi zewnętrznych
 
 ## Kroki
 
-1. Moduł i API programowe.
+1. Moduł i API programowe. Zrobione (ADR 0076).
 2. `@Cacheable`/`@CacheEvict`.
 
 ## Kryteria akceptacji

@@ -28,6 +28,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `07_cluster` | `cluster` | `dev.coilix.cluster` | Scala | tożsamość repliki i wywołania między replikami przez `ClusterClient` (ADR 0021, 0064) |
 | `08_events` | `events` | `dev.coilix.events` | Scala | zdarzenia aplikacji w pamięci z odbiorcami synchronicznymi i asynchronicznymi (ADR 0025) |
 | `09_diagnostics` | `diagnostics` | `dev.coilix.diagnostics` | Scala | zdrowie aplikacji (`Health`, wskaźniki) i kontrole wątków z wykrywaniem zakleszczeń (ADR 0039, 0040) |
+| `10_cache` | `cache` | `dev.coilix.cache` | Scala | cache na Caffeine w `IO`: `Cache[K, V]` z deduplikacją ładowania, nazwane cache z `coilix.caches.<nazwa>`, czas z zegara cats-effect (ADR 0072, 0076) |
 | `11_security` | `security` | `dev.coilix.security` | Scala | model autoryzacji: `Principal`, role i uprawnienia jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytane makrem, `AccessPolicy` z domyślną odmową, `PermissionResolver`, `Authenticator` (ADR 0072, 0073) |
 | `15_boot` | `boot` | `dev.coilix.boot` | Scala | start aplikacji, także jako `CoilixIOApp` z runnerami w `IO` (ADR 0033, 0034) |
 | `16_testkit` | `testkit` | `dev.coilix.testkit` | Scala | kontekst Coilix w testach munit, także w `IO` z munit-cats-effect (ADR 0016, 0035) |
@@ -60,7 +61,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 
 | Katalog | Projekt sbt | Pakiet | Zawartość |
 |---|---|---|---|
-| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `processing`, `kafka`, `processing-kafka`) |
+| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `cache`, `processing`, `kafka`, `processing-kafka`) |
 
 - Zasada z tego pliku, którą da się sprawdzić automatycznie, dostaje wart albo regułę (COILIX-00028).
 - Nowy wart dopisuje się do `coilixWarts` w `build.sbt` (wart tylko dla modułów runtime'u do `runtimeWarts`) i dostaje testy munit z `WartTestTraverser`: przypadek zgłaszany, niezgłaszany i wyłączony przez `@SuppressWarnings`.
