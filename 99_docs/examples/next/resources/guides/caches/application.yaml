@@ -1,0 +1,5 @@
+coilix:
+  caches:
+    rates:
+      time-to-live: 10m
+      max-size: 1000

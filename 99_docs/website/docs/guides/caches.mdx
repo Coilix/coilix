@@ -8,6 +8,8 @@ sidebar_position: 20
 import CodeBlock from '@theme/CodeBlock';
 import RateConfiguration from '!!raw-loader!@examples/scala/cache/RateConfiguration.scala';
 import ExchangeRates from '!!raw-loader!@examples/scala/cache/ExchangeRates.scala';
+import TokenConfiguration from '!!raw-loader!@examples/scala/cache/TokenConfiguration.scala';
+import CachesYaml from '!!raw-loader!@examples/resources/guides/caches/application.yaml';
 import ExchangeRatesTest from '!!raw-loader!@examples/test/cache/ExchangeRatesTest.scala';
 
 This page shows how to keep values in memory, such as the answers of a slow service. The `cache` module of the core runs on [Caffeine](https://github.com/ben-manes/caffeine), and every operation of a cache is an `IO`.
@@ -26,13 +28,7 @@ The `caches` bean creates a cache by name as a `Resource`, so a `@Bean` method r
 
 Each cache takes its settings from `coilix.caches.<name>`. A name that the configuration does not mention gets the defaults: no time to live and no size limit.
 
-```yaml
-coilix:
-  caches:
-    rates:
-      time-to-live: 10m
-      max-size: 1000
-```
+<CodeBlock language="yaml" title="application.yaml">{CachesYaml}</CodeBlock>
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -57,12 +53,7 @@ Concurrent calls for the same missing key run the load once and all get its resu
 - `timeToLive` reads the time to live from the value, for example from the expiry of a token,
 - `withRemovalListener` runs an `IO` when a value leaves the cache, with the reason: `Explicit`, `Replaced`, `Expired`, `Size` or `Collected`. Its failures are logged.
 
-```scala
-caches.resource[String, Token](
-  "tokens",
-  CacheOptions[String, Token](timeToLive = token => Some(token.expiresIn))
-)
-```
+<CodeBlock language="scala" title="TokenConfiguration.scala">{TokenConfiguration}</CodeBlock>
 
 ## Test
 
