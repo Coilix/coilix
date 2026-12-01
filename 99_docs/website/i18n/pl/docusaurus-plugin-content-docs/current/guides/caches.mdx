@@ -1,0 +1,62 @@
+---
+id: caches
+title: Cache
+description: Wartości w pamięci w nazwanych cache na IO, które ładują każdy klucz raz, wygasają na zegarze cats-effect i liczą trafienia.
+sidebar_position: 20
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import RateConfiguration from '!!raw-loader!@examples/scala/cache/RateConfiguration.scala';
+import ExchangeRates from '!!raw-loader!@examples/scala/cache/ExchangeRates.scala';
+import TokenConfiguration from '!!raw-loader!@examples/scala/cache/TokenConfiguration.scala';
+import CachesYaml from '!!raw-loader!@examples/resources/guides/caches/application.yaml';
+import ExchangeRatesTest from '!!raw-loader!@examples/test/cache/ExchangeRatesTest.scala';
+
+Ta strona pokazuje, jak trzymać wartości w pamięci, np. odpowiedzi wolnej usługi. Moduł rdzenia `cache` działa na [Caffeine](https://github.com/ben-manes/caffeine), a każda operacja cache to `IO`.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-cache" % "<version>"
+```
+
+## Utwórz cache
+
+Bean `caches` tworzy cache po nazwie jako `Resource`, więc zwraca go metoda `@Bean`, a inne beany dostają `Cache`:
+
+<CodeBlock language="scala" title="RateConfiguration.scala">{RateConfiguration}</CodeBlock>
+
+Każdy cache bierze ustawienia z `coilix.caches.<nazwa>`. Nazwa, której konfiguracja nie wymienia, dostaje domyślne: bez czasu życia i bez limitu rozmiaru.
+
+<CodeBlock language="yaml" title="application.yaml">{CachesYaml}</CodeBlock>
+
+| Klucz | Domyślnie | Znaczenie |
+|---|---|---|
+| `time-to-live` | brak | jak długo wartość jest trzymana od zapisu |
+| `refresh-on-access` | `false` | odczyt zaczyna czas życia od nowa |
+| `max-size` | brak | najwięcej trzymanych wartości; najpierw odchodzą najrzadziej używane |
+| `prefer-shorter` | `true` | wartość z własnym czasem życia trzyma go najwyżej do `time-to-live` |
+| `record-statistics` | `true` | liczenie trafień, chybień, ładowań i usunięć |
+
+## Ładuj wartości
+
+`getOrLoad` zwraca trzymaną wartość albo uruchamia ładowanie i zapamiętuje wynik:
+
+<CodeBlock language="scala" title="ExchangeRates.scala">{ExchangeRates}</CodeBlock>
+
+Równoległe wywołania dla tego samego brakującego klucza ładują raz i wszystkie dostają wynik. Nieudane ładowanie niczego nie zapisuje, więc następne wywołanie ładuje ponownie. Gdy wywołanie, które ładuje, zostanie anulowane, czekające wywołania ładują same. Resztę obsługują `get`, `put`, `invalidate`, `invalidateAll`, `size` i `statistics`.
+
+## Opcje w kodzie
+
+`CacheOptions` daje cache to, czego nie da się zapisać w konfiguracji:
+
+- `timeToLive` czyta czas życia z wartości, np. z wygaśnięcia tokenu,
+- `withRemovalListener` uruchamia `IO`, gdy wartość opuszcza cache, z powodem: `Explicit`, `Replaced`, `Expired`, `Size` albo `Collected`. Jego błędy trafiają do logu.
+
+<CodeBlock language="scala" title="TokenConfiguration.scala">{TokenConfiguration}</CodeBlock>
+
+## Test
+
+Cache czyta czas z zegara cats-effect, więc test przesuwa go przez `TestControl` zamiast czekać:
+
+<CodeBlock language="scala" title="ExchangeRatesTest.scala">{ExchangeRatesTest}</CodeBlock>

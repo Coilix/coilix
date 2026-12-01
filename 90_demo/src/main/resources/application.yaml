@@ -42,6 +42,10 @@ workshop:
           kind: brakes
 
 coilix:
+  caches:
+    recall-answers:
+      time-to-live: 1h
+      max-size: 1000
   logging:
     level: info
     levels:

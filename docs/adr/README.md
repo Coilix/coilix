@@ -80,6 +80,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0073](0073-authorization-model-in-core.md) | Model autoryzacji w rdzeniu | proponowana |
 | [0074](0074-web-module-skeleton.md) | Szkielet modułu web | proponowana |
 | [0075](0075-json-handles.md) | Uchwyty JSON i most do HTTP | proponowana |
+| [0076](0076-cache-module.md) | Moduł cache w rdzeniu | proponowana |
 
 ## Nowa decyzja
 

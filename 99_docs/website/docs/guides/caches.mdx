@@ -1,0 +1,62 @@
+---
+id: caches
+title: Caches
+description: Keep values in memory with named caches in IO that load each key once, expire on the clock of cats-effect and count hits.
+sidebar_position: 20
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import RateConfiguration from '!!raw-loader!@examples/scala/cache/RateConfiguration.scala';
+import ExchangeRates from '!!raw-loader!@examples/scala/cache/ExchangeRates.scala';
+import TokenConfiguration from '!!raw-loader!@examples/scala/cache/TokenConfiguration.scala';
+import CachesYaml from '!!raw-loader!@examples/resources/guides/caches/application.yaml';
+import ExchangeRatesTest from '!!raw-loader!@examples/test/cache/ExchangeRatesTest.scala';
+
+This page shows how to keep values in memory, such as the answers of a slow service. The `cache` module of the core runs on [Caffeine](https://github.com/ben-manes/caffeine), and every operation of a cache is an `IO`.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-cache" % "<version>"
+```
+
+## Create a cache
+
+The `caches` bean creates a cache by name as a `Resource`, so a `@Bean` method returns it and other beans receive the `Cache`:
+
+<CodeBlock language="scala" title="RateConfiguration.scala">{RateConfiguration}</CodeBlock>
+
+Each cache takes its settings from `coilix.caches.<name>`. A name that the configuration does not mention gets the defaults: no time to live and no size limit.
+
+<CodeBlock language="yaml" title="application.yaml">{CachesYaml}</CodeBlock>
+
+| Key | Default | Meaning |
+|---|---|---|
+| `time-to-live` | none | how long a value is kept after it is written |
+| `refresh-on-access` | `false` | a read starts the time to live again |
+| `max-size` | none | the most values kept; the least used go first |
+| `prefer-shorter` | `true` | a value with its own time to live keeps it at most up to `time-to-live` |
+| `record-statistics` | `true` | count hits, misses, loads and evictions |
+
+## Load values
+
+`getOrLoad` returns the kept value or runs the load and keeps its result:
+
+<CodeBlock language="scala" title="ExchangeRates.scala">{ExchangeRates}</CodeBlock>
+
+Concurrent calls for the same missing key run the load once and all get its result. A failed load keeps nothing, so the next call loads again. When the call that loads is canceled, the calls that wait for it load again themselves. `get`, `put`, `invalidate`, `invalidateAll`, `size` and `statistics` cover the rest.
+
+## Options in code
+
+`CacheOptions` gives a cache what the configuration cannot hold:
+
+- `timeToLive` reads the time to live from the value, for example from the expiry of a token,
+- `withRemovalListener` runs an `IO` when a value leaves the cache, with the reason: `Explicit`, `Replaced`, `Expired`, `Size` or `Collected`. Its failures are logged.
+
+<CodeBlock language="scala" title="TokenConfiguration.scala">{TokenConfiguration}</CodeBlock>
+
+## Test
+
+The cache reads time from the clock of cats-effect, so a test moves it with `TestControl` instead of waiting:
+
+<CodeBlock language="scala" title="ExchangeRatesTest.scala">{ExchangeRatesTest}</CodeBlock>

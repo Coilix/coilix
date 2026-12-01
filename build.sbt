@@ -153,6 +153,7 @@ lazy val coreModules: Seq[Project] =
     cluster,
     applicationEvents,
     diagnostics,
+    cache,
     security,
     boot,
     testkit
@@ -245,6 +246,17 @@ lazy val diagnostics = slf4sModule("diagnostics", "09_diagnostics", "dev.coilix.
     description                                        := "Health of Coilix applications and checks of their threads, such as deadlock detection",
     libraryDependencies += Dependencies.munitCatsEffect % Test,
     Test / fork                                        := true
+  )
+
+lazy val cache = slf4sModule("cache", "10_cache", "dev.coilix.cache")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(concurrency)
+  .settings(coreGroup)
+  .settings(
+    description :=
+      "Caches of Coilix on Caffeine in IO: loading each key once for concurrent callers, named settings from coilix.caches and the clock of cats-effect",
+    libraryDependencies += Dependencies.caffeine,
+    libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.catsEffectTestkit % Test)
   )
 
 lazy val data = slf4sModule("data", "20_data", "dev.coilix.data")
@@ -363,7 +375,7 @@ lazy val testkit = slf4sModule("testkit", "16_testkit", "dev.coilix.testkit")
   )
 
 lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
-  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, json, webCirce, testkit % Test)
+  .dependsOn(boot, cluster, cache, security, web, processing, logging, kafka, processingKafka, json, webCirce, testkit % Test)
   .settings(unpublished)
   .settings(
     coverageEnabled          := false,
@@ -393,23 +405,23 @@ def javadocMapping(line: String): String =
   s"-external-mappings:dev[.]coilix[.]annotation.*::javadoc::https://docs.coilix.dev/api/$line/javadoc/"
 
 lazy val docs = slf4sModule("docs", "99_docs", "com.example")
-  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, json, webCirce, testkit % Test)
+  .dependsOn(boot, cluster, cache, security, web, processing, logging, kafka, processingKafka, json, webCirce, testkit % Test)
   .settings(unpublished)
   .settings(
-    description                                        := "Compiled examples and the combined API documentation of the Coilix documentation site",
-    coverageEnabled                                    := false,
-    Compile / unmanagedSourceDirectories               := Seq(baseDirectory.value / "examples" / "next" / "scala"),
-    Compile / unmanagedResourceDirectories             := Seq(baseDirectory.value / "examples" / "next" / "resources"),
-    libraryDependencies += Dependencies.munitCatsEffect % Test,
+    description                            := "Compiled examples and the combined API documentation of the Coilix documentation site",
+    coverageEnabled                        := false,
+    Compile / unmanagedSourceDirectories   := Seq(baseDirectory.value / "examples" / "next" / "scala"),
+    Compile / unmanagedResourceDirectories := Seq(baseDirectory.value / "examples" / "next" / "resources"),
+    libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.catsEffectTestkit % Test),
     Test / unmanagedSourceDirectories += baseDirectory.value / "examples" / "next" / "test",
     libraryDependencies ~= (_.filterNot(_.name == "slf4j-simple")),
-    run / fork                                         := true,
-    run / outputStrategy                               := Some(StdoutOutput),
-    Test / fork                                        := true,
+    run / fork                             := true,
+    run / outputStrategy                   := Some(StdoutOutput),
+    Test / fork                            := true,
     Test / javaOptions += s"-Dcoilix.docs.resources=${baseDirectory.value / "examples" / "next" / "resources"}",
     Test / javaOptions ++= Seq("-Dcoilix.web.enabled=false", "-Dcoilix.web.management.enabled=false"),
     Test / javaOptions += "-Dcats.effect.trackFiberContext=true",
-    Compile / doc / tastyFiles                         := Def.uncached(
+    Compile / doc / tastyFiles             := Def.uncached(
       Seq(
         (common / Compile / tastyFiles).value,
         (slf4sPlugin / Compile / tastyFiles).value,
@@ -419,6 +431,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (cluster / Compile / tastyFiles).value,
         (applicationEvents / Compile / tastyFiles).value,
         (diagnostics / Compile / tastyFiles).value,
+        (cache / Compile / tastyFiles).value,
         (security / Compile / tastyFiles).value,
         (boot / Compile / tastyFiles).value,
         (testkit / Compile / tastyFiles).value,
@@ -434,7 +447,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     Compile / doc / dependencyClasspath ++= (slf4sPlugin / Compile / dependencyClasspath).value,
     Compile / doc / dependencyClasspath ++= (testkit / Compile / dependencyClasspath).value,
     Compile / doc / scalacOptions += javadocMapping(documentationLine(version.value)),
-    apiSite                                            := Def.uncached(
+    apiSite                                := Def.uncached(
       ApiSite.assemble(
         (Compile / doc).value,
         (annotations / Compile / doc).value,
@@ -454,6 +467,7 @@ lazy val modules: Seq[ProjectReference] =
     cluster,
     applicationEvents,
     diagnostics,
+    cache,
     security,
     data,
     web,

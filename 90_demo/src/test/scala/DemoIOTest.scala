@@ -3,6 +3,8 @@ package dev.coilix.demo
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import cats.syntax.all.*
+import dev.coilix.cache.Cache
+import dev.coilix.cache.Caches
 import dev.coilix.cluster.Cluster
 import dev.coilix.cluster.InMemoryClusterNetwork
 import dev.coilix.common.ResourceIO
@@ -72,6 +74,19 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         (List("WVWZZZ1KZ6W000001", "TMBJJ7NE8J0000002"), true)
       )
     )
+  }
+
+  coilixTest("asks the portal about each vehicle once while its answer is kept in the cache") {
+    for {
+      _          <- bean[RecallCheck].openRecalls
+      again      <- bean[RecallCheck].openRecalls
+      statistics <- bean[Cache[Vin, String]].statistics
+    } yield {
+      assertEquals(again.size, 2)
+      assertEquals(statistics.loadSuccesses, 2L)
+      assert(statistics.hits >= 2, statistics)
+      assertEquals(bean[Caches].settings.of("recall-answers").timeToLive, Some(1.hour))
+    }
   }
 
   test("logs in to the portal with a Resource bean, downloads the bulletin with an IO bean and logs out when closing") {

@@ -8,7 +8,10 @@ import dev.coilix.annotation.Bean
 import dev.coilix.annotation.Configuration
 import dev.coilix.annotation.ShutdownTimeout
 import dev.coilix.annotation.Slf4s
+import dev.coilix.cache.Cache
+import dev.coilix.cache.Caches
 import dev.coilix.common.ResourceIO
+import dev.coilix.demo.vehicle.Vin
 
 /**
  * Beans of the manufacturer portal made by cats-effect: other beans receive the session and the bulletin, not the effects.
@@ -29,6 +32,10 @@ final class PortalConfiguration {
       Resource.make(IO.blocking(PortalSession(properties.oemPortal.url).logIn()))(session => IO.blocking(session.logOut()))
 
   /** The current recall bulletin, downloaded with the session when the workshop opens. */
+  /** The answers of the portal about recalls by vehicle, with the settings of `coilix.caches.recall-answers`. */
+  @Bean
+  def recallAnswers(caches: Caches): ResourceIO[Cache[Vin, String]] = caches.resource[Vin, String]("recall-answers")
+
   @Bean
   def recallBulletin(session: PortalSession): IO[RecallBulletin] =
     IO.blocking(RecallBulletin(issue = "2026-11", portal = session.url))
