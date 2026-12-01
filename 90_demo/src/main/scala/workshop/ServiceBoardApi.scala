@@ -7,16 +7,22 @@ import dev.coilix.security.Principal
 import dev.coilix.security.Public
 import dev.coilix.security.Requires
 import dev.coilix.security.RolesAllowed
+import dev.coilix.web.Body
 import dev.coilix.web.Context
 import dev.coilix.web.ErrorConverter
 import dev.coilix.web.Get
 import dev.coilix.web.HttpApi
 import dev.coilix.web.HttpEndpoints
+import dev.coilix.web.Patch
 import dev.coilix.web.Path
 import dev.coilix.web.Post
 import dev.coilix.web.Response
+import dev.coilix.web.circe.given
 
-/** The HTTP endpoints of the service board: the staff reads it, a foreman closes jobs, and anybody sees the opening hours. */
+/**
+ * The HTTP endpoints of the service board: the staff reads it and edits the notes of jobs, a foreman closes jobs, and anybody
+ * sees the opening hours. Cards and notes travel as JSON through the handles of their types.
+ */
 @HttpApi("/service-board")
 @RolesAllowed(WorkshopRole.Mechanic)
 trait ServiceBoardApi derives HttpEndpoints {
@@ -30,6 +36,18 @@ trait ServiceBoardApi derives HttpEndpoints {
   @Requires(ServiceJobs.Close)
   @ErrorConverter[ServiceJobErrors]
   def close(@Path job: String): EitherT[IO, ServiceJobError, Response[Nothing]]
+
+  /** The card of an open job as JSON. */
+  @Get("/jobs/{job}")
+  @Requires(ServiceJobs.Read)
+  @ErrorConverter[ServiceJobErrors]
+  def card(@Path job: String): EitherT[IO, ServiceJobError, Response[ServiceJobCard]]
+
+  /** Changes the notes of an open job by the JSON edit in the body and answers the notes after the change. */
+  @Patch("/jobs/{job}/notes")
+  @Requires(ServiceJobs.Read)
+  @ErrorConverter[ServiceJobErrors]
+  def editNotes(@Path job: String, @Body change: JobNotesChange): EitherT[IO, ServiceJobError, Response[JobNotes]]
 
   /** The opening hours of the workshop. */
   @Get("/hours")

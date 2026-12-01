@@ -228,6 +228,30 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  coilixTest("sends the card of a job and edits its notes as JSON") {
+    val ann  = "Authorization" -> "Bearer badge-ann"
+    val job  = "/service-board/jobs/WVWZZZ1KZ6W000001%20brakes"
+    val edit = """{"customer":{"value":"Pads replaced"},"internal":null}"""
+    bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
+      for {
+        edited  <- client.patch(s"$job/notes", edit, ann)
+        cleared <- client.patch(s"$job/notes", """{"customer":{"value":null}}""", ann)
+        card    <- client.get(job, ann)
+        invalid <- client.patch(s"$job/notes", """{"customer":"Pads"}""", ann)
+      } yield {
+        assertEquals((edited.status, edited.header("content-type")), (Status.Ok, Some("application/json")))
+        assertEquals(edited.body, """{"customer":"Pads replaced","internal":null}""")
+        assertEquals(cleared.body, """{"customer":null,"internal":null}""")
+        assertEquals(
+          card.body,
+          """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","system":"Brakes","notes":{"customer":null,"internal":null}}"""
+        )
+        assertEquals(invalid.status, Status.BadRequest)
+        assert(invalid.body.contains("at .customer"), invalid.body)
+      }
+    }
+  }
+
   coilixTest("uploads the fleet to the registry of the manufacturer in one batch") {
     for {
       uploaded <- awaitedStatus(bean[ProcessorManager], WorkshopProcessor.FleetRegistryUpload)(_.all(WorkerState.Completed))

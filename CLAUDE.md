@@ -38,6 +38,8 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
 | `29_kafka` | `kafka` | `dev.coilix.kafka` | Scala | Kafka na fs2-kafka: nazwani klienci kilku klastrów, tematy z kodekami, zatwierdzanie paczkami i klient administracyjny (ADR 0059) |
 | `30_processing_kafka` | `processing-kafka` | `dev.coilix.processing.kafka` | Scala | procesory tła czytające Kafkę: partycje jako sloty shardów, zatwierdzanie przed zamknięciem konsumenta (ADR 0060) |
+| `31_json` | `json` | `dev.coilix.json` | Scala | JSON na circe: uchwyty `EncoderObject`/`DecoderObject`/`JsonObject` z `derives`, kodeki `@ValueType`, enumów, `EditOption` i `Secret` tylko do odczytu (ADR 0072, 0075) |
+| `32_web_circe` | `web-circe` | `dev.coilix.web.circe` | Scala | ciała endpointów `web` jako JSON z uchwytów `json` (ADR 0075) |
 | `90_demo` | `demo` | `dev.coilix.demo` | Scala | aplikacja demo |
 | `99_docs` | `docs` | `com.example` | Scala, Docusaurus | przykłady do przewodników, wspólna dokumentacja API i strona `docs.coilix.dev` |
 
@@ -45,7 +47,7 @@ Plugin IntelliJ dla frameworka (`@Slf4s` w edytorze) jest w osobnym repozytorium
 
 `99_docs` nie jest publikowany. Kod Scali leży w `examples/next/scala` (a nie w `src/main/scala`) i jest w pakiecie `com.example`, bo pokazuje kod aplikacji użytkownika. Strona Docusaurus jest w `99_docs/website/` i podlega zasadom z `docs/process/documentation.md`.
 
-Moduły `data`, `web`, `processing`, `logging` i `kafka` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się przez `CoilixModule` w `META-INF/services` i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
+Moduły `data`, `web`, `processing`, `logging`, `kafka` i `json` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się przez `CoilixModule` w `META-INF/services` i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
 
 Nowy moduł dodaje się w `build.sbt` przez `scalaModule`, `slf4sModule` (z loggerem `@Slf4s`) albo `javaModule`. Artefakt dostaje nazwę `coilix-<projekt sbt>`, a każdy moduł potrzebuje `description` (trafia do POM-a). Moduł, którego nie publikujemy (`demo` i puste moduły funkcji do czasu pierwszej implementacji), dostaje `.settings(unpublished)`, czyli `publish / skip := true` bez bazy MiMa.
 Moduły używają `idePackagePrefix`, więc pliki leżą bezpośrednio w `src/main/scala`, bez katalogów pakietu.

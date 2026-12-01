@@ -1,0 +1,84 @@
+---
+id: json
+title: JSON
+description: Zapis i odczyt case class, typów wartości, enumów i zmian jako JSON z jednym uchwytem na typ, także jako ciała endpointów HTTP.
+sidebar_position: 19
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Parcel from '!!raw-loader!@examples/scala/json/Parcel.scala';
+import ParcelId from '!!raw-loader!@examples/scala/json/ParcelId.scala';
+import ParcelSize from '!!raw-loader!@examples/scala/json/ParcelSize.scala';
+import Delivery from '!!raw-loader!@examples/scala/json/Delivery.scala';
+import ParcelChange from '!!raw-loader!@examples/scala/json/ParcelChange.scala';
+import ParcelApi from '!!raw-loader!@examples/scala/json/ParcelApi.scala';
+import ParcelTest from '!!raw-loader!@examples/test/json/ParcelTest.scala';
+
+Ta strona pokazuje, jak zapisać typy jako JSON i odczytać je z powrotem. Moduł `json` stoi na [circe](https://circe.github.io/circe/): typ dostaje jeden uchwyt, a uchwyt daje mu potrzebny `Encoder` i `Decoder` circe.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-json" % "<version>"
+```
+
+## Uchwyty
+
+| Typ jest | Uchwyt | Daje |
+|---|---|---|
+| tylko wysyłany, np. odpowiedź | `derives EncoderObject` | `Encoder` |
+| tylko przyjmowany, np. żądanie | `derives DecoderObject` | `Decoder` |
+| wysyłany i przyjmowany | `derives JsonObject` | oba |
+
+Uchwyt działa dla typu, a także dla jego `Option`, `List`, `Vector`, `Set`, `Seq` i `Map[String, _]`. Typu z samym encoderem nie da się przez pomyłkę odczytać: odczyt się nie kompiluje.
+
+<CodeBlock language="scala" title="Parcel.scala">{Parcel}</CodeBlock>
+
+`Parcel(ParcelId("P-7"), ParcelSize.Small, Delivery.Courier("Main St 1"), None)` zapisuje się jako:
+
+```json
+{"id":"P-7","size":"small","delivery":{"Courier":{"address":"Main St 1"}},"note":null}
+```
+
+## Jak zapisują się typy
+
+- Case class to obiekt jej pól. Brakujące pole `Option` czyta się jako `None`, a każde inne brakujące pole kończy się błędem z jego ścieżką, np. `.delivery.address`.
+- [Typ wartości](value-types.mdx) zapisuje się jako jego wewnętrzna wartość. Przy odczycie działa jego konstruktor, więc jego kontrole odrzucają złe wartości ze swoim komunikatem:
+
+<CodeBlock language="scala" title="ParcelId.scala">{ParcelId}</CodeBlock>
+
+- Enum, którego przypadki nie mają parametrów, zapisuje się jako nazwa przypadku. Z `@Enumerated` nazwy, aliasy i wielkość liter wynikają z `@EnumName` i `ignoreCase`, tak samo jak w konfiguracji:
+
+<CodeBlock language="scala" title="ParcelSize.scala">{ParcelSize}</CodeBlock>
+
+- Sealed trait albo enum z parametrami w przypadkach to obiekt z jednym polem nazwanym jak przypadek. Case object to pusty obiekt:
+
+<CodeBlock language="scala" title="Delivery.scala">{Delivery}</CodeBlock>
+
+- Każde inne pole potrzebuje własnego encodera albo decodera, zwykle uchwytu swojego typu. Pole bez niego zatrzymuje kompilację z jego ścieżką i uchwytem do dodania.
+
+## Częściowe zmiany
+
+Pole `EditOption` odróżnia „zostaw wartość” od „wyczyść”: brakujące pole albo `null` to `NoEdit`, `{"value":null}` to `SetTo(None)`, a `{"value":"..."}` to `SetTo(Some(...))`:
+
+<CodeBlock language="scala" title="ParcelChange.scala">{ParcelChange}</CodeBlock>
+
+## Sekrety
+
+Pole `Secret` można odczytać, np. hasło w żądaniu, ale typu z polem `Secret` nie da się zapisać: `derives EncoderObject` albo `derives JsonObject` zatrzymuje kompilację. Zostaw `DecoderObject` dla żądania i odpowiadaj typem bez sekretu.
+
+## Ciała endpointów HTTP
+
+Moduł `web-circe` czyta parametry `@Body` i zapisuje odpowiedzi jako `application/json` dla typów z uchwytem i ich list:
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-web-circe" % "<version>"
+```
+
+<CodeBlock language="scala" title="ParcelApi.scala">{ParcelApi}</CodeBlock>
+
+`import dev.coilix.web.circe.given` daje czytniki i pisarzy obok [endpointów](http-endpoints.mdx). JSON-em są tylko typy z uchwytem, więc ciało `String` zostaje zwykłym tekstem. Ciało, które nie jest JSON-em albo nie pasuje do typu, daje `400` w formacie Problem Details z powodem i ścieżką pola, np. `Missing required field at .id`.
+
+## Test
+
+<CodeBlock language="scala" title="ParcelTest.scala">{ParcelTest}</CodeBlock>

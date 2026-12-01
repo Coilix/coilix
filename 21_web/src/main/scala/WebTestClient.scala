@@ -30,6 +30,10 @@ case class WebTestClient(handle: HttpRequest => IO[HttpResponse]) {
   /** Sends a `PUT` request with the text body. */
   def put(path: String, body: String, headers: (String, String)*): IO[TestResponse] = send(HttpMethod.Put, path, body, headers*)
 
+  /** Sends a `PATCH` request with the text body. */
+  def patch(path: String, body: String, headers: (String, String)*): IO[TestResponse] =
+    send(HttpMethod.Patch, path, body, headers*)
+
   /** Sends a `DELETE` request. */
   def delete(path: String, headers: (String, String)*): IO[TestResponse] = send(HttpMethod.Delete, path, "", headers*)
 

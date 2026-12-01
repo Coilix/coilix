@@ -23,5 +23,11 @@ case class ServiceBoard(ledger: ServiceJobLedger) extends ServiceBoardApi {
   override def close(job: String): EitherT[IO, ServiceJobError, Response[Nothing]] =
     EitherT(ledger.close(job)).as(Response.noContent)
 
+  override def card(job: String): EitherT[IO, ServiceJobError, Response[ServiceJobCard]] =
+    EitherT(ledger.card(job)).map(Response.ok(_))
+
+  override def editNotes(job: String, change: JobNotesChange): EitherT[IO, ServiceJobError, Response[JobNotes]] =
+    EitherT(ledger.editNotes(job, change)).map(Response.ok(_))
+
   override def openingHours(): IO[String] = IO.pure("Mon-Fri 7:00-18:00")
 }

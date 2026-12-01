@@ -1,0 +1,46 @@
+package dev.coilix.json
+
+import scala.quoted.Type
+
+/**
+ * How one type is written or read as JSON, as plain data that [[dev.coilix.json.JsonPlanner]] reads from the types before
+ * [[dev.coilix.json.JsonMacro]] generates code from it.
+ */
+private[json] enum JsonPlan {
+
+  /** The planned type. */
+  def tpe: Type[?]
+
+  /** A type with its own given encoder or decoder. */
+  case Existing(tpe: Type[?])
+
+  /** The derived type itself, in a field of a recursive type, written by the handle being derived. */
+  case Recursive(tpe: Type[?])
+
+  /** A [[dev.coilix.annotation.ValueType]] written as its field `field`. */
+  case Value(tpe: Type[?], field: String, inner: JsonPlan)
+
+  /** An enum without parameters written as the name of its case; `cases` name the cases of an enum without `@Enumerated`. */
+  case Named(tpe: Type[?], annotated: Boolean, cases: List[String])
+
+  /** An `Option` of `inner`. */
+  case Optional(tpe: Type[?], inner: JsonPlan)
+
+  /** A `List`, `Vector`, `Set` or `Seq` of `inner`. */
+  case Many(tpe: Type[?], inner: JsonPlan)
+
+  /** A `Map` from text to `inner`. */
+  case Keyed(tpe: Type[?], inner: JsonPlan)
+
+  /** An [[dev.coilix.common.edit.EditOption]] of `inner`. */
+  case Edit(tpe: Type[?], inner: JsonPlan)
+
+  /** A case class written as an object of its fields, in order. */
+  case Record(tpe: Type[?], fields: List[(String, JsonPlan)])
+
+  /** A sealed type written as an object with one field named after its case. */
+  case Choice(tpe: Type[?], cases: List[(String, JsonPlan)])
+
+  /** A case object or a case of an enum without parameters, inside a [[Choice]]. */
+  case Singleton(tpe: Type[?])
+}
