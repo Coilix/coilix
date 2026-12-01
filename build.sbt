@@ -33,7 +33,7 @@ ThisBuild / developers           := List(
   )
 )
 
-ReleaseGroups.buildSettings(Seq(ReleaseGroups.core, "data", "web", "processing", "logging", "kafka"))
+ReleaseGroups.buildSettings(Seq(ReleaseGroups.core, "data", "web", "processing", "logging", "kafka", "json"))
 
 lazy val forbiddenWarts: Seq[wartremover.Wart] = Seq(
   Wart.Var,
@@ -317,6 +317,24 @@ lazy val processingKafka = slf4sModule("processing-kafka", "30_processing_kafka"
     Test / parallelExecution := false
   )
 
+lazy val json = scalaModule("json", "31_json", "dev.coilix.json")
+  .dependsOn(config)
+  .settings(featureGroup("json"))
+  .settings(
+    description := "JSON for Coilix on circe: handles derived by `derives JsonObject` with codecs of value types, enums and edits",
+    libraryDependencies += Dependencies.circeCore
+  )
+
+lazy val webCirce = slf4sModule("web-circe", "32_web_circe", "dev.coilix.web.circe")
+  .dependsOn(web, json, testkit % Test)
+  .settings(featureGroup("web"))
+  .settings(
+    description              := "Bodies of Coilix HTTP endpoints as JSON, read and written by the handles of the JSON module",
+    libraryDependencies ++= Seq(Dependencies.circeJawn, Dependencies.munitCatsEffect % Test),
+    Test / fork              := true,
+    Test / parallelExecution := false
+  )
+
 lazy val security = slf4sModule("security", "11_security", "dev.coilix.security")
   .dependsOn(context)
   .settings(coreGroup)
@@ -345,7 +363,7 @@ lazy val testkit = slf4sModule("testkit", "16_testkit", "dev.coilix.testkit")
   )
 
 lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
-  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, testkit % Test)
+  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, json, webCirce, testkit % Test)
   .settings(unpublished)
   .settings(
     coverageEnabled          := false,
@@ -375,7 +393,7 @@ def javadocMapping(line: String): String =
   s"-external-mappings:dev[.]coilix[.]annotation.*::javadoc::https://docs.coilix.dev/api/$line/javadoc/"
 
 lazy val docs = slf4sModule("docs", "99_docs", "com.example")
-  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, testkit % Test)
+  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, json, webCirce, testkit % Test)
   .settings(unpublished)
   .settings(
     description                                        := "Compiled examples and the combined API documentation of the Coilix documentation site",
@@ -408,7 +426,9 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (processing / Compile / tastyFiles).value,
         (logging / Compile / tastyFiles).value,
         (kafka / Compile / tastyFiles).value,
-        (processingKafka / Compile / tastyFiles).value
+        (processingKafka / Compile / tastyFiles).value,
+        (json / Compile / tastyFiles).value,
+        (webCirce / Compile / tastyFiles).value
       ).flatten
     ),
     Compile / doc / dependencyClasspath ++= (slf4sPlugin / Compile / dependencyClasspath).value,
@@ -442,6 +462,8 @@ lazy val modules: Seq[ProjectReference] =
     logging,
     kafka,
     processingKafka,
+    json,
+    webCirce,
     boot,
     testkit,
     demo,
@@ -457,7 +479,7 @@ lazy val root = (project in file("."))
       ModuleLayers.check(
         buildDependencies.value,
         coreModules.map(_.id),
-        Seq(data, web, processing, logging).map(_.id)
+        Seq(data, web, processing, logging, json).map(_.id)
       )
     ),
     Compile / compile := Def.uncached((Compile / compile).dependsOn(checkModuleLayers).value)

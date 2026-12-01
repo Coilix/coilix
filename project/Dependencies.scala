@@ -17,6 +17,12 @@ object Dependencies {
     "org.http4s" %% "http4s-dsl"          % "0.23.39"
   )
 
+  /** The JSON library circe, for the json module. */
+  val circeCore: ModuleID = "io.circe" %% "circe-core" % "0.14.17"
+
+  /** The Jawn parser of circe, which reads JSON from bytes, for the web-circe module. */
+  val circeJawn: ModuleID = "io.circe" %% "circe-jawn" % "0.14.17"
+
   /** The Kafka client on fs2 and cats-effect, for the kafka module. */
   val fs2Kafka: ModuleID = "com.github.fd4s" %% "fs2-kafka" % "3.9.1"
 

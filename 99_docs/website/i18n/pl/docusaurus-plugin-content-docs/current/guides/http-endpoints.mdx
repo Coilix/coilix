@@ -46,7 +46,7 @@ Trait się nie kompiluje, gdy parametr nie ma źródła albo dekodera, zmienna �
 | `IO[Response[A]]` | status, nagłówki i ciało z `Response` |
 | `EitherT[IO, E, Response[A]]` | odpowiedź albo błąd `E` jako problem |
 
-Ciało zapisuje podany `BodyWriter`, który istnieje dla tekstu i bajtów; moduł JSON doda zapis case class.
+Ciało zapisuje podany `BodyWriter`, który istnieje dla tekstu i bajtów; z modułem `web-circe` typy z uchwytem JSON są zapisywane jako JSON (zob. [JSON](json.mdx)).
 
 Błąd ma format Problem Details (RFC 9457) jako `application/problem+json`, ze stałym `code`, angielskim `detail`, jego `arguments` i `errorId` żądania. Typ błędu, który rozszerza `HttpError`, zna swój problem:
 

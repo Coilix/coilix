@@ -46,7 +46,7 @@ The trait does not compile when a parameter has no source or no decoder, a path 
 | `IO[Response[A]]` | the status, headers and body of the `Response` |
 | `EitherT[IO, E, Response[A]]` | the response, or the error `E` as a problem |
 
-The body is written by a given `BodyWriter`, which exists for text and bytes; the JSON module will bring writers for case classes.
+The body is written by a given `BodyWriter`, which exists for text and bytes; with the `web-circe` module, types with a JSON handle are written as JSON (see [JSON](json.mdx)).
 
 An error is answered in the format of Problem Details (RFC 9457) as `application/problem+json`, with a stable `code`, an English `detail`, its `arguments` and the `errorId` of the request. An error type that extends `HttpError` knows its problem:
 

@@ -71,7 +71,7 @@ object Vehicle extends JsonObject[Vehicle] {
 
 ## Kroki (osobne PR-y)
 
-1. Uchwyty `EncoderObject`/`DecoderObject`/`JsonObject` przez `derives`, kodeki typów rdzenia z pkt 2 i most `web-circe` (krok 2 COILIX-00023).
+1. Uchwyty `EncoderObject`/`DecoderObject`/`JsonObject` przez `derives`, kodeki typów rdzenia z pkt 2 i most `web-circe` (krok 2 COILIX-00023). Zrobione (ADR 0075); sealed traity w formie `Wrapped` już w tym kroku.
 2. `Shape` z companionem `extends <Uchwyt>[A]` i sprawdzaniem symetrii, sealed traity w obu strategiach.
 
 ## Kryteria akceptacji

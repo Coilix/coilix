@@ -1,0 +1,84 @@
+---
+id: json
+title: JSON
+description: Write and read case classes, value types, enums and edits as JSON with one handle per type, also as bodies of HTTP endpoints.
+sidebar_position: 19
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Parcel from '!!raw-loader!@examples/scala/json/Parcel.scala';
+import ParcelId from '!!raw-loader!@examples/scala/json/ParcelId.scala';
+import ParcelSize from '!!raw-loader!@examples/scala/json/ParcelSize.scala';
+import Delivery from '!!raw-loader!@examples/scala/json/Delivery.scala';
+import ParcelChange from '!!raw-loader!@examples/scala/json/ParcelChange.scala';
+import ParcelApi from '!!raw-loader!@examples/scala/json/ParcelApi.scala';
+import ParcelTest from '!!raw-loader!@examples/test/json/ParcelTest.scala';
+
+This page shows how to write types as JSON and read them back. The `json` module stands on [circe](https://circe.github.io/circe/): a type gets one handle, and the handle gives it the circe `Encoder` and `Decoder` it needs.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-json" % "<version>"
+```
+
+## Handles
+
+| The type is | Handle | Gives |
+|---|---|---|
+| only sent, such as a response | `derives EncoderObject` | an `Encoder` |
+| only received, such as a request | `derives DecoderObject` | a `Decoder` |
+| sent and received | `derives JsonObject` | both |
+
+The handle works for the type and also for its `Option`, `List`, `Vector`, `Set`, `Seq` and `Map[String, _]`. A type with only an encoder cannot be read by mistake: reading it does not compile.
+
+<CodeBlock language="scala" title="Parcel.scala">{Parcel}</CodeBlock>
+
+`Parcel(ParcelId("P-7"), ParcelSize.Small, Delivery.Courier("Main St 1"), None)` is written as:
+
+```json
+{"id":"P-7","size":"small","delivery":{"Courier":{"address":"Main St 1"}},"note":null}
+```
+
+## How types are written
+
+- A case class is an object of its fields. A missing `Option` field reads as `None`, and any other missing field fails with its path, such as `.delivery.address`.
+- A [value type](value-types.mdx) is written as its inner value. Its constructor runs when it is read, so its checks reject invalid values with their message:
+
+<CodeBlock language="scala" title="ParcelId.scala">{ParcelId}</CodeBlock>
+
+- An enum whose cases have no parameters is written as the name of its case. With `@Enumerated` the names, aliases and letter case follow `@EnumName` and `ignoreCase`, the same as in the configuration:
+
+<CodeBlock language="scala" title="ParcelSize.scala">{ParcelSize}</CodeBlock>
+
+- A sealed trait, or an enum whose cases have parameters, is an object with one field named after the case. A case object is an empty object:
+
+<CodeBlock language="scala" title="Delivery.scala">{Delivery}</CodeBlock>
+
+- Any other field needs its own encoder or decoder, usually the handle of its type. A field without one stops the compilation with its path and the handle to add.
+
+## Partial updates
+
+An `EditOption` field tells "keep the value" apart from "clear it": a missing field or `null` reads as `NoEdit`, `{"value":null}` as `SetTo(None)` and `{"value":"..."}` as `SetTo(Some(...))`:
+
+<CodeBlock language="scala" title="ParcelChange.scala">{ParcelChange}</CodeBlock>
+
+## Secrets
+
+A `Secret` field can be read, for example a password in a request, but a type with a `Secret` field cannot be written: `derives EncoderObject` or `derives JsonObject` stops the compilation. Keep a `DecoderObject` for the request and answer with a type without the secret.
+
+## Bodies of HTTP endpoints
+
+The `web-circe` module reads `@Body` parameters and writes responses as `application/json` for types with a handle and for lists of them:
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-web-circe" % "<version>"
+```
+
+<CodeBlock language="scala" title="ParcelApi.scala">{ParcelApi}</CodeBlock>
+
+`import dev.coilix.web.circe.given` brings the readers and writers next to the [endpoints](http-endpoints.mdx). Only types with a handle are JSON, so a `String` body stays plain text. A body that is not JSON or does not fit the type answers `400` in the format of Problem Details, with the reason and the path of the field, such as `Missing required field at .id`.
+
+## Test
+
+<CodeBlock language="scala" title="ParcelTest.scala">{ParcelTest}</CodeBlock>

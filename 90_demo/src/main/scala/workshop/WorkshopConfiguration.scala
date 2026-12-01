@@ -43,7 +43,7 @@ final class WorkshopConfiguration {
   /** The service jobs open at the start of the shift. */
   @Bean
   def serviceJobLedger(): IO[ServiceJobLedger] =
-    IO.ref(List("WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 oil")).map(ServiceJobLedger(_))
+    ServiceJobLedger.of(List("WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 oil"))
 
   /** The staff badges: Ann is a mechanic and Bob a foreman. */
   @Bean
