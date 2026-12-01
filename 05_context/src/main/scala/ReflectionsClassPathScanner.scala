@@ -3,6 +3,7 @@ package dev.coilix.context
 import dev.coilix.annotation.Component
 import dev.coilix.annotation.Configuration
 import dev.coilix.annotation.ConfigurationProperties
+import dev.coilix.annotation.Controller
 import dev.coilix.annotation.Repository
 import dev.coilix.annotation.Service
 import java.lang.annotation.Annotation
@@ -26,7 +27,14 @@ import scala.jdk.CollectionConverters.*
 case class ReflectionsClassPathScanner(factory: BeanDefinitionFactory) extends ClassPathScanner {
 
   private val componentAnnotations: List[Class[? <: Annotation]] =
-    List(classOf[Component], classOf[Service], classOf[Repository], classOf[Configuration], classOf[ConfigurationProperties])
+    List(
+      classOf[Component],
+      classOf[Service],
+      classOf[Repository],
+      classOf[Controller],
+      classOf[Configuration],
+      classOf[ConfigurationProperties]
+    )
 
   override def scan(basePackage: String): List[BeanDefinition] =
     componentTypes(reflectionsFor(basePackage)).flatMap(factory.create)

@@ -21,7 +21,7 @@ Thank you for helping. This file is a short summary. The full workflow (in Polis
 4. Before opening a pull request, run:
 
    ```sh
-   sbt testFull doc demo/run
+   sbt testFull doc "demo/run --coilix.cats-effect.exit-after-runners=true"
    ```
 
    and check that the `doc` output has no `Couldn't resolve a member for the given link query` warnings.

@@ -28,7 +28,7 @@ final class BayMonitor(identity: ReplicaIdentity, @Value("${workshop.bays:4}") b
   /** The number of checks so far. */
   def checksDone: Int = checks.get
 
-  @Scheduled(fixedRate = "${workshop.bay-check-interval:1s}")
+  @Scheduled(fixedRate = "${workshop.bay-check-interval:1m}")
   private def checkBays(): IO[Unit] =
     IO(checks.incrementAndGet()).flatMap(check =>
       logF.info(

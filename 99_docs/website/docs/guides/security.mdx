@@ -42,7 +42,7 @@ The annotations take the role and permission objects, so a misspelt role does no
 
 <CodeBlock language="scala" title="OrderDesk.scala">{OrderDesk}</CodeBlock>
 
-`AccessRules.of[OrderDesk]` reads the annotations at compile time into an `AccessRule` for each method. The `web` module will do this for its endpoints, so applications rarely call it themselves.
+`AccessRules.of[OrderDesk]` reads the annotations at compile time into an `AccessRule` for each method. The `web` module does this for its [HTTP endpoints](http-endpoints.mdx), so applications rarely call it themselves.
 
 ## Decide access
 

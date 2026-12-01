@@ -1,0 +1,98 @@
+package dev.coilix.web
+
+import cats.data.EitherT
+import cats.effect.IO
+import dev.coilix.annotation.Slf4s
+import dev.coilix.security.AccessContext
+import dev.coilix.security.AccessDecision
+import dev.coilix.security.AccessPolicy
+import dev.coilix.security.AuthenticationError
+import dev.coilix.security.Authenticator
+import dev.coilix.security.Credentials
+import dev.coilix.security.Principal
+
+/**
+ * Sends a request to its endpoint: it finds the endpoint by method and path, authenticates a bearer token, asks the
+ * [[dev.coilix.security.AccessPolicy]] for the rule of the endpoint, reads the body and answers failures with problems.
+ *
+ * @param endpoints
+ *   the endpoints of the controllers
+ * @param authenticator
+ *   turns a bearer token into a principal
+ * @param policy
+ *   decides on the access rules
+ * @param beans
+ *   the beans the endpoints look up
+ * @param settings
+ *   the web settings
+ */
+@Slf4s
+case class WebRouter(
+  endpoints:     List[Endpoint],
+  authenticator: Authenticator,
+  policy:        AccessPolicy,
+  beans:         WebBeans,
+  settings:      WebSettings
+) {
+
+  /** The response of the endpoint of the request, or a problem. */
+  def handle(request: HttpRequest, requestId: String): IO[HttpResponse] = {
+    val matching = endpoints.flatMap(endpoint => endpoint.template.matches(request.path).map(endpoint -> _))
+    matching.find(_._1.method == request.method) match {
+      case Some((endpoint, values))  => called(endpoint, values, request, requestId).handleErrorWith(failed(request, requestId, _))
+      case None if matching.nonEmpty =>
+        IO.pure(notAllowed(request).response(requestId).withHeader("Allow", matching.map(_._1.method.name).distinct.mkString(", ")))
+      case None                      => IO.pure(HttpProblem.notFound(request.path).response(requestId))
+    }
+  }
+
+  private def called(endpoint: Endpoint, values: Map[String, String], request: HttpRequest, requestId: String): IO[HttpResponse] =
+    authenticated(request).value.flatMap {
+      case Left(error)      => logF.info(s"Refused credentials of ${request.method.name} ${request.path}: ${error.message}").as(
+          HttpProblem.unauthenticated.response(requestId)
+        )
+      case Right(principal) => authorized(endpoint, values, request, RequestContext.of(requestId, principal, request))
+    }
+
+  private def authorized(
+    endpoint: Endpoint,
+    values:   Map[String, String],
+    request:  HttpRequest,
+    context:  RequestContext
+  ): IO[HttpResponse] =
+    policy.decide(endpoint.rule, context.principal, context.access).flatMap {
+      case AccessDecision.Granted                       =>
+        withBody(request, context)(body => endpoint.handle(EndpointCall(request, body, values, context, beans)))
+      case AccessDecision.Unauthenticated               => IO.pure(HttpProblem.unauthenticated.response(context.requestId))
+      case AccessDecision.Forbidden(roles, permissions) =>
+        logF.info(
+          s"Forbade ${endpoint.route} without roles ${roles.map(_.name).mkString(", ")} or permissions ${permissions.mkString(", ")}"
+        )
+          .as(HttpProblem.forbidden.response(context.requestId))
+    }
+
+  private def withBody(request: HttpRequest, context: RequestContext)(answer: Array[Byte] => IO[HttpResponse]): IO[HttpResponse] =
+    request.body.take(settings.maxBodySize.toLong + 1).compile.to(Array).flatMap { bytes =>
+      if (bytes.length > settings.maxBodySize) IO.pure(tooLarge.response(context.requestId)) else answer(bytes)
+    }
+
+  private def authenticated(request: HttpRequest): EitherT[IO, AuthenticationError, Option[Principal]] =
+    request.header("authorization") match {
+      case None                                                   => EitherT.rightT(None)
+      case Some(value) if value.toLowerCase.startsWith("bearer ") =>
+        authenticator.authenticate(Credentials.Bearer(value.drop("bearer ".length).trim)).map(Some(_))
+      case Some(_)                                                => EitherT.leftT(AuthenticationError.InvalidCredentials("only bearer tokens are accepted"))
+    }
+
+  private def failed(request: HttpRequest, requestId: String, error: Throwable): IO[HttpResponse] =
+    logF.error(s"${request.method.name} ${request.path} failed (errorId $requestId)", error).as(
+      (if (settings.includeDetails) HttpProblem.internal.copy(message = s"${error.getClass.getName}: ${error.getMessage}")
+       else HttpProblem.internal).response(requestId)
+    )
+
+  private def notAllowed(request: HttpRequest): HttpProblem =
+    HttpProblem(Status.MethodNotAllowed, "web.method-not-allowed", s"${request.path} does not allow ${request.method.name}")
+
+  private val tooLarge: HttpProblem =
+    HttpProblem(Status.PayloadTooLarge, "web.body-too-large", s"The body is larger than ${settings.maxBodySize} bytes")
+}

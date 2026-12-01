@@ -13,8 +13,8 @@ import dev.coilix.boot.CoilixIOApp
  * through `META-INF/services`, and `--workshop.telematics.enabled=true` turns on the telematics uplink.
  *
  * The workshop is a `CoilixIOApp`: its context lives in the main fiber of cats-effect, whose runtime is the `ioRuntime` bean.
- * `coilix.cats-effect.exit-after-runners` in `application.yaml` closes the workshop after the shift, and
- * `--coilix.cats-effect.exit-after-runners=false` keeps it open until it is stopped with Ctrl+C.
+ * It serves its HTTP endpoints on port 8080 and its health on port 8081 and runs until it is stopped, with Ctrl+C or a
+ * termination signal, like a server; `--coilix.cats-effect.exit-after-runners=true` closes it after the shift instead.
  */
 @CoilixApplication(scanBasePackages = Array("dev.coilix.demo.access", "dev.coilix.demo.vehicle", "dev.coilix.demo.workshop"))
 object DemoApplication extends CoilixIOApp

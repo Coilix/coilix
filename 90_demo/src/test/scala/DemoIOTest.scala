@@ -30,9 +30,7 @@ import dev.coilix.demo.workshop.ProcessorWatch
 import dev.coilix.demo.workshop.RecallBoard
 import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
-import dev.coilix.demo.workshop.ServiceBoardGate
 import dev.coilix.demo.workshop.ServiceDesk
-import dev.coilix.demo.workshop.ServiceJobs
 import dev.coilix.demo.workshop.TroubleshootingDesk
 import dev.coilix.demo.workshop.WarrantyClaim
 import dev.coilix.demo.workshop.WarrantyDesk
@@ -49,11 +47,12 @@ import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.ProcessorStatus
 import dev.coilix.processing.WorkerState
-import dev.coilix.security.AccessDecision
-import dev.coilix.security.Principal
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
+import dev.coilix.web.Status
+import dev.coilix.web.WebServer
+import dev.coilix.web.WebTestClient
 import munit.CatsEffectSuite
 import scala.concurrent.duration.DurationInt
 
@@ -201,20 +200,31 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
-  coilixTest("lets the staff use the service board by the access annotations of its operations") {
-    val gate     = bean[ServiceBoardGate]
-    val mechanic = Principal("u-1", "ann", realmRoles = Set("mechanic"))
-    val foreman  = Principal("u-2", "bob", realmRoles = Set("foreman"))
-    for {
-      jobs    <- gate.check("openJobs", Some(mechanic))
-      denied  <- gate.check("close", Some(mechanic))
-      closing <- gate.check("close", Some(foreman))
-      hours   <- gate.check("openingHours", None)
-      anybody <- gate.check("openJobs", None)
-    } yield {
-      assertEquals((jobs, closing, hours), (AccessDecision.Granted, AccessDecision.Granted, AccessDecision.Granted))
-      assertEquals(denied, AccessDecision.Forbidden(Set.empty, Set(ServiceJobs.Close)))
-      assertEquals(anybody, AccessDecision.Unauthenticated)
+  coilixTest("serves the service board over HTTP to the staff by their badges and roles") {
+    val ann = "Authorization" -> "Bearer badge-ann"
+    val bob = "Authorization" -> "Bearer badge-bob"
+    bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
+      for {
+        hours   <- client.get("/service-board/hours")
+        nobody  <- client.get("/service-board/jobs")
+        jobs    <- client.get("/service-board/jobs", ann)
+        denied  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", ann)
+        closed  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", bob)
+        unknown <- client.post("/service-board/jobs/nothing/close", "", bob)
+        after   <- client.get("/service-board/jobs", bob)
+      } yield {
+        assertEquals((hours.status, hours.body), (Status.Ok, "Mon-Fri 7:00-18:00"))
+        assertEquals(
+          (nobody.status, denied.status, closed.status, unknown.status),
+          (Status.Unauthorized, Status.Forbidden, Status.NoContent, Status.NotFound)
+        )
+        assertEquals(
+          jobs.body.linesIterator.toList,
+          List("Open jobs for ann:", "WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 oil")
+        )
+        assertEquals(after.body.linesIterator.toList, List("Open jobs for bob:", "WVWZZZ1KZ6W000001 brakes"))
+        assert(unknown.body.contains("\"code\":\"service-job.unknown\""), unknown.body)
+      }
     }
   }
 

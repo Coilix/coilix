@@ -78,6 +78,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0071](0071-pause-resume-and-processing-health.md) | Wstrzymanie shardów i zdrowie procesorów | proponowana |
 | [0072](0072-web-security-cache-and-json-design.md) | Projekt modułów web, security, cache i JSON | proponowana |
 | [0073](0073-authorization-model-in-core.md) | Model autoryzacji w rdzeniu | proponowana |
+| [0074](0074-web-module-skeleton.md) | Szkielet modułu web | proponowana |
 
 ## Nowa decyzja
 

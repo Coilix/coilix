@@ -42,7 +42,7 @@ Adnotacje przyjmują obiekty ról i uprawnień, więc literówka w roli się nie
 
 <CodeBlock language="scala" title="OrderDesk.scala">{OrderDesk}</CodeBlock>
 
-`AccessRules.of[OrderDesk]` czyta adnotacje przy kompilacji i daje `AccessRule` dla każdej metody. Moduł `web` będzie to robił dla swoich endpointów, więc aplikacja rzadko woła to sama.
+`AccessRules.of[OrderDesk]` czyta adnotacje przy kompilacji i daje `AccessRule` dla każdej metody. Moduł `web` robi to dla swoich [endpointów HTTP](http-endpoints.mdx), więc aplikacja rzadko woła to sama.
 
 ## Decyzja o dostępie
 

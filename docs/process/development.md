@@ -50,12 +50,12 @@ Zasady:
 ### 3. Sprawdzenie lokalne przed PR
 
 ```sh
-sbt -Dsbt.server.autostart=false testFull doc demo/run
+sbt -Dsbt.server.autostart=false testFull doc "demo/run --coilix.cats-effect.exit-after-runners=true"
 ```
 
 - `testFull` przechodzi (kompilacja z `-Werror`, warty wartremovera razem z własnymi z `tools/warts`, scalafmt).
 - W logu `doc` nie ma `Couldn't resolve a member for the given link query`.
-- `demo/run` startuje i pokazuje nową funkcję, jeśli task jej dotyczy.
+- `demo/run` startuje i pokazuje nową funkcję, jeśli task jej dotyczy. Samo demo działa do Ctrl+C jak serwer, więc w definicji ukończenia uruchamia się je z `--coilix.cats-effect.exit-after-runners=true`, które zamyka je po runnerach.
 
 ### 4. Pull request
 

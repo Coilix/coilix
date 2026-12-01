@@ -74,8 +74,18 @@ Requirements: Scala 3.9 or newer and JDK 17 or newer.
 ```sh
 sbt testFull      # all tests
 sbt testCoverage  # tests with a coverage report
-sbt demo/run      # the demo application
+sbt demo/run      # the demo application, which serves HTTP until Ctrl+C
+sbt "demo/run --coilix.cats-effect.exit-after-runners=true"   # the demo, ending after its runners
 sbt doc           # API documentation
+```
+
+While the demo runs, its endpoints answer on port 8080 and its health on port 8081:
+
+```sh
+curl localhost:8080/service-board/hours
+curl -H 'Authorization: Bearer badge-ann' localhost:8080/service-board/jobs
+curl -X POST -H 'Authorization: Bearer badge-bob' 'localhost:8080/service-board/jobs/TMBJJ7NE8J0000002%20oil/close'
+curl localhost:8081/health/readiness
 ```
 
 ## Roadmap

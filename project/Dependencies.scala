@@ -11,6 +11,12 @@ object Dependencies {
   val munitCatsEffect: ModuleID = "org.typelevel"  %% "munit-cats-effect" % "2.2.1"
   val fs2Core:         ModuleID = "co.fs2"         %% "fs2-core"          % "3.16.0"
 
+  /** The http4s server Ember and its DSL, for the web module. */
+  val http4s: Seq[ModuleID] = Seq(
+    "org.http4s" %% "http4s-ember-server" % "0.23.39",
+    "org.http4s" %% "http4s-dsl"          % "0.23.39"
+  )
+
   /** The Kafka client on fs2 and cats-effect, for the kafka module. */
   val fs2Kafka: ModuleID = "com.github.fd4s" %% "fs2-kafka" % "3.9.1"
 

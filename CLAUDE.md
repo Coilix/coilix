@@ -32,7 +32,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `15_boot` | `boot` | `dev.coilix.boot` | Scala | start aplikacji, także jako `CoilixIOApp` z runnerami w `IO` (ADR 0033, 0034) |
 | `16_testkit` | `testkit` | `dev.coilix.testkit` | Scala | kontekst Coilix w testach munit, także w `IO` z munit-cats-effect (ADR 0016, 0035) |
 | `20_data` | `data` | `dev.coilix.data` | Scala | bazy danych (planowane) |
-| `21_web` | `web` | `dev.coilix.web` | Scala | endpointy (planowane) |
+| `21_web` | `web` | `dev.coilix.web` | Scala | endpointy HTTP na http4s i Emberze: kontrakt-trait z `derives HttpEndpoints` i `@Controller`, błędy jako Problem Details, filtry, port zarządzania ze zdrowiem, `WebTestClient` (ADR 0072, 0074) |
 | `26_processing_annotations` | `processing-annotations` | `dev.coilix.processing.annotation` | Java | adnotacja `@Processor` (ADR 0037) |
 | `27_processing` | `processing` | `dev.coilix.processing` | Scala | procesory tła z shardami, nadzorem i `ProcessorManager` na `IO`, statystyki shardów i `ProcessorEvent`, obsługa błędów elementów, klasy błędów, dead letter, współbieżność, paczki, stan per klucz, wstrzymanie i zdrowie (ADR 0037, 0044, 0063, 0067–0071) |
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
@@ -143,7 +143,7 @@ Pełna procedura jest w `docs/process/development.md`: trunk-based z gałęzią 
 
 - Nie commituje się bezpośrednio na `master`. Każdy task idzie na gałęzi `feature/COILIX-NNNNN-opis` (poprawka: `fix/...`) od aktualnego `master` i trafia na `master` przez PR scalany przez „Squash and merge” (ADR 0008). Jeden PR to jedna funkcja albo jedna poprawka.
 - `master` zawsze kompiluje się i przechodzi `sbt testFull`. Niegotowa funkcja czeka na gałęzi albo jest dzielona na samodzielne kroki.
-- Przed PR: `sbt testFull doc demo/run` i definicja ukończenia z `docs/process/development.md`.
+- Przed PR: `sbt testFull doc "demo/run --coilix.cats-effect.exit-after-runners=true"` i definicja ukończenia z `docs/process/development.md`. Samo `demo/run` działa do Ctrl+C, bo demo wystawia endpointy HTTP.
 
 ## Taski
 
@@ -162,7 +162,7 @@ Taski mają identyfikatory `COILIX-NNNNN` (plik `tasks/COILIX-NNNNN_nazwa.md`). 
 ## Komendy
 
 - `sbt testFull` uruchamia wszystkie testy (`sbt test` w sbt 2 to `testQuick` z cache).
-- `sbt demo/run` uruchamia demo.
+- `sbt demo/run` uruchamia demo, które działa do Ctrl+C (endpointy na 8080, zdrowie na 8081); `sbt "demo/run --coilix.cats-effect.exit-after-runners=true"` kończy je po runnerach.
 - `sbt scalafmtAll scalafmtSbt javafmtAll` formatuje cały kod i pliki buildu, a `sbt checkFormat` tylko sprawdza formatowanie (tak jak CI).
 - `sbt checkLicenses` sprawdza licencje zależności `compile` i `runtime`.
 - `sbt doc` generuje dokumentację API (zepsute linki: sekcja „Dokumentacja”).

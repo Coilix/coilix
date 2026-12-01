@@ -254,10 +254,15 @@ lazy val data = slf4sModule("data", "20_data", "dev.coilix.data")
   .settings(description := "Database support for Coilix")
 
 lazy val web = slf4sModule("web", "21_web", "dev.coilix.web")
-  .dependsOn(context)
+  .dependsOn(concurrency, diagnostics, security, testkit % Test)
   .settings(featureGroup("web"))
-  .settings(unpublished)
-  .settings(description := "Web endpoints for Coilix")
+  .settings(
+    description              :=
+      "HTTP endpoints of Coilix on http4s and Ember: annotated trait contracts served by controllers, typed errors and a management port for health",
+    libraryDependencies ++= Dependencies.http4s :+ (Dependencies.munitCatsEffect % Test),
+    Test / fork              := true,
+    Test / parallelExecution := false
+  )
 
 lazy val processingAnnotations =
   javaModule("processing-annotations", "26_processing_annotations", "dev[.]coilix[.]processing[.]annotation")
@@ -340,7 +345,7 @@ lazy val testkit = slf4sModule("testkit", "16_testkit", "dev.coilix.testkit")
   )
 
 lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
-  .dependsOn(boot, cluster, security, processing, logging, kafka, processingKafka, testkit % Test)
+  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, testkit % Test)
   .settings(unpublished)
   .settings(
     coverageEnabled          := false,
@@ -350,7 +355,13 @@ lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
     Test / parallelExecution := false,
     run / fork               := true,
     run / javaOptions += "-XX:+ExitOnOutOfMemoryError",
-    Test / javaOptions += "-Dcats.effect.trackFiberContext=true",
+    Test / javaOptions ++= Seq(
+      "-Dcats.effect.trackFiberContext=true",
+      "-Dcoilix.web.host=127.0.0.1",
+      "-Dcoilix.web.port=0",
+      "-Dcoilix.web.management.host=127.0.0.1",
+      "-Dcoilix.web.management.port=0"
+    ),
     run / outputStrategy     := Some(StdoutOutput)
   )
 
@@ -364,7 +375,7 @@ def javadocMapping(line: String): String =
   s"-external-mappings:dev[.]coilix[.]annotation.*::javadoc::https://docs.coilix.dev/api/$line/javadoc/"
 
 lazy val docs = slf4sModule("docs", "99_docs", "com.example")
-  .dependsOn(boot, cluster, security, processing, logging, kafka, processingKafka, testkit % Test)
+  .dependsOn(boot, cluster, security, web, processing, logging, kafka, processingKafka, testkit % Test)
   .settings(unpublished)
   .settings(
     description                                        := "Compiled examples and the combined API documentation of the Coilix documentation site",
@@ -378,6 +389,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     run / outputStrategy                               := Some(StdoutOutput),
     Test / fork                                        := true,
     Test / javaOptions += s"-Dcoilix.docs.resources=${baseDirectory.value / "examples" / "next" / "resources"}",
+    Test / javaOptions ++= Seq("-Dcoilix.web.enabled=false", "-Dcoilix.web.management.enabled=false"),
     Test / javaOptions += "-Dcats.effect.trackFiberContext=true",
     Compile / doc / tastyFiles                         := Def.uncached(
       Seq(
@@ -392,6 +404,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (security / Compile / tastyFiles).value,
         (boot / Compile / tastyFiles).value,
         (testkit / Compile / tastyFiles).value,
+        (web / Compile / tastyFiles).value,
         (processing / Compile / tastyFiles).value,
         (logging / Compile / tastyFiles).value,
         (kafka / Compile / tastyFiles).value,
