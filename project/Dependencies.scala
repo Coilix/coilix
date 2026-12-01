@@ -27,6 +27,15 @@ object Dependencies {
   /** The Jawn parser of circe, which reads JSON from bytes, for the web-circe module. */
   val circeJawn: ModuleID = "io.circe" %% "circe-jawn" % "0.14.17"
 
+  /** JOSE and JWT with the JSON Web Key sets, for checking the access tokens in the keycloak module. */
+  val nimbusJoseJwt: ModuleID = "com.nimbusds" % "nimbus-jose-jwt" % "10.11"
+
+  /** The http4s client Ember, for fetching the keys of the realms in the keycloak module. */
+  val http4sEmberClient: ModuleID = "org.http4s" %% "http4s-ember-client" % "0.23.39"
+
+  /** Keycloak in a Testcontainers container, for the integration tests of the keycloak module. */
+  val keycloakContainer: Seq[ModuleID] = Seq("com.github.dasniko" % "testcontainers-keycloak" % "4.4.1")
+
   /** The Kafka client on fs2 and cats-effect, for the kafka module. */
   val fs2Kafka: ModuleID = "com.github.fd4s" %% "fs2-kafka" % "3.9.1"
 

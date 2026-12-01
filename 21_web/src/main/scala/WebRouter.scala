@@ -48,10 +48,20 @@ case class WebRouter(
 
   private def called(endpoint: Endpoint, values: Map[String, String], request: HttpRequest, requestId: String): IO[HttpResponse] =
     authenticated(request).value.flatMap {
-      case Left(error)      => logF.info(s"Refused credentials of ${request.method.name} ${request.path}: ${error.message}").as(
+      case Left(error)      => refused(request, requestId, error)
+      case Right(principal) => authorized(endpoint, values, request, RequestContext.of(requestId, principal, request))
+    }
+
+  private def refused(request: HttpRequest, requestId: String, error: AuthenticationError): IO[HttpResponse] =
+    error match {
+      case AuthenticationError.Unavailable(_) =>
+        logF.warn(s"Could not check credentials of ${request.method.name} ${request.path}: ${error.message}").as(
+          HttpProblem.authenticationUnavailable.response(requestId)
+        )
+      case _                                  =>
+        logF.info(s"Refused credentials of ${request.method.name} ${request.path}: ${error.message}").as(
           HttpProblem.unauthenticated.response(requestId)
         )
-      case Right(principal) => authorized(endpoint, values, request, RequestContext.of(requestId, principal, request))
     }
 
   private def authorized(

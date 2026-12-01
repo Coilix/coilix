@@ -9,7 +9,6 @@ import dev.coilix.demo.vehicle.Vin
 import dev.coilix.processing.DeadLetterBrowser
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.WorkerState
-import dev.coilix.security.Principal
 import dev.coilix.security.RoleCatalog
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -44,16 +43,6 @@ final class WorkshopConfiguration {
   @Bean
   def serviceJobLedger(): IO[ServiceJobLedger] =
     ServiceJobLedger.of(List("WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 oil"))
-
-  /** The staff badges: Ann is a mechanic and Bob a foreman. */
-  @Bean
-  def staffBadges(): StaffBadges =
-    StaffBadges(
-      Map(
-        "badge-ann" -> Principal("staff-1", "ann", realmRoles = Set("mechanic")),
-        "badge-bob" -> Principal("staff-2", "bob", realmRoles = Set("foreman"))
-      )
-    )
 
   /** The board of fault scans with nothing posted yet. */
   @Bean

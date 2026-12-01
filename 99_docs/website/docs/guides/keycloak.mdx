@@ -1,0 +1,78 @@
+---
+id: keycloak
+title: Keycloak
+description: Accept access tokens of several Keycloak realms, checked locally with the keys of each realm, and turn them into the principal of the request.
+sidebar_position: 21
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import KeycloakYaml from '!!raw-loader!@examples/resources/guides/keycloak/application.yaml';
+import StaffClaims from '!!raw-loader!@examples/scala/keycloak/StaffClaims.scala';
+import StaffClaimsTest from '!!raw-loader!@examples/test/keycloak/StaffClaimsTest.scala';
+
+This page shows how an application accepts the access tokens of [Keycloak](https://www.keycloak.org/). The `keycloak` module checks each bearer token locally, with the public keys of its realm, so a request does not wait for Keycloak. It turns the token into the `Principal` of the [security](security.mdx) model, which the [HTTP endpoints](http-endpoints.mdx) then use to decide access.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-keycloak" % "<version>"
+```
+
+The module replaces the `NoAuthenticator` of the security module, so endpoints that need a signed-in user start to accept tokens of the allowed realms.
+
+## Allowed realms
+
+Each realm whose tokens the application accepts gets an entry under `coilix.keycloak.realms`, with the exact `iss` claim of its tokens:
+
+<CodeBlock language="yaml" title="application.yaml">{KeycloakYaml}</CodeBlock>
+
+| Key | Default | Meaning |
+|---|---|---|
+| `realms.<name>.issuer` | required | the exact `iss` of the tokens of the realm |
+| `realms.<name>.jwks-uri` | `<issuer>/protocol/openid-connect/certs` | where the public keys are read: `http(s):`, `classpath:` or `file:` |
+| `realms.<name>.audience` | none | when set, the token must name it in `aud` |
+| `clock-skew` | `30s` | how far the clocks may differ when `exp` and `nbf` are checked |
+| `algorithms` | `[RS256]` | the signature algorithms a token may use |
+| `keys-refresh-interval` | `10s` | the shortest time between two reloads of the keys caused by an unknown key id |
+| `request-timeout` | `10s` | how long a request for the keys may take |
+
+A token of any other issuer is refused before any key is read, so a made-up token causes no request to Keycloak.
+
+## How a token is checked
+
+1. The `iss` claim chooses one of the allowed realms. It is only read to choose the realm, never trusted on its own.
+2. The algorithm must be one of `algorithms`, and the `kid` of the token names the key of the realm.
+3. The signature is checked with that key. The keys of a realm are read once and kept in the cache `keycloak-keys`; concurrent requests share one read.
+4. `exp` is required and, like `nbf`, is checked with `clock-skew`. The audience is checked when the realm sets one.
+
+When Keycloak rotates its keys, the first token signed with the new key has an unknown `kid`, and the module reads the keys of the realm again, at most once per `keys-refresh-interval`. When the keys cannot be read, the endpoint answers `503` instead of `401`, so clients keep their tokens.
+
+A checked token's principal stays in the cache `keycloak-tokens` until the token expires, keyed by the SHA-256 digest of the token. Set its `max-size` under `coilix.caches`, as in the example above.
+
+## The principal
+
+| Principal | Claim |
+|---|---|
+| `id` | `sub` |
+| `name` | `preferred_username`, or `sub` |
+| `realmRoles` | `realm_access.roles` |
+| `clientRoles` | `resource_access.<client>.roles` |
+| `scopes` | `scope` |
+| `locale` | `locale` |
+| `attributes` | `realm` (the name of the allowed realm), `email`, `email_verified`, `given_name`, `family_name`, `name`, `sid`, `azp` |
+
+A token without `sub` is refused. Keycloak leaves `sub` out of lightweight access tokens, which are meant to be checked through introspection, so a client of the application needs the `basic` client scope.
+
+A bean of type `ClaimsMapper` replaces the mapping, for example to read a claim of the application's own protocol mapper:
+
+<CodeBlock language="scala" title="StaffClaims.scala">{StaffClaims}</CodeBlock>
+
+Beans of type `JwksSource` and `TokenVerifier` replace the reading of the keys and the checks in the same way.
+
+## Test
+
+`KeycloakTestRealm` signs tokens shaped like those of Keycloak with its own key. A test gives the application its keys with `replaceBean[JwksSource]`, so no Keycloak runs:
+
+<CodeBlock language="scala" title="StaffClaimsTest.scala">{StaffClaimsTest}</CodeBlock>
+
+`KeycloakTestRealm.fromJwk` signs with a fixed key from test resources instead, and its `jwks` is the public key set to serve or to point `jwks-uri` at.

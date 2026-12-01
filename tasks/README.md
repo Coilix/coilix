@@ -45,7 +45,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00039 | [Operator Kubernetes dla stacku Coilix](COILIX-00039_kubernetes_operator.md) | wysoki | do omówienia: zapowiedź opiekuna z 2026-11-30 (pody API i pody procesorów, wzór `operator/` bulldozera) |
 | COILIX-00040 | [Model autoryzacji w rdzeniu (`security`)](COILIX-00040_security_core.md) | wysoki | zrobiony (ADR 0073): moduł rdzenia `11_security` z `Principal`, rolami i uprawnieniami jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytanymi makrem `AccessRules`, `AccessPolicy`, `PermissionResolver`, `Authenticator` |
 | COILIX-00041 | [Cache w rdzeniu (`cache`)](COILIX-00041_cache.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0076): moduł `10_cache` na Caffeine z `Cache[K, V]` w `IO`, deduplikacją ładowania, nazwanymi cache i zegarem cats-effect; dalej krok 2: `@Cacheable`/`@CacheEvict` |
-| COILIX-00042 | [Keycloak: walidacja tokenów i klient (`keycloak`)](COILIX-00042_keycloak.md) | wysoki | do zrobienia (ADR 0072): JWKS i JWT jak w bulldozerze, wiele realmów z listy, implementacja `Authenticator` |
+| COILIX-00042 | [Keycloak: walidacja tokenów i pełne Admin API (`keycloak`, `keycloak-admin`)](COILIX-00042_keycloak.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0077): moduł `33_keycloak` z lokalną walidacją tokenów wielu realmów, kluczami w `10_cache` i `KeycloakAuthenticator`; dalej klient Admin API w `keycloak-admin` (pełne API biblioteki `pawelwojcik7/keycloak`, która zostanie wycofana) |
 
 Zależności między taskami:
 
