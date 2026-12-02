@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Bulldozer ma `StatefulFlow`: stan per klucz w `StateStore`, krok zwracający nowy stan i wyniki, tick po stanach w pamięci i regułę „commit dopiero po utrwaleniu stanu”. Jego store na topiku ma niezaimplementowany bootstrap, więc po restarcie stan przepada po cichu. Szkic COILIX-00026 przewidywał `StatefulProcessor`, `Step`, `StateStore` dzielony po slotach, tick z retencją, ochronę epoką i kontrolę `slotCount` (kryteria 15 i 19). Po ADR 0066 shardy zmieniają się tylko z restartem całej grupy, więc ochrona epoką przed starym właścicielem nie jest potrzebna.
+Przetwarzanie ze stanem potrzebuje stanu per klucz w magazynie, kroku zwracającego nowy stan i wyniki, ticku po stanach w pamięci i reguły „commit dopiero po utrwaleniu stanu”. Magazyn musi odtworzyć stan po restarcie, a nie gubić go po cichu. Szkic COILIX-00026 przewidywał `StatefulProcessor`, `Step`, `StateStore` dzielony po slotach, tick z retencją, ochronę epoką i kontrolę `slotCount` (kryteria 15 i 19). Po ADR 0066 shardy zmieniają się tylko z restartem całej grupy, więc ochrona epoką przed starym właścicielem nie jest potrzebna.
 
 ## Decyzja
 

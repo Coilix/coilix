@@ -8,7 +8,7 @@
 
 ## Kontekst
 
-Szkice COILIX-00023 i COILIX-00024 z 2026-11-18 powstały przed przejściem runtime na `IO` i fs2 i zakładały Jetty, wątek na żądanie, `Future`/`ZIO`/`F[_]` oraz klienta przez `java.lang.reflect.Proxy`. Bulldozer, który przejdzie na Coilix, ma warstwę HTTP na pekko-http z GraphQL i WebSocketem, walidację tokenów Keycloaka z JWKS, model ról i uprawnień w kodzie (z wyłączonym egzekwowaniem) oraz cache z implicits. Opiekun przeszedł z nami projekt 2026-12-01.
+Szkice COILIX-00023 i COILIX-00024 z 2026-11-18 powstały przed przejściem runtime na `IO` i fs2 i zakładały Jetty, wątek na żądanie, `Future`/`ZIO`/`F[_]` oraz klienta przez `java.lang.reflect.Proxy`. Aplikacje opiekuna, które przejdą na Coilix, potrzebują HTTP z GraphQL i WebSocketem, walidacji tokenów Keycloaka z JWKS, modelu ról i uprawnień w kodzie oraz cache. Opiekun przeszedł z nami projekt 2026-12-01.
 
 ## Decyzja
 
@@ -27,7 +27,7 @@ Szkice COILIX-00023 i COILIX-00024 z 2026-11-18 powstały przed przejściem runt
 
 - **Model w rdzeniu `11_security`** bez zależności zewnętrznych: `Principal` z `PrincipalMapper[A]`, role i uprawnienia jako kod (`Role` z kompozytami, `SecuredResource`, `Permission`, indeks), adnotacje `@Public`, `@RolesAllowed(Rola)`, `@Requires(Uprawnienie)` z obiektami, SPI `PermissionResolver` (domyślnie z ról tokenu, aplikacja wpina np. przypisania do organizacji) i SPI `Authenticator`. Egzekwowanie jest w modułach funkcji (filtr w `web`, pola w GraphQL), więc żaden z nich nie potrzebuje modułu integracyjnego. Pusty moduł funkcji `22_security` znika.
 - **Domyślna odmowa**: endpoint bez `@Public` wymaga uwierzytelnienia.
-- **Keycloak** jako moduł funkcji implementujący `Authenticator`: walidacja JWT lokalnie kluczami JWKS jak w bulldozerze, wiele realmów z listy dozwolonych w configu, role realmu i klienta aplikacji. Przypisania, kontekst organizacji i zakres danych zostają w aplikacji.
+- **Keycloak** jako moduł funkcji implementujący `Authenticator`: walidacja JWT lokalnie kluczami JWKS, wiele realmów z listy dozwolonych w configu, role realmu i klienta aplikacji. Przypisania, kontekst organizacji i zakres danych zostają w aplikacji.
 
 ### Cache (`10_cache`)
 
@@ -35,7 +35,7 @@ Szkice COILIX-00023 i COILIX-00024 z 2026-11-18 powstały przed przejściem runt
 
 ### JSON (`json`, `web-circe`)
 
-- **Hierarchia uchwytów z implicits**: `EncoderObject`, `DecoderObject`, `JsonObject` w `json` (circe), `InputObject`, `OutputObject`, `ValueObject` w module GraphQL. Składnia `derives <Uchwyt>`, a przy zmianach kształtu companion `extends <Uchwyt>[A]` z `Shape` z `common`. `Secret` ma tylko decoder.
+- **Hierarchia uchwytów**: `EncoderObject`, `DecoderObject`, `JsonObject` w `json` (circe), `InputObject`, `OutputObject`, `ValueObject` w module GraphQL. Składnia `derives <Uchwyt>`, a przy zmianach kształtu companion `extends <Uchwyt>[A]` z `Shape` z `common`. `Secret` ma tylko decoder.
 
 ### Kolejność
 

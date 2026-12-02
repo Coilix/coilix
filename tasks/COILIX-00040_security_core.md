@@ -1,6 +1,6 @@
 # COILIX-00040: Model autoryzacji w rdzeniu (`security`)
 
-> Zrobiony (ADR 0073). Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Wzorem jest `2_common/auth` bulldozera (`Role`, `PrivilegeProvider`, `SecuredResourceSettings`, `AuthorizationIndex`) i dokument `authorization-keycloak-business-partner-model.md`; koncepcje, nie kod.
+> Zrobiony (ADR 0073). Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072).
 
 ## Cel
 
@@ -9,8 +9,8 @@ Coilix ma jeden model tożsamości i uprawnień, z którego korzystają `web`, G
 ## Stan obecny
 
 - `22_security` to pusty moduł funkcji. Nie ma `Principal`, ról ani adnotacji.
-- Bulldozer ma role jako case objecty z kompozytami, zasoby (`SecuredResourceSettings` z kluczem i `PrivacyLevel`), uprawnienia per zasób (`Agreement --> Permissions(...)`) i `AuthorizationIndex` (rola → zasób → uprawnienia, nieznana rola z tokenu to błąd). Egzekwowanie jest wyłączone (`INIT-…-AUTHZBUILD`: `filter = true` w pięciu builderach GraphQL).
-- Docelowy model bulldozera (`OPTIMUS-00006`): Keycloak tylko dla tożsamości i globalnych ról platformowych, autoryzacja domenowa w backendzie przez przypisania (`Assignment`: użytkownik, organizacja, role, SELF/DESCENDANTS) w kontekście aktywnej organizacji, zakres danych w Elasticsearch i widoczność INTERNAL/EXTERNAL.
+- Model: role jako case objecty z kompozytami, zasoby z kluczem i poziomem prywatności, uprawnienia per zasób i indeks rola → zasób → uprawnienia.
+- Docelowy model aplikacji biznesowej: Keycloak tylko dla tożsamości i globalnych ról platformowych, autoryzacja domenowa w backendzie przez przypisania (`Assignment`: użytkownik, organizacja, role, SELF/DESCENDANTS) w kontekście aktywnej organizacji, zakres danych w Elasticsearch i widoczność INTERNAL/EXTERNAL.
 
 ## Zakres
 
@@ -21,7 +21,7 @@ Coilix ma jeden model tożsamości i uprawnień, z którego korzystają `web`, G
    - `SecuredResource` z kluczem, `Permission` jako akcja na zasobie (`Agreements.Read`), przypisanie ról do uprawnień,
    - indeks uprawnień spłaszczający role i kompozyty, wyliczany przy starcie.
 4. **Adnotacje** (Scala, czytane makrem): `@Public`, `@RolesAllowed(PlatformRole.Admin)`, `@Requires(Agreements.Read)`, nad metodą albo traitem.
-5. **SPI `PermissionResolver`**: `Principal` i kontekst żądania → efektywne uprawnienia. Domyślny bierze role z tokenu i indeks z kodu. Aplikacja wpina własny, np. bulldozer z przypisaniami i aktywną organizacją z nagłówka.
+5. **SPI `PermissionResolver`**: `Principal` i kontekst żądania → efektywne uprawnienia. Domyślny bierze role z tokenu i indeks z kodu. Aplikacja wpina własny, np. z przypisaniami i aktywną organizacją z nagłówka.
 6. **SPI `Authenticator`**: poświadczenia z żądania (np. Bearer token) → `EitherT[IO, AuthenticationError, Principal]`. `web` woła go z rdzenia, a implementację dostarcza moduł funkcji, np. `keycloak` (COILIX-00042), więc nie potrzeba modułu integracyjnego.
 7. **Polityka**: domyślna odmowa; decyzja autoryzacyjna jako typowany wynik (`Unauthenticated`, `Forbidden` z brakującą rolą albo uprawnieniem), który moduły funkcji tłumaczą na swój protokół (401/403 w `web`).
 

@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Do tej pory każdy błąd pracy sharda restartował cały shard według `RestartPolicy`. Jeden zły element blokował więc partycję: po restarcie wracał, znowu psuł pracę, a po `max-attempts` shard przechodził w `Failed` (to samo zachowanie ma `flow` w bulldozerze, który nie ma ponowienia elementu, pominięcia, dead letter ani wykrywania trującego elementu). Szkic z COILIX-00026 zakładał `StatelessProcessor` z `InputSource`, ale źródła przeszły na `fs2.Stream` (ADR 0048), a w `StreamProcessor` przepływ jest własnym `Pipe` aplikacji, w który Coilix nie wchodzi elementami.
+Do tej pory każdy błąd pracy sharda restartował cały shard według `RestartPolicy`. Jeden zły element blokował więc partycję: po restarcie wracał, znowu psuł pracę, a po `max-attempts` shard przechodził w `Failed`. Szkic z COILIX-00026 zakładał `StatelessProcessor` z `InputSource`, ale źródła przeszły na `fs2.Stream` (ADR 0048), a w `StreamProcessor` przepływ jest własnym `Pipe` aplikacji, w który Coilix nie wchodzi elementami.
 
 ## Decyzja
 

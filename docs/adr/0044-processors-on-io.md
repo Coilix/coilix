@@ -22,4 +22,4 @@ ADR 0037 dał procesorom dwa style na wątkach: `BlockingProcessor` (pętla na w
 - Częściowo zastąpione: ADR 0037 w punktach o stylach kroku 4, silniku `VirtualThreadEngine` i wątku menedżera.
 - Nazwy wątków `coilix-processor-<nazwa>-<shard>` i MDC `processor`/`shard` znikają; shard jest w logach przez swoją nazwę (`invoice-export#2`). Przenoszenie MDC na fibery czeka na most kontekstu dla `IO` (COILIX-00020).
 - Błąd startu menedżera (np. dwa procesory z jednym identyfikatorem) wychodzi z kontekstu bez opakowania w `BeanCreationException`, tak jak błędy innych beanów z efektem.
-- Flow z bulldozera przenosi się jako `IOProcessor` od razu, a z opróżnianiem strumienia po drugiej części kroku.
+- Istniejący przepływ przenosi się jako `IOProcessor` od razu, a z opróżnianiem strumienia po drugiej części kroku.

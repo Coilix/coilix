@@ -1,6 +1,6 @@
 # COILIX-00024: Serializacja JSON: uchwyty, opis kształtu i most do HTTP
 
-> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Zachowuje tradycję uchwytów z implicits (`EncoderObject`, `DecoderObject`, `JsonObject`, `ValueObject`), a opis zmian kształtu jest wspólny dla JSON i GraphQL (COILIX-00025).
+> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Typy dostają uchwyty (`EncoderObject`, `DecoderObject`, `JsonObject`, `ValueObject`), a opis zmian kształtu jest wspólny dla JSON i GraphQL (COILIX-00025).
 
 ## Cel
 
@@ -9,7 +9,7 @@ Typ dostaje jeden uchwyt odpowiadający temu, czego potrzebuje, zamiast osobnych
 ## Stan obecny
 
 - `@ValueType`, `@Enumerated`, `EditOption` i `Secret` są w rdzeniu (COILIX-00022), bez integracji z żadną biblioteką JSON.
-- Implicits (`org.optimus.marshaling.value`) ma hierarchię `EncoderObject`/`DecoderObject` → `JsonObject`, `InputObject`/`OutputObject` (Sangria) → `ValueObject`, companion `extends …` z `lazy val valueOps = ValueOps.derive()()()`, `AnyValObject` dla typów wartości, kodeki `EditOption` (`null` = bez zmiany, `{"value": null}` = wyczyść, `{"value": x}` = ustaw) i `EncodingSupport`/`DecodingSupport` na polach jako stringach, osobno dla JSON i Sangrii.
+- Docelowa hierarchia uchwytów: `EncoderObject`/`DecoderObject` → `JsonObject`, `InputObject`/`OutputObject` (Sangria) → `ValueObject`, kodeki typów wartości i `EditOption` (`null` = bez zmiany, `{"value": null}` = wyczyść, `{"value": x}` = ustaw). Zmiany pól opisane jako stringi, osobno dla JSON i Sangrii, to pułapka, której unikamy.
 
 ## Zakres
 
@@ -37,13 +37,13 @@ object Vehicle extends JsonObject[Vehicle] {
 ```
 
 - Domyślnie `derives <Uchwyt>` bez companiona. Gdy trzeba zmienić kształt, companion `extends <Uchwyt>[A]` z `shape`.
-- Moduł `json` stoi na circe (jak implicits i bulldozer, a Sangria też na nim stoi).
+- Moduł `json` stoi na circe (Sangria też na nim stoi).
 
 ### 2. Typy rdzenia
 
 - `@ValueType`: kodek z jedynego pola, bez companiona.
 - `@Enumerated`: kodek po nazwie przypadku.
-- `EditOption[T]`: format z implicits; brak pola też znaczy „bez zmiany”.
+- `EditOption[T]`: format jak wyżej; brak pola też znaczy „bez zmiany”.
 - `Secret`: tylko decoder. Kodowanie typu z polem `Secret` to błąd kompilacji z podpowiedzią (usuń pole przez `Shape` albo użyj osobnego typu odpowiedzi).
 
 ### 3. Opis kształtu (`Shape`)
@@ -91,4 +91,4 @@ object Vehicle extends JsonObject[Vehicle] {
 ## Ryzyka i otwarte pytania
 
 - `given` dla każdego typu z `@ValueType`: potwierdzić, że kompilator po cichu odrzuca kandydata bez adnotacji.
-- Zakres przeniesienia makr z implicits (`OxMacro`): które części są ogólne, a które związane z Sangrią.
+- Które części makr wyprowadzania są ogólne, a które związane z Sangrią.

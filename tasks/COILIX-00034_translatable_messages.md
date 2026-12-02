@@ -1,6 +1,6 @@
 # COILIX-00034: Komunikaty błędów z kluczem i moduł tłumaczeń w rdzeniu
 
-> Uwaga opiekuna z 2026-11-27: `Violation` daje późniejsze łatwe tłumaczenie komunikatów, gdy dojdzie i18n, a dziś komunikaty błędów są definiowane w miejscu rzucenia. Komunikat, który trafi do API, nie da się wtedy przetłumaczyć. Moduł tłumaczeń prawdopodobnie powinien być częścią rdzenia Coilix. Przykłady są w implicits i bulldozerze.
+> Uwaga opiekuna z 2026-11-27: `Violation` daje późniejsze łatwe tłumaczenie komunikatów, gdy dojdzie i18n, a dziś komunikaty błędów są definiowane w miejscu rzucenia. Komunikat, który trafi do API, nie da się wtedy przetłumaczyć. Moduł tłumaczeń prawdopodobnie powinien być częścią rdzenia Coilix.
 
 ## Cel
 
@@ -17,13 +17,13 @@
 
 1. Model komunikatu: klucz (jak kod `Violation`), argumenty nazwane i tekst domyślny. Wspólny dla `Violation`, przypadków enumów błędów i wyjątków frameworka.
 2. Przypadki enumów błędów z ADR 0050–0053 dostają klucz i argumenty zamiast gotowego tekstu; `message` zostaje jako tekst domyślny po angielsku, więc logi się nie zmieniają.
-3. Moduł tłumaczeń w rdzeniu: ładowanie pakietów z classpath (format do wyboru: `.properties`, PO jak w implicits), `Locale` z konfiguracji i z żądania, liczba mnoga (reguły CLDR), nazwane argumenty, tryb bez tłumaczeń jako domyślny.
+3. Moduł tłumaczeń w rdzeniu: ładowanie pakietów z classpath (format do wyboru: `.properties`, PO), `Locale` z konfiguracji i z żądania, liczba mnoga (reguły CLDR), nazwane argumenty, tryb bez tłumaczeń jako domyślny.
 4. Integracja z warstwą HTTP (COILIX-00023): błąd typowany zamieniony na odpowiedź niesie klucz, argumenty i tekst w języku z `Accept-Language`.
 5. Narzędzie, które wypisuje wszystkie klucze komunikatów frameworka i aplikacji, żeby tłumacz dostał kompletną listę.
 
 ## Proponowany projekt
 
-Koncepcje z `org.optimus.i18n` (implicits): `I18n.resolve(name, args, locale)`, `TranslationBundle`, `TranslationLoader`, `PluralRule`, `MessageInterpolator`, `PoParser` i `ViolationI18n`, które tłumaczy `Violation` po jego nazwie. Do sprawdzenia też podejście bulldozera do komunikatów w odpowiedziach API. Bierzemy koncepcje, nie kod 1:1: zamiast globalnego `AtomicReference` z konfiguracją bean tłumaczeń w kontekście, API w `IO` tam, gdzie ładuje pliki, i nazwy w stylu Coilix.
+Składniki: rozwiązywanie komunikatu po nazwie, argumentach i `Locale`, pakiet tłumaczeń, jego ładowanie, reguły liczby mnogiej, interpolacja argumentów, parser PO i tłumaczenie `Violation` po jego nazwie. Bez globalnego stanu: bean tłumaczeń w kontekście, API w `IO` tam, gdzie ładuje pliki, i nazwy w stylu Coilix.
 
 ## Kryteria akceptacji
 
@@ -37,6 +37,6 @@ Koncepcje z `org.optimus.i18n` (implicits): `I18n.resolve(name, args, locale)`, 
 
 ## Ryzyka i otwarte pytania
 
-- Format plików: `.properties` (prosty, znany w JVM) czy PO z liczbą mnogą i kontekstem (jak w implicits).
+- Format plików: `.properties` (prosty, znany w JVM) czy PO z liczbą mnogą i kontekstem.
 - Czy moduł tłumaczeń ma być w `common`, osobnym module rdzenia, czy w `web`; uwaga opiekuna wskazuje rdzeń.
 - Zależność od COILIX-00023 (HTTP) dla kryterium 1; pierwsze kroki (model komunikatu, klucze w enumach błędów) nie czekają na HTTP.

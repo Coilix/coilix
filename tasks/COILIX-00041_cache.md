@@ -1,6 +1,6 @@
 # COILIX-00041: Cache w rdzeniu (`cache`)
 
-> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072). Wzorem jest `org.optimus.cache` z implicits (`CacheStoreF`, `CacheConfig`, `CacheBuilder` na Scaffeine); koncepcje, nie kod.
+> Projekt uzgodniony z opiekunem 2026-12-01 (ADR 0072).
 
 ## Cel
 
@@ -8,7 +8,7 @@ Każdy moduł (JWKS i tokeny w `keycloak`, dane z bazy, odpowiedzi zewnętrznych
 
 ## Stan obecny
 
-- Coilix nie ma cache. Implicits ma nazwane cache na Caffeine (przez Scaffeine) z TTL globalnym albo per element, `maxSize`, odświeżaniem przy dostępie, `getOrUpdate` z deduplikacją, statystykami, listenerem usunięć i zegarem z `OxClock` jako tickerem. Bulldozer używa go m.in. dla JWKS i zwalidowanych tokenów.
+- Coilix nie ma cache. Potrzebne są nazwane cache na Caffeine z TTL globalnym albo per element, `maxSize`, odświeżaniem przy dostępie, ładowaniem z deduplikacją, statystykami, listenerem usunięć i zegarem jako tickerem, m.in. dla JWKS i zwalidowanych tokenów.
 
 ## Zakres
 

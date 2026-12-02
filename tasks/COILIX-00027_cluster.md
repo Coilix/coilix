@@ -15,7 +15,7 @@ Sekcje niżej o heartbeacie, stanach członków, epoce, `ClusterCoordination` i 
 
 ## Uzupełnienie z 2026-11-30
 
-- Stack będzie miał operatora (COILIX-00039): aplikacja Coilix to pod z API albo pod z procesorami, jak w bulldozerze. Członek klastra dostaje grupę (`coilix.cluster.group`, np. `api` albo nazwa grupy procesorów). Numer i liczba replik oraz koordynator są liczone w obrębie grupy, a członkostwo obejmuje wszystkie pody aplikacji, więc pod API może wołać pody procesorów. Wykrywanie idzie przez usługi headless grup, które tworzy operator.
+- Stack będzie miał operatora (COILIX-00039): aplikacja Coilix to pod z API albo pod z procesorami. Członek klastra dostaje grupę (`coilix.cluster.group`, np. `api` albo nazwa grupy procesorów). Numer i liczba replik oraz koordynator są liczone w obrębie grupy, a członkostwo obejmuje wszystkie pody aplikacji, więc pod API może wołać pody procesorów. Wykrywanie idzie przez usługi headless grup, które tworzy operator.
 - Wiadomości klastra są w protobuf (`ProtoCodec`, COILIX-00038, ADR 0065), a transport sieciowy to moduł `cluster-grpc` na grpc-java zamiast `cluster-http`: jedna generyczna metoda z bajtami `ProtoCodec`, bez generowania kodu, z limitami czasu, TLS/mTLS i podpisem wspólnym sekretem.
 
 ## Cel
@@ -31,7 +31,7 @@ Repliki komunikują się przez typowane API: zapytanie i odpowiedź do jednej re
 ## Stan obecny
 
 - Aplikacja nie zna liczby replik, swojego numeru ani adresów pozostałych replik.
-- Bulldozer opiera podział pracy wyłącznie na grupach konsumentów Kafki. Pody nie rozmawiają ze sobą bezpośrednio.
+- Podział pracy może opierać się wyłącznie na grupach konsumentów Kafki, bez bezpośrednich rozmów podów.
 - Moduł `web` (COILIX-00023) i serializacja (COILIX-00024) są w szkicu. API klastra nie może od nich zależeć w rdzeniu, ale transport HTTP może z nich korzystać w module integracyjnym.
 
 ## Zakres

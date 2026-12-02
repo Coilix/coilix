@@ -1,6 +1,6 @@
 # COILIX-00026: Przetwarzanie w tle (`processing`)
 
-> Kroki 1–4 zrobione (ADR 0037). Wzorem jest moduł `flow` z bulldozera (`OptimusFlow`, shardy, `StatefulFlow`), ale API piszemy od nowa pod zasady Coilix. Decyzje opiekuna z 2026-11-18 i 2026-11-19:
+> Kroki 1–4 zrobione (ADR 0037). Decyzje opiekuna z 2026-11-18 i 2026-11-19:
 >
 > - nazwa to „procesor”,
 > - rdzeń jest blokujący i działa na wątkach wirtualnych, a `IO` (COILIX-00020) i Pekko Streams (COILIX-00029) wpinają się jako osobne silniki wykonania na wspólnym modelu,
@@ -51,23 +51,16 @@ W Coilix:
 - Aplikacja nie wie, ile ma replik ani którą z nich jest (COILIX-00027).
 - Kontener jest synchroniczny, efekty `F[_]` czekają na COILIX-00020.
 
-W bulldozerze (`flow`, `core/.../flow/stateful`, `kafka/.../dlq`):
+Przepływy, które procesory mają pokryć: rejestr przepływów z nazwą, shardy (każdy pod uruchamia wszystkie, a podział między pody robi grupa konsumentów Kafki), pętla start → obserwacja → restart z przygotowaniem przed każdym startem i miękkim zamykaniem z limitem czasu, sterowanie zatrzymaniem grafu, przetwarzanie ze stanem z regułą „commit dopiero po utrwaleniu stanu”, metryki i włączanie przepływów z konfiguracji.
 
-- `OptimusFlow` + `FlowMeta`: rejestr i `create(ctx)` z ręcznym `summonIO`, nazwa flow jako `String`.
-- `FlowType` to liczba shardów na pod (1, 2, 3, 4, 6, 12). Każdy pod uruchamia wszystkie shardy, a podział między pody robi grupa konsumentów Kafki.
-- `ShardDefinition`: pętla start → obserwacja → restart, `recover` przed każdym startem, miękkie zamykanie z limitem czasu.
-- `ShardControl` dla `KillSwitch`, `Cancellable` i `Consumer.Control` Kafki, podpinane konwersjami niejawnymi.
-- `StatefulFlow` z `StatefulProcessor`, `StateStore`, `Emitter`, `Step` i regułą „commit dopiero po utrwaleniu stanu”.
-- Metryki Kamon w `ShardMetrics`, konfiguracja `FlowConfig(enabled, disabled, runAll)`.
-
-Problemy, których nie przenosimy:
+Problemy, których unikamy:
 
 1. Licznik restartów nigdy się nie zeruje, a opóźnienie się kumuluje (`4s * n` plus suma poprzednich, limit 4 min). Po kilku rzadkich błędach w ciągu dni shard poddaje się na zawsze.
 2. Każdy błąd elementu restartuje cały shard. Nie ma ponowienia samego elementu, pominięcia, dead letter ani wykrywania trującego elementu, więc jeden zły rekord blokuje partycję do ręcznej interwencji.
 3. Polityka restartu, limity czasu (10 s, 30 s, 60 s) i poziomy logów są zaszyte w kodzie.
 4. Na zakończenie czeka się przez odpytywanie `Future.value` co 50–100 ms, bo anulowanie `IO.fromFuture` wisi. Na wątkach wirtualnych wystarczy blokujące czekanie z limitem czasu.
-5. `StateTopicStore.bootstrapPointers` i `readAt` są niezaimplementowane, więc po restarcie stan stanowego flow przepada po cichu.
-6. Statystyki są tylko w Kamonie. Z kodu nie da się zapytać o stan flow, a pojedynczego flow nie da się ręcznie zatrzymać, wstrzymać ani wznowić.
+5. Magazyn stanu bez odtwarzania po restarcie gubi stan po cichu.
+6. Statystyki są tylko w systemie metryk. Z kodu nie da się zapytać o stan flow, a pojedynczego flow nie da się ręcznie zatrzymać, wstrzymać ani wznowić.
 7. Liczba shardów jest zaszyta w kodzie (`FlowType`), shard nie ma globalnego numeru i bez Kafki nie da się podzielić pracy między pody.
 8. Rdzeń flow zależy od Pekko Streams i cats-effect.
 
@@ -121,7 +114,7 @@ final class VehicleSessions(topics: KafkaSources, states: KafkaStateStores, outp
 ```
 
 - `@Processor` w module Java `processing-annotations` (wzorem `web-annotations` z COILIX-00023) to sam znacznik. Nie ma w nim nazwy ani liczby shardów: identyfikator jest w kodzie, a liczba shardów w configu (punkt 3).
-- `ProcessorId` to trait frameworka z `def name: String`. Domyślna nazwa to nazwa obiektu w kebab case (`VehicleSessions` → `vehicle-sessions`), użyta w kluczach configu, metrykach, logach i API między replikami. Można ją nadpisać, np. dla zgodności z nazwą z bulldozera.
+- `ProcessorId` to trait frameworka z `def name: String`. Domyślna nazwa to nazwa obiektu w kebab case (`VehicleSessions` → `vehicle-sessions`), użyta w kluczach configu, metrykach, logach i API między replikami. Można ją nadpisać, np. dla zgodności z istniejącą nazwą.
 - Sealed trait aplikacji daje sprawdzanie wyczerpania w `match` i zamyka listę procesorów w jednym miejscu. Manager przyjmuje `ProcessorId`, więc literówka w nazwie nie skompiluje się, a nie skończy się błędem w runtime.
 - Przy starcie manager sprawdza, że identyfikatory są unikalne (dwa procesory z tym samym `id` to błąd startu). Opcjonalnie, z `coilix.processors.require-all-ids = true`, sprawdza też, że każda wartość sealed traitu ma procesor (listę wartości daje mechanizm `@Enumerated` z COILIX-00022 albo makro `ProcessorIds.of[AppProcessor]`).
 - Identyfikatora nie ma w adnotacji, bo adnotacja Javy przyjmuje tylko stałe, a `classOf` obiektu Scali jest w adnotacji niewygodny i nie daje wartości, tylko klasę.
@@ -230,7 +223,7 @@ trait BlockingProcessor extends ProcessorDefinition {
 - `ElementContext` daje slot i identyfikator elementu, numer dostarczenia, numer próby, `Shard`, zegar i `metrics`.
 - `Concurrency` to równoległość wewnątrz jednego sharda: `sequential`, `parallel(n)` albo `perKey(n)(key)`. Przy równoległości potwierdzenia idą w kolejności źródła w obrębie slotu (znacznik najwyższego ciągłego potwierdzenia), więc commit offsetów Kafki zostaje poprawny.
 - `BatchResult[T]` mówi, które elementy się udały, a które nie i z jakim błędem, np. częściowe porażki bulk w Elasticsearch. Nieudane elementy przechodzą przez obsługę błędów pojedynczo.
-- `StateRetention[S]` to `removable(state, idle)` i `evictable(state, idle)` z bulldozera.
+- `StateRetention[S]` to `removable(state, idle)` i `evictable(state, idle)`.
 - `CustomProcessor` zwraca `Execution` z `stop()` i `completion: CompletionStage[Unit]`. `BlockingProcessor` działa, dopóki `shard.stopRequested` jest fałszywe, a przy zatrzymaniu dostaje przerwanie wątku.
 
 ### 5. Źródło, element, wyjście
@@ -513,7 +506,7 @@ coilix.processors {
 
 ### 12. Przetwarzanie stanowe
 
-Reguły z bulldozera:
+Reguły:
 
 - stan jest utrwalany (albo usuwany) przed potwierdzeniem wejścia, a emisja następuje po utrwaleniu,
 - krok musi być idempotentny (at-least-once),
@@ -653,13 +646,13 @@ final class Maintenance(processors: ProcessorManager) {
 
 Każdy konektor to moduł funkcji z klientem, używalny bez procesorów, i moduł integracyjny z `InputSource`, `Output`, `DeadLetterQueue` i ewentualnie `StateStore`, bo moduły funkcji nie zależą od siebie.
 
-| Task | Moduły | Zawartość z bulldozera | Biblioteka |
+| Task | Moduły | Zawartość | Biblioteka |
 |---|---|---|---|
-| Kafka | `kafka`, `processing-kafka` | klient, tematy z serializacją (COILIX-00024), admin, partycje jako sloty (`assign` partycji slotów sharda) albo grupa (`subscribe` z przydziałem `all`), commit jako `Acknowledgement` z kolejnością w partycji, `pause`/`resume` partycji, lag per partycja, odtwarzanie offsetów z poprzednich grup (`legacyFlowNames`), dead letter na topiku z `DeadLetterBrowser`, `StateStore` na kompaktowanym topiku współpartycjonowanym z wejściem i z ochroną epoką | `kafka-clients` |
+| Kafka | `kafka`, `processing-kafka` | klient, tematy z serializacją (COILIX-00024), admin, partycje jako sloty (`assign` partycji slotów sharda) albo grupa (`subscribe` z przydziałem `all`), commit jako `Acknowledgement` z kolejnością w partycji, `pause`/`resume` partycji, lag per partycja, odtwarzanie offsetów z poprzednich grup, dead letter na topiku z `DeadLetterBrowser`, `StateStore` na kompaktowanym topiku współpartycjonowanym z wejściem i z ochroną epoką | `kafka-clients` |
 | Elasticsearch | `elasticsearch`, `processing-elasticsearch` | klient, repozytorium encji, `Output` i `BatchResult` z bulk z częściowymi porażkami | elastic4s albo oficjalny klient Java (do decyzji) |
 | SFTP | `sftp`, `processing-sftp` | pula połączeń, `SftpService`, ścieżki, `InputSource` nowych plików ze slotem z hasha ścieżki, przeniesienie po potwierdzeniu i do katalogu błędów przy `reject` | sshj |
 
-Kolejność: najpierw Kafka (bez niej nie ma stanowego przetwarzania z bulldozera), potem Elasticsearch, potem SFTP. Na końcu `processing-pekko` dla flow mocno opartych na operatorach Pekko.
+Kolejność: najpierw Kafka (bez niej nie ma stanowego przetwarzania), potem Elasticsearch, potem SFTP. Na końcu `processing-pekko` dla flow mocno opartych na operatorach Pekko.
 
 ### Kroki (osobne PR-y)
 

@@ -25,7 +25,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00019 | [Przestrzeń nazw `dev.coilix`](COILIX-00019_dev_coilix_namespace.md) | najwyższy | zrobiony |
 | COILIX-00020 | [Integracja z cats-effect (`IO`)](COILIX-00020_effect_types.md) | wysoki | zrobiony: kroki 1–5 (ADR 0019, 0028, 0031–0035), moduły cats-effect połączone z rdzeniem (ADR 0045), most MDC dla fiberów (ADR 0054); beany generyczne w `F[_]` wycofane przez COILIX-00032 (ADR 0043) |
 | COILIX-00021 | [Audyt podobieństwa kodu do publicznych projektów](COILIX-00021_code_similarity_audit.md) | średni | do zrobienia, przed pierwszym wydaniem |
-| COILIX-00022 | [Typy wartości, enumy, walidacja i `EditOption` z biblioteki implicits](COILIX-00022_implicits_port.md) | wysoki | zrobiony w rdzeniu, mapowanie kolumn czeka na moduł `data` |
+| COILIX-00022 | [Typy wartości, enumy, walidacja i `EditOption`](COILIX-00022_value_types.md) | wysoki | zrobiony w rdzeniu, mapowanie kolumn czeka na moduł `data` |
 | COILIX-00023 | [Moduł HTTP (`web`)](COILIX-00023_http.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0074): moduł `21_web` na http4s i Emberze, kontrakt-trait z `derives HttpEndpoints` i `@Controller`, błędy z `HttpError` i `@ErrorConverter`, filtry, port zarządzania, domyślna odmowa, `WebTestClient`; krok 2 (JSON przez `web-circe`) zrobiony w COILIX-00024 (ADR 0075) |
 | COILIX-00024 | [Serializacja JSON: uchwyty, opis kształtu i most do HTTP](COILIX-00024_serialization.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0075): moduł `31_json` z uchwytami `EncoderObject`/`DecoderObject`/`JsonObject` na circe i kodekami typów rdzenia, most `32_web_circe`; dalej krok 2: `Shape` i dyskryminator |
 | COILIX-00025 | [GraphQL na Sangrii](COILIX-00025_graphql.md) | średni | szkic do doszlifowania, po COILIX-00023 i COILIX-00024 |
@@ -42,7 +42,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00036 | [Alias `ResourceIO` i cykl życia serwisów](COILIX-00036_resource_io_and_lifecycle.md) | średni | zrobiony (`ResourceIO` i `ServiceLifecycle` w `common`, rozpoznawany przez skaner metod cyklu życia, ADR 0062) |
 | COILIX-00037 | [Warunki startu wnoszone przez moduły](COILIX-00037_startup_preconditions.md) | wysoki | do omówienia: pomysł opiekuna z 2026-11-28 |
 | COILIX-00038 | [Protobuf w rdzeniu](COILIX-00038_protobuf.md) | wysoki | zrobiony (`ProtoCodec` w `common`, `@ProtoNumber`, `ProtoFile`, endpointy klastra i `TopicCodec.proto`, ADR 0065) |
-| COILIX-00039 | [Operator Kubernetes dla stacku Coilix](COILIX-00039_kubernetes_operator.md) | wysoki | do omówienia: zapowiedź opiekuna z 2026-11-30 (pody API i pody procesorów, wzór `operator/` bulldozera) |
+| COILIX-00039 | [Operator Kubernetes dla stacku Coilix](COILIX-00039_kubernetes_operator.md) | wysoki | do omówienia: zapowiedź opiekuna z 2026-11-30 (pody API i pody procesorów) |
 | COILIX-00040 | [Model autoryzacji w rdzeniu (`security`)](COILIX-00040_security_core.md) | wysoki | zrobiony (ADR 0073): moduł rdzenia `11_security` z `Principal`, rolami i uprawnieniami jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytanymi makrem `AccessRules`, `AccessPolicy`, `PermissionResolver`, `Authenticator` |
 | COILIX-00041 | [Cache w rdzeniu (`cache`)](COILIX-00041_cache.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0076): moduł `10_cache` na Caffeine z `Cache[K, V]` w `IO`, deduplikacją ładowania, nazwanymi cache i zegarem cats-effect; dalej krok 2: `@Cacheable`/`@CacheEvict` |
 | COILIX-00042 | [Keycloak: walidacja tokenów i pełne Admin API (`keycloak`, `keycloak-admin`)](COILIX-00042_keycloak.md) | wysoki | zrobiony |
@@ -66,7 +66,7 @@ Zależności między taskami:
 - COILIX-00018 wymaga pierwszego wydania z COILIX-00009.
 - COILIX-00020 korzysta z zamykania kontekstu z COILIX-00004 (finalizery zasobów), z modułów z COILIX-00010, z zasobów wykonania z COILIX-00005 (albo dodaje minimalne) i z testkitu z COILIX-00013. Pełne typy w definicjach beanów i `ContextPlan` zmieniają API rdzenia, więc powinny trafić przed `core-v0.1.0`. Daje `IORuntime` modułom `processing-cats-effect`, `web-cats-effect` i `pekko-cats-effect`.
 - COILIX-00021 uzupełnia ręczny przegląd z `docs/legal/spring-similarity.md` (COILIX-00006). Warto go zrobić przed pierwszym wydaniem z COILIX-00009.
-- COILIX-00022 rozszerza `ReflectiveConfigBinder` z COILIX-00003. Mapowanie kolumn czeka na specyfikację modułu `data`, a `Registry` z implicits trafia do COILIX-00010.
+- COILIX-00022 rozszerza `ReflectiveConfigBinder` z COILIX-00003. Mapowanie kolumn czeka na specyfikację modułu `data`, a rejestr rozszerzany przez `ServiceLoader` trafia do COILIX-00010.
 - COILIX-00023 korzysta z `CoilixModule` z COILIX-00010, typów z COILIX-00022, zdrowia z COILIX-00030 i modelu autoryzacji z COILIX-00040, więc idzie po COILIX-00040.
 - COILIX-00024 dostarcza `BodyReader`/`BodyWriter` dla JSON do COILIX-00023 i opis typu, z którego korzysta COILIX-00025.
 - COILIX-00025 wymaga COILIX-00023 (strumienie i WebSocket w silniku) i COILIX-00024 (opis typu).

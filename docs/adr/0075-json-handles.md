@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-ADR 0072 ustalił, że typ dostaje jeden uchwyt (`EncoderObject`, `DecoderObject`, `JsonObject`) na circe, jak w implicits, a `web` dostaje JSON przez moduł integracyjny `web-circe`. Ten ADR zapisuje decyzje z implementacji pierwszego kroku, bez opisu kształtu (`Shape`), który przyjdzie w kroku 2.
+ADR 0072 ustalił, że typ dostaje jeden uchwyt (`EncoderObject`, `DecoderObject`, `JsonObject`) na circe, a `web` dostaje JSON przez moduł integracyjny `web-circe`. Ten ADR zapisuje decyzje z implementacji pierwszego kroku, bez opisu kształtu (`Shape`), który przyjdzie w kroku 2.
 
 ## Decyzja
 
@@ -17,7 +17,7 @@ ADR 0072 ustalił, że typ dostaje jeden uchwyt (`EncoderObject`, `DecoderObject
 - **Nazwy enumów z `EnumResolver` z `config`.** Enum z `@Enumerated` używa w runtime tej samej `EnumDefinition` co konfiguracja (`@EnumName`, aliasy, `ignoreCase`, kontrola powtórzeń). Enum bez adnotacji zapisuje się nazwami przypadków z kodu.
 - **Typ wartości** czyta się przez jego konstruktor; wyjątek z konstruktora staje się błędem dekodowania z samym komunikatem (bez prefiksu `requirement failed:`). `emapTry` circe wkłada do komunikatu stos wywołań, który trafiłby do odpowiedzi `400`, więc nie jest używany.
 - **Sealed trait i enum z parametrami** w formie `TypeEncoding.Wrapped` z ADR 0072: obiekt z jednym polem nazwanym jak przypadek, case object jako `{}`. Przypadek rozpoznaje `TypeTest` syntetyzowany przez kompilator, a case object porównanie z jego wartością. Dyskryminator przyjdzie w kroku 2.
-- **`EditOption`** w formacie implicits: `NoEdit` jako `null`, `SetTo(None)` jako `{"value":null}`, `SetTo(Some(x))` jako `{"value":x}`; brak pola też czyta się jako `NoEdit`.
+- **`EditOption`**: `NoEdit` jako `null`, `SetTo(None)` jako `{"value":null}`, `SetTo(Some(x))` jako `{"value":x}`; brak pola też czyta się jako `NoEdit`.
 - **`Secret` tylko w dekoderze.** Plan dla zapisu odrzuca `Secret` w każdym miejscu typu błędem kompilacji z podpowiedzią. Nie ma `Encoder[Secret]`, więc także ręczne `asJson` się nie kompiluje.
 - **Typy rekurencyjne** wskazują na wyprowadzany uchwyt (`JsonPlan.Recursive`), a nie na `given` szukany w jego własnej definicji. Uchwyt i jego kodeki powstają leniwie przy pierwszym użyciu.
 - **Moduł integracyjny `32_web_circe`** (grupa wydań `web`, artefakt `coilix-web-circe`) daje `given` `BodyReader`/`BodyWriter` z `import dev.coilix.web.circe.given` tylko dla typów z uchwytem i ich list, żeby `String` dalej był tekstem. Ciała czyta `circe-jawn` z bajtów; błąd daje `400` `web.bad-body` z powodem i ścieżką pola, np. `Missing required field at .slot`.
