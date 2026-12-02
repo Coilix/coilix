@@ -46,6 +46,18 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   /** The required actions of the realm. */
   def requiredActions: RequiredActionsApi = RequiredActionsApi(client, path)
 
+  /** The components of the realm, such as user federations and key providers. */
+  def components: ComponentsApi = ComponentsApi(client, path)
+
+  /** The user federations of the realm and the tests of LDAP servers. */
+  def userStorage: UserStorageApi = UserStorageApi(client, path)
+
+  /** The user profile of the realm. */
+  def userProfile: UserProfileApi = UserProfileApi(client, path)
+
+  /** Brute force detection of the realm. */
+  def attackDetection: AttackDetectionApi = AttackDetectionApi(client, path)
+
   /** The realm roles. */
   def roles: RolesApi = RolesApi(client, path / "roles")
 
@@ -105,6 +117,13 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
 
   /** The keys of the realm and the active key of each algorithm. */
   def keys: EitherIO[KeycloakError, RealmKeys] = client.send(AdminRequest.read[RealmKeys](AdminMethod.Get, path / "keys"))
+
+  /**
+   * Sends a test e-mail with the SMTP settings `settings`, such as `host`, `port`, `from` and `auth`, to the e-mail of the
+   * signed-in user; `ServerFailure` with the reason of Keycloak when it cannot be sent.
+   */
+  def testSmtp(settings: Map[String, String]): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Post, path / "testSMTPConnection").withJson(settings))
 
   /** Ends all sessions of the realm and tells its clients. */
   def logoutAll: EitherIO[KeycloakError, LogoutResult] =

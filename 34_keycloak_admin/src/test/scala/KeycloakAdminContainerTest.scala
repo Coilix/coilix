@@ -10,9 +10,11 @@ import dev.coilix.config.valuetype.Secret
 import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.ClientChange
 import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.Component
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
+import dev.coilix.keycloak.admin.model.LdapConnectionTest
 import dev.coilix.keycloak.admin.model.NewClient
 import dev.coilix.keycloak.admin.model.NewClientScope
 import dev.coilix.keycloak.admin.model.NewGroup
@@ -21,6 +23,8 @@ import dev.coilix.keycloak.admin.model.NewRole
 import dev.coilix.keycloak.admin.model.NewSubFlow
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
+import dev.coilix.keycloak.admin.model.ProfileAttribute
+import dev.coilix.keycloak.admin.model.ProfilePermissions
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.RequiredActionConfig
@@ -380,6 +384,115 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assert(lowered.priority.zip(totp.priority).forall((after, before) => after > before), (totp, lowered).toString)
         assert(described.properties.exists(_.name == "max_auth_age"), described.toString)
         assertEquals(configured.config.get("max_auth_age"), Some("120"))
+      }
+    }
+  }
+
+  test("reads the server info with its version, themes and password policy rules") {
+    withShop(shop => shop.client.serverInfo).map { found =>
+      val info = found.fold(error => fail(error.message), identity)
+      assert(info.systemInfo.exists(_.version.startsWith("26.")), info.systemInfo.toString)
+      assert(info.themes.get("login").exists(_.exists(_.name == "keycloak.v2")), info.themes.keys.toString)
+      assert(info.passwordPolicies.exists(_.id == "length"), info.passwordPolicies.map(_.id).toString)
+      assert(info.componentTypes.contains("org.keycloak.storage.UserStorageProvider"), info.componentTypes.keys.toString)
+    }
+  }
+
+  test(
+    "creates an LDAP federation as a component, lists its mapper types, refuses a test of an unreachable server and imports nobody from it"
+  ) {
+    withShop { shop =>
+      val ldap = Component(
+        name         = "corp-ldap",
+        providerId   = "ldap",
+        providerType = "org.keycloak.storage.UserStorageProvider",
+        config       = Map(
+          "connectionUrl"         -> List("ldap://127.0.0.1:1"),
+          "usersDn"               -> List("ou=people,dc=example,dc=com"),
+          "vendor"                -> List("other"),
+          "editMode"              -> List("READ_ONLY"),
+          "usernameLDAPAttribute" -> List("uid"),
+          "rdnLDAPAttribute"      -> List("uid"),
+          "uuidLDAPAttribute"     -> List("entryUUID"),
+          "userObjectClasses"     -> List("inetOrgPerson"),
+          "authType"              -> List("none"),
+          "connectionTimeout"     -> List("500")
+        )
+      )
+      for {
+        id      <- shop.components.create(ldap)
+        stored  <- shop.components.get(id)
+        listed  <- shop.components.list(ComponentQuery(`type` = Some("org.keycloak.storage.UserStorageProvider")))
+        types   <- shop.components.subComponentTypes(id, "org.keycloak.storage.ldap.mappers.LDAPStorageMapper")
+        mappers <- shop.components.list(ComponentQuery(parent = Some(id)))
+        name    <- shop.userStorage.name(id)
+        tested  <- EitherIO.liftF(shop.userStorage.testLdap(LdapConnectionTest(
+                     connectionUrl     = "ldap://127.0.0.1:1",
+                     connectionTimeout = Some("500")
+                   )).value)
+        synced  <- EitherIO.liftF(shop.userStorage.sync(id).value)
+        _       <- shop.components.delete(id)
+      } yield {
+        assertEquals((stored.name, stored.config.get("editMode")), ("corp-ldap", Some(List("READ_ONLY"))))
+        assertEquals(listed.map(_.id), List(Some(id)))
+        assert(types.exists(_.id == "user-attribute-ldap-mapper"), types.map(_.id).toString)
+        assert(mappers.nonEmpty, "Keycloak creates the default mappers of an LDAP federation")
+        assertEquals(name, "corp-ldap")
+        assert(tested.isLeft, tested.toString)
+        assertEquals(synced.map(result => (result.added, result.status)), Right((0, Some("0 imported users, 0 updated users"))))
+      }
+    }
+  }
+
+  test("adds an attribute to the user profile and finds it in the metadata") {
+    withShop { shop =>
+      val profile = shop.userProfile
+      val plant   = ProfileAttribute(
+        "plant",
+        displayName = Some("Plant"),
+        validations = Map("length" -> Map("max" -> io.circe.Json.fromInt(10))),
+        permissions = Some(ProfilePermissions(view = List("admin", "user"), edit = List("admin")))
+      )
+      for {
+        before   <- profile.config
+        stored   <- profile.update(before.copy(attributes = before.attributes :+ plant))
+        metadata <- profile.metadata
+        _        <- profile.update(before)
+        after    <- profile.config
+      } yield {
+        assert(before.attributes.exists(_.name == "email"), before.attributes.map(_.name).toString)
+        assertEquals(
+          stored.attributes.find(_.name == "plant").flatMap(_.permissions),
+          Some(ProfilePermissions(List("admin", "user"), List("admin")))
+        )
+        assert(metadata.attributes.exists(_.name == "plant"), metadata.attributes.map(_.name).toString)
+        assert(!after.attributes.exists(_.name == "plant"), after.attributes.map(_.name).toString)
+      }
+    }
+  }
+
+  test("counts failed sign-ins of a user when brute force detection is on, and clears them") {
+    withShop { shop =>
+      for {
+        _       <- shop.update(RealmChange(bruteForceProtected = Some(true), failureFactor = Some(30)))
+        id      <- shop.users.create(NewUser(
+                     "kate",
+                     firstName   = Some("Kate"),
+                     lastName    = Some("Lane"),
+                     email       = Some("kate@example.com"),
+                     credentials = List(PasswordCredential(Secret("Secret-123")))
+                   ))
+        _       <- EitherIO.liftF(signIn("kate", "wrong-1").value.attempt)
+        _       <- EitherIO.liftF(signIn("kate", "wrong-2").value.attempt)
+        counted <- shop.attackDetection.status(id)
+        _       <- shop.attackDetection.clear(id)
+        cleared <- shop.attackDetection.status(id)
+        _       <- shop.attackDetection.clearAll
+        _       <- shop.users.delete(id)
+        _       <- shop.update(RealmChange(bruteForceProtected = Some(false)))
+      } yield {
+        assert(counted.numFailures >= 2, counted.toString)
+        assertEquals(cleared.numFailures, 0)
       }
     }
   }

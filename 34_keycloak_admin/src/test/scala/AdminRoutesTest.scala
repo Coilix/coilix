@@ -2,12 +2,14 @@ package dev.coilix.keycloak.admin
 
 import cats.syntax.all.*
 import dev.coilix.common.EitherIO
+import dev.coilix.config.valuetype.Secret
 import dev.coilix.keycloak.admin.model.AuthenticationFlow
 import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.ClientChange
 import dev.coilix.keycloak.admin.model.ClientScopeChange
 import dev.coilix.keycloak.admin.model.ClientScopeId
 import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.Component
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.ExecutionInfo
 import dev.coilix.keycloak.admin.model.FederatedIdentity
@@ -15,6 +17,7 @@ import dev.coilix.keycloak.admin.model.GroupChange
 import dev.coilix.keycloak.admin.model.GroupId
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
+import dev.coilix.keycloak.admin.model.LdapConnectionTest
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
@@ -24,6 +27,7 @@ import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleChange
 import dev.coilix.keycloak.admin.model.RoleId
 import dev.coilix.keycloak.admin.model.UserId
+import dev.coilix.keycloak.admin.model.UserProfileConfig
 import munit.CatsEffectSuite
 import org.http4s.Status
 import scala.concurrent.duration.DurationInt
@@ -926,7 +930,152 @@ final class AdminRoutesTest extends CatsEffectSuite {
       _.requiredActions.configDescription("UPDATE_PASSWORD"),
       ("GET", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config-description", "", "", None),
       "{}"
-    )
+    ),
+    Route(
+      "search components by kind and parent",
+      _.components.list(ComponentQuery(parent = Some("r1"), `type` = Some("org.keycloak.keys.KeyProvider"))),
+      ("GET", "/admin/realms/shop/components", "parent=r1&type=org.keycloak.keys.KeyProvider", "", None)
+    ),
+    Route(
+      "read a component",
+      _.components.get("k1"),
+      ("GET", "/admin/realms/shop/components/k1", "", "", None),
+      """{"name":"rsa","providerId":"rsa-generated","providerType":"org.keycloak.keys.KeyProvider"}"""
+    ),
+    Route(
+      "replace a component",
+      _.components.update(
+        "k1",
+        Component(
+          name         = "corp",
+          providerId   = "ldap",
+          providerType = "org.keycloak.storage.UserStorageProvider",
+          config       = Map("vendor" -> List("ad"))
+        )
+      ),
+      (
+        "PUT",
+        "/admin/realms/shop/components/k1",
+        "",
+        """{"id":"k1","name":"corp","providerId":"ldap","providerType":"org.keycloak.storage.UserStorageProvider","config":{"vendor":["ad"]}}""",
+        json
+      )
+    ),
+    Route("delete a component", _.components.delete("k1"), ("DELETE", "/admin/realms/shop/components/k1", "", "", None)),
+    Route(
+      "read the types of the children of a component",
+      _.components.subComponentTypes("k1", "org.keycloak.storage.ldap.mappers.LDAPStorageMapper"),
+      (
+        "GET",
+        "/admin/realms/shop/components/k1/sub-component-types",
+        "type=org.keycloak.storage.ldap.mappers.LDAPStorageMapper",
+        "",
+        None
+      )
+    ),
+    Route(
+      "synchronize all users of a federation",
+      _.userStorage.sync("l1"),
+      ("POST", "/admin/realms/shop/user-storage/l1/sync", "action=triggerFullSync", "", None),
+      "{}"
+    ),
+    Route(
+      "synchronize changed users of a federation",
+      _.userStorage.sync("l1", full = false),
+      ("POST", "/admin/realms/shop/user-storage/l1/sync", "action=triggerChangedUsersSync", "", None),
+      "{}"
+    ),
+    Route(
+      "run a mapper towards the federation",
+      _.userStorage.syncMapper("l1", "m1", toKeycloak = false),
+      ("POST", "/admin/realms/shop/user-storage/l1/mappers/m1/sync", "direction=keycloakToFed", "", None),
+      "{}"
+    ),
+    Route(
+      "remove the imported users",
+      _.userStorage.removeImportedUsers("l1"),
+      ("POST", "/admin/realms/shop/user-storage/l1/remove-imported-users", "", "", None)
+    ),
+    Route(
+      "unlink the imported users",
+      _.userStorage.unlinkUsers("l1"),
+      ("POST", "/admin/realms/shop/user-storage/l1/unlink-users", "", "", None)
+    ),
+    Route(
+      "read the name of a federation",
+      _.userStorage.name("l1"),
+      ("GET", "/admin/realms/shop/user-storage/l1/name", "", "", None),
+      """{"id":"l1","name":"corp"}"""
+    ),
+    Route(
+      "test signing in to an LDAP server",
+      _.userStorage.testLdap(LdapConnectionTest(
+        "testAuthentication",
+        "ldaps://ldap.example.com",
+        Some("cn=admin"),
+        Some(Secret("pw"))
+      )),
+      (
+        "POST",
+        "/admin/realms/shop/testLDAPConnection",
+        "",
+        """{"action":"testAuthentication","connectionUrl":"ldaps://ldap.example.com","bindDn":"cn=admin","bindCredential":"pw"}""",
+        json
+      )
+    ),
+    Route(
+      "read the capabilities of an LDAP server",
+      _.userStorage.ldapCapabilities(LdapConnectionTest(connectionUrl = "ldap://ldap.example.com")),
+      (
+        "POST",
+        "/admin/realms/shop/ldap-server-capabilities",
+        "",
+        """{"action":"testConnection","connectionUrl":"ldap://ldap.example.com"}""",
+        json
+      ),
+      """[{"oid":"1.3.6.1.4.1.4203.1.11.1","type":"EXTENSION"}]"""
+    ),
+    Route("read the user profile", _.userProfile.config, ("GET", "/admin/realms/shop/users/profile", "", "", None), "{}"),
+    Route(
+      "replace the user profile",
+      _.userProfile.update(UserProfileConfig(unmanagedAttributePolicy = Some("ADMIN_EDIT"))),
+      (
+        "PUT",
+        "/admin/realms/shop/users/profile",
+        "",
+        """{"attributes":[],"groups":[],"unmanagedAttributePolicy":"ADMIN_EDIT"}""",
+        json
+      ),
+      "{}"
+    ),
+    Route(
+      "read the user profile metadata",
+      _.userProfile.metadata,
+      ("GET", "/admin/realms/shop/users/profile/metadata", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the lockout of a user",
+      _.attackDetection.status(user),
+      ("GET", "/admin/realms/shop/attack-detection/brute-force/users/u1", "", "", None),
+      "{}"
+    ),
+    Route(
+      "clear the lockout of a user",
+      _.attackDetection.clear(user),
+      ("DELETE", "/admin/realms/shop/attack-detection/brute-force/users/u1", "", "", None)
+    ),
+    Route(
+      "clear all lockouts",
+      _.attackDetection.clearAll,
+      ("DELETE", "/admin/realms/shop/attack-detection/brute-force/users", "", "", None)
+    ),
+    Route(
+      "send a test e-mail",
+      _.testSmtp(Map("host" -> "smtp.example.com", "from" -> "noreply@example.com")),
+      ("POST", "/admin/realms/shop/testSMTPConnection", "", """{"host":"smtp.example.com","from":"noreply@example.com"}""", json)
+    ),
+    Route("read the server info", _.client.serverInfo, ("GET", "/admin/serverinfo", "", "", None), "{}")
   )
 
   routes.foreach { route =>

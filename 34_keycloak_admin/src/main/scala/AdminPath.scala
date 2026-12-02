@@ -32,6 +32,9 @@ object AdminPath {
 
   private val Unsendable: Set[String] = Set("", ".", "..")
 
+  /** `/admin/serverinfo`. */
+  val serverInfo: AdminPath = AdminPath(Vector(AdminSegment.Fixed("admin"), AdminSegment.Fixed("serverinfo")))
+
   /** `/admin/realms`. */
   val realms: AdminPath = AdminPath(Vector(AdminSegment.Fixed("admin"), AdminSegment.Fixed("realms")))
 
