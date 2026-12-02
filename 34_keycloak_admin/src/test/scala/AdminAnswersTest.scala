@@ -344,6 +344,84 @@ final class AdminAnswersTest extends CatsEffectSuite {
     }
   }
 
+  test("reads the server info with its system, profile, themes and policy rules") {
+    val body =
+      """{"systemInfo":{"version":"26.8.2","uptimeMillis":5000,"javaVersion":"21.0.5","osName":"Linux"},"memoryInfo":{"total":1024,"used":512,"free":512,"freePercentage":50},
+        |"profileInfo":{"name":"community","disabledFeatures":["scripts"],"previewFeatures":["admin-fine-grained-authz"]},
+        |"themes":{"login":[{"name":"keycloak.v2","locales":["en","pl"]}]},"passwordPolicies":[{"id":"length","displayName":"Minimum length","configType":"int","defaultValue":"8","multipleSupported":false}],
+        |"enums":{"sslRequired":["all","external","none"]},"componentTypes":{"org.keycloak.keys.KeyProvider":[{"id":"rsa-generated","helpText":"Generates RSA keys","properties":[{"name":"keySize","type":"List","defaultValue":"2048"}]}]},
+        |"providers":{"theme":{"internal":false,"providers":{}}}}""".stripMargin
+    answered(body)(_.client.serverInfo).map { found =>
+      val info = found.fold(error => fail(error.message), identity)
+      assertEquals((info.systemInfo.map(_.version), info.memoryInfo.map(_.freePercentage)), (Some("26.8.2"), Some(50L)))
+      assertEquals(info.profileInfo.map(_.disabledFeatures), Some(List("scripts")))
+      assertEquals(info.themes("login").map(theme => (theme.name, theme.locales)), List(("keycloak.v2", List("en", "pl"))))
+      assertEquals(info.passwordPolicies.map(policy => (policy.id, policy.configType)), List(("length", Some("int"))))
+      assertEquals(info.componentTypes("org.keycloak.keys.KeyProvider").map(_.properties.map(_.name)), List(List("keySize")))
+      assert(info.providers.contains("theme"))
+    }
+  }
+
+  test("reads the user profile with validations, permissions and required roles") {
+    val body =
+      """{"attributes":[{"name":"email","displayName":"${email}","validations":{"email":{},"length":{"max":255}},"required":{"roles":["user"]},
+        |"permissions":{"view":["admin","user"],"edit":["admin","user"]},"multivalued":false},{"name":"plant","selector":{"scopes":["plant"]},"group":"work"}],
+        |"groups":[{"name":"work","displayHeader":"Work"}],"unmanagedAttributePolicy":"ADMIN_VIEW"}""".stripMargin
+    answered(body)(_.userProfile.config).map { found =>
+      val profile = found.fold(error => fail(error.message), identity)
+      assertEquals(
+        profile.attributes.map(a => (a.name, a.required.map(_.roles), a.selector.map(_.scopes))),
+        List(("email", Some(List("user")), None), ("plant", None, Some(List("plant"))))
+      )
+      assertEquals(profile.attributes.headOption.map(_.validations("length")), Some(Map("max" -> Json.fromInt(255))))
+      assertEquals(
+        (profile.groups.map(_.displayHeader), profile.unmanagedAttributePolicy),
+        (List(Some("Work")), Some("ADMIN_VIEW"))
+      )
+    }
+  }
+
+  test("reads the result of a synchronization and the lockout of a user") {
+    for {
+      synced <-
+        answered(
+          """{"ignored":false,"added":3,"updated":1,"removed":0,"failed":1,"status":"3 imported users, 1 updated users, 1 users failed sync!"}"""
+        )(_.userStorage.sync("l1"))
+      locked <- answered("""{"numFailures":5,"disabled":true,"lastIPFailure":"10.0.0.7","lastFailure":1767225600000}""")(
+                  _.attackDetection.status(UserId("u1"))
+                )
+    } yield {
+      assertEquals(synced.map(result => (result.added, result.updated, result.failed)), Right((3, 1, 1)))
+      assertEquals(
+        locked.map(status => (status.numFailures, status.disabled, status.lastIPFailure)),
+        Right((5, true, Some("10.0.0.7")))
+      )
+    }
+  }
+
+  test("reads a component with its multi-valued settings and the name of a federation without one") {
+    for {
+      component <-
+        answered(
+          """{"id":"l1","name":"corp","providerId":"ldap","providerType":"org.keycloak.storage.UserStorageProvider","parentId":"r1","config":{"usersDn":["ou=people,dc=example,dc=com"],"enabled":["true"]}}"""
+        )(_.components.get("l1"))
+      unnamed   <- answered("""{"id":"l1"}""")(_.userStorage.name("l1"))
+    } yield {
+      assertEquals(
+        component.map(c => (c.parentId, c.config.get("usersDn"))),
+        Right((Some("r1"), Some(List("ou=people,dc=example,dc=com"))))
+      )
+      assertEquals(unnamed, Right("l1"))
+    }
+  }
+
+  test("does not show the password of an LDAP test") {
+    assert(!model.LdapConnectionTest(
+      connectionUrl  = "ldap://x",
+      bindCredential = Some(dev.coilix.config.valuetype.Secret("pw"))
+    ).toString.contains("pw,"))
+  }
+
   test("refuses a user without id with the path of the missing field") {
     answered("""{"username":"ann"}""")(_.users.get(UserId("u1"))).map {
       case Left(KeycloakError.Unreadable(operation, reason)) =>

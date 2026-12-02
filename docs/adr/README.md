@@ -86,6 +86,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0079](0079-keycloak-groups-realms-either-io.md) | Grupy i realmy w kliencie Admin API oraz alias `EitherIO` | proponowana |
 | [0080](0080-keycloak-clients.md) | Klienci i zakresy klientów w kliencie Admin API | proponowana |
 | [0081](0081-keycloak-identity-providers-flows.md) | Dostawcy tożsamości, przepływy uwierzytelniania i wymagane akcje w kliencie Admin API | proponowana |
+| [0082](0082-keycloak-federation-profile.md) | Komponenty, federacja użytkowników, profil użytkownika, wykrywanie ataków i informacje o serwerze w kliencie Admin API | proponowana |
 
 ## Nowa decyzja
 

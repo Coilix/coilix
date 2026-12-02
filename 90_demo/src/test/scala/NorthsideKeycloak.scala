@@ -33,6 +33,8 @@ final case class NorthsideKeycloak(calls: Ref[IO, List[String]]) {
     calls.update(_ :+ s"${request.method.name} $path") *>
       (path match {
         case p if p.endsWith("/token")                                                                                => text("""{"access_token":"t1","expires_in":300}""")
+        case "/admin/realms/northside/users" if request.method.name == "GET"                                          =>
+          text("""[{"id":"u-42","username":"ola"}]""")
         case "/admin/realms/northside/users"                                                                          =>
           IO.pure(Response[IO](Status.Created).putHeaders(Location(base / "admin" / "realms" / "northside" / "users" / "u-42")))
         case "/admin/realms/northside/roles/mechanic"                                                                 => text("""{"id":"r-mech","name":"mechanic"}""")

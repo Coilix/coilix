@@ -15,7 +15,8 @@ import dev.coilix.keycloak.admin.model.UserId
 /**
  * Opens the Keycloak accounts of new staff in the realm `northside` through the Admin API client `northside`: creates the user,
  * grants the realm role of the workshop and e-mails the link that sets the password and verifies the e-mail; lists the team of a role from
- * its group; rotates the secret of the board client; requires a one-time password from new staff.
+ * its group; rotates the secret of the board client; requires a one-time password from new staff and unlocks
+ * locked accounts.
  *
  * @param clients
  *   the Admin API clients of the application
@@ -33,6 +34,13 @@ case class StaffAccounts(clients: KeycloakAdminClients) {
       _       <- northside.users.roles(id).grantRealm(List(granted))
       _       <- northside.users.executeActionsEmail(id, StaffAccounts.FirstSignIn, clientId = Some("workshop-board"))
     } yield id
+
+  /** Lifts the lockout that brute force detection put on the account `username`; whether there was such an account. */
+  def unlock(username: String): EitherIO[KeycloakError, Boolean] =
+    northside.users.find(username).flatMap {
+      case Some(user) => northside.attackDetection.clear(user.id).map(_ => true)
+      case None       => EitherIO.right(false)
+    }
 
   /** Makes every new account of the realm set up a one-time password at its first sign-in. */
   def requireOtp: EitherIO[KeycloakError, Unit] =

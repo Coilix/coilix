@@ -340,6 +340,24 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  test("unlocks the account of a mechanic that brute force detection locked") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      NorthsideKeycloak(calls).clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO(bean[StaffAccounts].unlock("ola").value)
+      }.product(calls.get)
+    }.map { (unlocked, recorded) =>
+      assertEquals(unlocked, Right(true))
+      assertEquals(
+        recorded.drop(1),
+        List("GET /admin/realms/northside/users", "DELETE /admin/realms/northside/attack-detection/brute-force/users/u-42")
+      )
+    }
+  }
+
   test("lists the team of mechanics from their Keycloak group") {
     Ref.of[IO, List[String]](Nil).flatMap { calls =>
       NorthsideKeycloak(calls).clients.flatMap { clients =>
