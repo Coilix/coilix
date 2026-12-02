@@ -3,6 +3,8 @@ package dev.coilix.context
 import dev.coilix.config.ComponentProvider
 import dev.coilix.context.modules.SampleModule
 import dev.coilix.context.modules.SampleService
+import java.net.URL
+import java.util.Enumeration
 import munit.FunSuite
 
 final class ServiceLoaderModuleLoaderTest extends FunSuite {
@@ -28,4 +30,14 @@ final class ServiceLoaderModuleLoaderTest extends FunSuite {
     val loader = ServiceLoaderModuleLoader(ClassLoader.getPlatformClassLoader, ComponentProvider.builtIn.environment)
     assertEquals(loader.load(), Nil)
   }
+
+  test("leaves out the disabled modules and sorts the others by name") {
+    val environment = Providers.fromHocon("coilix.modules.sample.enabled = false").environment
+    assertEquals(ServiceLoaderModuleLoader(unordered, environment).load().map(_.name), List("audit", "billing"))
+  }
+
+  private def unordered: ClassLoader =
+    new ClassLoader(getClass.getClassLoader) {
+      override def getResources(name: String): Enumeration[URL] = getParent.getResources(s"unordered/$name")
+    }
 }

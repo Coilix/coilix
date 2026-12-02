@@ -21,7 +21,7 @@ import scala.jdk.CollectionConverters.*
 case class ServiceLoaderModuleLoader(classLoader: ClassLoader, environment: Environment) extends ModuleLoader {
 
   override def load(): List[CoilixModule] =
-    ServiceLoader.load(classOf[CoilixModule], classLoader).asScala.toList.sortBy(_.name).filter(enabled)
+    ServiceLoader.load(classOf[CoilixModule], classLoader).asScala.toList.filter(enabled).sortBy(_.name)
 
   private def enabled(module: CoilixModule): Boolean = {
     val key       = s"coilix.modules.${module.name}.enabled"
