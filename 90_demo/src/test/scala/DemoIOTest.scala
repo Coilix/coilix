@@ -14,6 +14,7 @@ import dev.coilix.common.ResourceIO
 import dev.coilix.concurrency.AsyncTasks
 import dev.coilix.context.ConfigurableApplicationContext
 import dev.coilix.context.ProxiedBean
+import dev.coilix.demo.access.AccessError
 import dev.coilix.demo.vehicle.Vin
 import dev.coilix.demo.workshop.BayMaintenance
 import dev.coilix.demo.workshop.BookingDesk
@@ -36,6 +37,7 @@ import dev.coilix.demo.workshop.ProcessorWatch
 import dev.coilix.demo.workshop.RecallBoard
 import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
+import dev.coilix.demo.workshop.RecallPortal
 import dev.coilix.demo.workshop.ServiceDesk
 import dev.coilix.demo.workshop.StaffAccounts
 import dev.coilix.demo.workshop.TroubleshootingDesk
@@ -88,6 +90,27 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         (List("WVWZZZ1KZ6W000001", "TMBJJ7NE8J0000002"), true)
       )
     )
+  }
+
+  coilixTest(
+    "keeps the recall details of a vehicle with @Cacheable, asks again for an unknown one and forgets them with @CacheEvict"
+  ) {
+    val portal  = bean[RecallPortal]
+    val golf    = Vin("WVWZZZ1KZ6W000001")
+    val unknown = Vin("ZZZZZZZZZZZZZZZZZ")
+    for {
+      first   <- portal.details(golf).value
+      again   <- portal.details(golf).value
+      missing <- portal.details(unknown).value *> portal.details(unknown).value
+      _       <- portal.refresh
+      fresh   <- portal.details(golf).value
+    } yield {
+      assertEquals(
+        (first, again, missing),
+        (Right("WVWZZZ1KZ6W000001: no open recalls in 2026-11 (call 1)"), first, Left(AccessError.UnknownVehicle))
+      )
+      assertEquals((fresh, portal.asked), (Right("WVWZZZ1KZ6W000001: no open recalls in 2026-11 (call 4)"), 4))
+    }
   }
 
   coilixTest("asks the portal about each vehicle once while its answer is kept in the cache") {

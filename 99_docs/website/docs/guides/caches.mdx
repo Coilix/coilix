@@ -1,7 +1,7 @@
 ---
 id: caches
 title: Caches
-description: Keep values in memory with named caches in IO that load each key once, expire on the clock of cats-effect and count hits.
+description: Keep values in memory with named caches in IO that load each key once, expire on the clock of cats-effect, count hits and cache methods with @Cacheable.
 sidebar_position: 20
 ---
 
@@ -11,6 +11,9 @@ import ExchangeRates from '!!raw-loader!@examples/scala/cache/ExchangeRates.scal
 import TokenConfiguration from '!!raw-loader!@examples/scala/cache/TokenConfiguration.scala';
 import CachesYaml from '!!raw-loader!@examples/resources/guides/caches/application.yaml';
 import ExchangeRatesTest from '!!raw-loader!@examples/test/cache/ExchangeRatesTest.scala';
+import PartPrices from '!!raw-loader!@examples/scala/cache/parts/PartPrices.scala';
+import SupplierPartPrices from '!!raw-loader!@examples/scala/cache/parts/SupplierPartPrices.scala';
+import PartPricesTest from '!!raw-loader!@examples/test/cache/parts/PartPricesTest.scala';
 
 This page shows how to keep values in memory, such as the answers of a slow service. The `cache` module of the core runs on [Caffeine](https://github.com/ben-manes/caffeine), and every operation of a cache is an `IO`.
 
@@ -54,6 +57,24 @@ Concurrent calls for the same missing key run the load once and all get its resu
 - `withRemovalListener` runs an `IO` when a value leaves the cache, with the reason: `Explicit`, `Replaced`, `Expired`, `Size` or `Collected`. Its failures are logged.
 
 <CodeBlock language="scala" title="TokenConfiguration.scala">{TokenConfiguration}</CodeBlock>
+
+## Cache methods with annotations
+
+`@Cacheable("name")` on a method of a bean keeps its result in the cache of that name, and `@CacheEvict` removes from it after the method succeeds:
+
+<CodeBlock language="scala" title="PartPrices.scala">{PartPrices}</CodeBlock>
+
+<CodeBlock language="scala" title="SupplierPartPrices.scala">{SupplierPartPrices}</CodeBlock>
+
+- The method returns `IO[A]` or `EitherT[IO, E, A]` (`EitherIO[E, A]`). With `EitherT` only a `Right` is kept, so a `Left` is answered by the bean again next time; `@CacheEvict` removes only after a `Right`.
+- The key is the list of the arguments of the call. `key = Array(0)` takes only the arguments at those positions, so `change(part, price)` removes the entry that `price(part)` keeps. `allEntries = true` empties the cache.
+- Concurrent calls with the same key run the method once, as with `getOrLoad`. The method runs only when the returned effect runs.
+- The cache takes its settings from `coilix.caches.<name>` and is opened on its first use. The `namedCaches` bean (`NamedCaches`) gives the same caches to code, for example to read their statistics.
+- The method must be declared in a trait of the bean: Coilix registers the bean as a proxy of that trait, as for `@Async`, and the two annotations can be used together. A call through `this` inside the bean is not cached.
+
+The test of the annotations runs in a context:
+
+<CodeBlock language="scala" title="PartPricesTest.scala">{PartPricesTest}</CodeBlock>
 
 ## Test
 

@@ -94,6 +94,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0087](0087-keycloak-lightweight-token-introspection.md) | Introspekcja lekkich tokenów Keycloaka | proponowana |
 | [0088](0088-translations-module.md) | Komunikaty z kluczem i moduł tłumaczeń w rdzeniu | proponowana |
 | [0089](0089-translatable-errors.md) | Katalogi komunikatów, generator plików tłumaczeń i błędy Coilix z kluczami | proponowana |
+| [0090](0090-cacheable-methods.md) | `@Cacheable` i `@CacheEvict` przez proxy traitu | proponowana |
 
 ## Nowa decyzja
 

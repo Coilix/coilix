@@ -44,7 +44,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00038 | [Protobuf w rdzeniu](COILIX-00038_protobuf.md) | wysoki | zrobiony (`ProtoCodec` w `common`, `@ProtoNumber`, `ProtoFile`, endpointy klastra i `TopicCodec.proto`, ADR 0065) |
 | COILIX-00039 | [Operator Kubernetes dla stacku Coilix](COILIX-00039_kubernetes_operator.md) | wysoki | do omówienia: zapowiedź opiekuna z 2026-11-30 (pody API i pody procesorów) |
 | COILIX-00040 | [Model autoryzacji w rdzeniu (`security`)](COILIX-00040_security_core.md) | wysoki | zrobiony (ADR 0073): moduł rdzenia `11_security` z `Principal`, rolami i uprawnieniami jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytanymi makrem `AccessRules`, `AccessPolicy`, `PermissionResolver`, `Authenticator` |
-| COILIX-00041 | [Cache w rdzeniu (`cache`)](COILIX-00041_cache.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0076): moduł `10_cache` na Caffeine z `Cache[K, V]` w `IO`, deduplikacją ładowania, nazwanymi cache i zegarem cats-effect; dalej krok 2: `@Cacheable`/`@CacheEvict` |
+| COILIX-00041 | [Cache w rdzeniu (`cache`)](COILIX-00041_cache.md) | wysoki | zrobiony (moduł `10_cache` na Caffeine z `Cache[K, V]` w `IO`, nazwane cache z configu i zegar cats-effect, ADR 0076; `@Cacheable`/`@CacheEvict` przez proxy traitu, ADR 0090) |
 | COILIX-00042 | [Keycloak: walidacja tokenów i pełne Admin API (`keycloak`, `keycloak-admin`)](COILIX-00042_keycloak.md) | wysoki | zrobiony |
 
 Zależności między taskami:

@@ -8,6 +8,7 @@ Każdy moduł (JWKS i tokeny w `keycloak`, dane z bazy, odpowiedzi zewnętrznych
 
 ## Stan obecny
 
+- Task zrobiony: moduł `10_cache` z API programowym (ADR 0076) i adnotacjami `@Cacheable`/`@CacheEvict` przez proxy traitu (ADR 0090).
 - Coilix nie ma cache. Potrzebne są nazwane cache na Caffeine z TTL globalnym albo per element, `maxSize`, odświeżaniem przy dostępie, ładowaniem z deduplikacją, statystykami, listenerem usunięć i zegarem jako tickerem, m.in. dla JWKS i zwalidowanych tokenów.
 
 ## Zakres
@@ -20,7 +21,7 @@ Każdy moduł (JWKS i tokeny w `keycloak`, dane z bazy, odpowiedzi zewnętrznych
 ## Kroki
 
 1. Moduł i API programowe. Zrobione (ADR 0076).
-2. `@Cacheable`/`@CacheEvict`.
+2. `@Cacheable`/`@CacheEvict`. Zrobione (ADR 0090).
 
 ## Kryteria akceptacji
 
