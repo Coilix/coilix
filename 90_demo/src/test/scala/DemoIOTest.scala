@@ -358,6 +358,29 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  test("asks the authorization services of the board whether a mechanic may close job cards") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      NorthsideKeycloak(calls).clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO(bean[StaffAccounts].mayUseJobCards("ola", "close").value)
+      }.product(calls.get)
+    }.map { (allowed, recorded) =>
+      assertEquals(allowed, Right(true))
+      assertEquals(
+        recorded.drop(1),
+        List(
+          "GET /admin/realms/northside/users",
+          "GET /admin/realms/northside/clients",
+          "GET /admin/realms/northside/clients/c-board/authz/resource-server/resource/search",
+          "POST /admin/realms/northside/clients/c-board/authz/resource-server/policy/evaluate"
+        )
+      )
+    }
+  }
+
   test("lists the team of mechanics from their Keycloak group") {
     Ref.of[IO, List[String]](Nil).flatMap { calls =>
       NorthsideKeycloak(calls).clients.flatMap { clients =>
