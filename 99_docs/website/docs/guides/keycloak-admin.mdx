@@ -16,6 +16,7 @@ import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/Directory
 import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
 import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCompanies.scala';
 import RealmUpkeep from '!!raw-loader!@examples/scala/keycloak/RealmUpkeep.scala';
+import DormantAccounts from '!!raw-loader!@examples/scala/keycloak/DormantAccounts.scala';
 
 This page shows how an application manages Keycloak through its [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), for example to open accounts of new staff. The `keycloak-admin` module signs in as a client, keeps its access token fresh and gives each call a typed result. The models follow the Admin API of Keycloak 26.
 
@@ -99,6 +100,12 @@ A client with `authorizationServicesEnabled` is a resource server, and `realm.cl
 `realm.localization` sets texts of the sign-in and account pages per locale over those of the theme, and `realm.clientPolicies` replaces the client profiles and the client policies that apply them, such as PKCE for every public client. `partialExport` returns groups, roles and clients of a realm as JSON, and `partialImport` adds users, groups, roles, clients and identity providers from such JSON, deciding by `ImportPolicy` what happens to those that exist. `realm.users` reads and revokes consents, reads offline sessions, orders and disables credentials and impersonates a user; `deleteSession` ends one session and `clientSessionStats` counts them by client. `realm.clients` downloads and uploads key stores (`KeyStoreSettings`, `KeyUpload` sent as a multipart form), gives example ID tokens, userinfo and SAML responses, the roles a client scope lets into its tokens, the adapter configuration and its registered nodes:
 
 <CodeBlock language="scala" title="RealmUpkeep.scala">{RealmUpkeep}</CodeBlock>
+
+## Workflows
+
+`realm.workflows` manages workflows, a preview feature of Keycloak that the server enables with `--features=workflows`: steps such as `notify-user` or `disable-user` that run for a user some time after an event such as `user_created`. A `Workflow` names its event, an optional condition and its `WorkflowStep`s, each with its delay and settings. `activate` and `deactivate` start and stop a workflow for one user, and `scheduled` shows the workflows of a user with when each step runs and whether it ran. The client asks for JSON, since Keycloak answers workflows in YAML by default:
+
+<CodeBlock language="scala" title="DormantAccounts.scala">{DormantAccounts}</CodeBlock>
 
 ## Errors
 

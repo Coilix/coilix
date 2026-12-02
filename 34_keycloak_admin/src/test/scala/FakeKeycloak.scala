@@ -4,12 +4,14 @@ import cats.effect.IO
 import cats.effect.Ref
 import cats.syntax.all.*
 import dev.coilix.config.valuetype.Secret
+import org.http4s.Header
 import org.http4s.HttpApp
 import org.http4s.Request
 import org.http4s.Response
 import org.http4s.Status
 import org.http4s.Uri
 import org.http4s.client.Client
+import org.http4s.headers.Accept
 import org.http4s.headers.Authorization
 import org.http4s.headers.Location
 import org.http4s.headers.`Content-Type`
@@ -20,7 +22,8 @@ final case class Recorded(
   query:       String,
   body:        String,
   token:       Option[String],
-  contentType: Option[String] = None
+  contentType: Option[String] = None,
+  accept:      Option[String] = None
 )
 
 final case class FakeKeycloak(recorded: Ref[IO, List[Recorded]], issued: Ref[IO, Int], answer: Recorded => IO[Response[IO]]) {
@@ -48,7 +51,8 @@ final case class FakeKeycloak(recorded: Ref[IO, List[Recorded]], issued: Ref[IO,
         request.uri.query.renderString,
         body,
         request.headers.get[Authorization].map(_.credentials.renderString.stripPrefix("Bearer ")),
-        request.headers.get[`Content-Type`].map(header => s"${header.mediaType.mainType}/${header.mediaType.subType}")
+        request.headers.get[`Content-Type`].map(header => s"${header.mediaType.mainType}/${header.mediaType.subType}"),
+        request.headers.get[Accept].map(Header[Accept].value)
       )
       recorded.update(call :: _) *> answer(call)
     }

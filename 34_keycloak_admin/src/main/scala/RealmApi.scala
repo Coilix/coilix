@@ -200,6 +200,9 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   /** The texts of the realm that override the messages of its themes. */
   def localization: LocalizationApi = LocalizationApi(client, path)
 
+  /** The workflows of the realm; they need the preview feature `workflows`. */
+  def workflows: WorkflowsApi = WorkflowsApi(client, path)
+
   /** The client policies and client profiles of the realm. */
   def clientPolicies: ClientPoliciesApi = ClientPoliciesApi(client, path)
 }

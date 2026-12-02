@@ -46,6 +46,7 @@ import dev.coilix.diagnostics.HealthStatus
 import dev.coilix.keycloak.KeycloakTestRealm
 import dev.coilix.keycloak.admin.KeycloakAdminClients
 import dev.coilix.keycloak.admin.model.UserId
+import dev.coilix.keycloak.admin.model.WorkflowId
 import dev.coilix.logging.LogLevel
 import dev.coilix.logging.LogLevels
 import dev.coilix.processing.ErrorClass
@@ -356,6 +357,21 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         recorded.drop(1),
         List("GET /admin/realms/northside/users", "DELETE /admin/realms/northside/attack-detection/brute-force/users/u-42")
       )
+    }
+  }
+
+  test("creates the workflow that disables dormant staff accounts") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      NorthsideKeycloak(calls).clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO(bean[StaffAccounts].disableDormantAccounts.value)
+      }.product(calls.get)
+    }.map { (created, recorded) =>
+      assertEquals(created, Right(WorkflowId("w-dormant")))
+      assertEquals(recorded.drop(1), List("POST /admin/realms/northside/workflows"))
     }
   }
 

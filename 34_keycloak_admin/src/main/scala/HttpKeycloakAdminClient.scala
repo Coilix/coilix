@@ -12,14 +12,17 @@ import io.circe.Printer
 import org.http4s.AuthScheme
 import org.http4s.Credentials
 import org.http4s.Headers
+import org.http4s.MediaRange
 import org.http4s.MediaType
 import org.http4s.Method
+import org.http4s.QValue
 import org.http4s.Query
 import org.http4s.Request
 import org.http4s.Response
 import org.http4s.Uri
 import org.http4s.UrlForm
 import org.http4s.client.Client
+import org.http4s.headers.Accept
 import org.http4s.headers.Authorization
 import org.http4s.headers.Location
 import org.http4s.headers.`Content-Type`
@@ -84,7 +87,11 @@ case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], to
 
   private def httpRequest(request: AdminRequest[?], uri: Uri, token: String): Resource[IO, Request[IO]] = {
     val sent =
-      Request[IO](methodOf(request.method), uri, headers = Headers(Authorization(Credentials.Token(AuthScheme.Bearer, token))))
+      Request[IO](
+        methodOf(request.method),
+        uri,
+        headers = Headers(Authorization(Credentials.Token(AuthScheme.Bearer, token)), HttpKeycloakAdminClient.accepted)
+      )
     request.body match {
       case Some(AdminBody.Document(json))           =>
         Resource.pure(sent.withEntity(HttpKeycloakAdminClient.printer.print(json)).withContentType(`Content-Type`(
@@ -128,6 +135,9 @@ case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], to
 object HttpKeycloakAdminClient {
 
   private val printer: Printer = Printer.noSpaces.copy(dropNullValues = true)
+
+  private val accepted: Accept =
+    Accept(MediaType.application.json.withQValue(QValue.One), MediaRange.`*/*`.withQValue(QValue.unsafeFromString("0.5")))
 
   /** The error of a status that is not a success. */
   def failure(operation: AdminOperation, status: Int, problem: KeycloakProblem): KeycloakError =
