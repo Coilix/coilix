@@ -1,0 +1,67 @@
+---
+id: translations
+title: Tłumaczenia
+description: Pokazuj komunikaty w języku czytelnika, z plików komunikatów z liczbą mnogą i nazwanymi argumentami.
+sidebar_position: 23
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import PickupNotice from '!!raw-loader!@examples/scala/translations/PickupNotice.scala';
+import PickupNoticeTest from '!!raw-loader!@examples/test/translations/PickupNoticeTest.scala';
+import TranslationsYaml from '!!raw-loader!@examples/resources/guides/translations/application.yaml';
+import MessagesPl from '!!raw-loader!@examples/resources/garage/messages_pl.properties';
+import MessagesEn from '!!raw-loader!@examples/resources/garage/messages_en.properties';
+
+Ta strona pokazuje, jak wyświetlać teksty w języku osoby, która je czyta. Tekst to `Message`: stały klucz, nazwane argumenty i pełny tekst domyślny po angielsku. Moduł rdzenia `i18n` zamienia go na język czytelnika na podstawie plików komunikatów aplikacji.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-i18n" % "<version>"
+```
+
+Sam `Message` jest w `coilix-common`, więc każda biblioteka może tworzyć komunikaty bez zależności od modułu.
+
+## Języki i pliki komunikatów
+
+Konfiguracja wymienia języki i nazwy bazowe plików komunikatów:
+
+<CodeBlock language="yaml" title="application.yaml">{TranslationsYaml}</CodeBlock>
+
+| Klucz | Domyślnie | Znaczenie |
+|---|---|---|
+| `default-locale` | `en` | język, gdy język czytelnika jest nieznany albo nieobsługiwany |
+| `locales` | brak | pozostałe obsługiwane języki jako tagi języka, np. `pl` albo `pt-BR` |
+| `bundles` | `[messages]` | nazwy bazowe plików komunikatów; późniejsza zastępuje teksty wcześniejszej |
+
+Plik komunikatów to plik `.properties` w UTF-8 na classpath, nazwany od nazwy bazowej i języka: `garage/messages_pl.properties`, `garage/messages_pt_BR.properties` oraz `garage/messages.properties` dla tekstów dowolnego języka. Czytane są wszystkie pliki o tej nazwie, z każdego jara. Pliki są czytane raz, przy starcie.
+
+Placeholder to nazwa w klamrach, np. `{plate}`. Klucz z liczbą dostaje formy liczby mnogiej w nawiasach kwadratowych, z nazwami z Unicode CLDR: `one`, `few`, `many`, `other` i w niektórych językach `zero` i `two`. Formę wybiera argument `count`:
+
+<CodeBlock language="properties" title="garage/messages_pl.properties">{MessagesPl}</CodeBlock>
+
+<CodeBlock language="properties" title="garage/messages_en.properties">{MessagesEn}</CodeBlock>
+
+Coilix zna reguły liczby mnogiej angielskiego i innych języków z formą pojedynczą i ogólną, polskiego, czeskiego, słowackiego, rosyjskiego, ukraińskiego, białoruskiego, chorwackiego, serbskiego, bośniackiego, francuskiego, portugalskiego oraz języków bez liczby mnogiej, takich jak chiński i japoński.
+
+## Przetłumacz komunikat
+
+Bean `translator` pokazuje komunikat w danym języku. `localeOf` wybiera obsługiwany język, który najlepiej pasuje do nagłówka `Accept-Language`:
+
+<CodeBlock language="scala" title="PickupNotice.scala">{PickupNotice}</CodeBlock>
+
+Gdy język nie ma tekstu dla klucza, translator próbuje języka bez kraju (`pl` dla `pl-PL`), potem języka domyślnego, potem pliku bez języka, a na końcu pokazuje tekst domyślny komunikatu. Komunikat, którego nie zna żaden plik, nadal czyta się dobrze, po angielsku.
+
+Z `given Translator` w zasięgu `message.in(locale)` to krótsza forma `translator.translate(message, locale)`.
+
+## Komunikaty Coilix
+
+`Violation` z walidacji daje swój komunikat przez `violation.text`: kod naruszenia jest kluczem, a jego argumenty to `{0}`, `{1}` i tak dalej. Coilix ma polskie teksty swoich komunikatów w `coilix/messages_pl.properties`. Pliki aplikacji są czytane po plikach Coilix, więc linia z tym samym kluczem w `messages_pl.properties` zmienia tekst Coilix bez kodu.
+
+Bean typu `Translator` zastępuje translator modułu, np. taki, który czyta teksty z bazy danych.
+
+## Test
+
+`BundleTranslator.load` czyta pliki komunikatów bez kontekstu, więc test sprawdza teksty każdego języka bezpośrednio:
+
+<CodeBlock language="scala" title="PickupNoticeTest.scala">{PickupNoticeTest}</CodeBlock>

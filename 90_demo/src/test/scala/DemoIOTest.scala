@@ -243,7 +243,10 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         closed  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", bob)
         unknown <- client.post("/service-board/jobs/nothing/close", "", bob)
         after   <- client.get("/service-board/jobs", bob)
+        polish  <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "pl-PL,pl;q=0.9")
+        english <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "de, en;q=0.5")
       } yield {
+        assertEquals((polish.body, english.body), ("1 otwarte zlecenie", "1 open job"))
         assertEquals((hours.status, hours.body), (Status.Ok, "Mon-Fri 7:00-18:00"))
         assertEquals(
           (nobody.status, refused.status, denied.status, closed.status, unknown.status),

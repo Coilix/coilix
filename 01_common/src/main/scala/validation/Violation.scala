@@ -1,6 +1,8 @@
 package dev.coilix.common
 package validation
 
+import dev.coilix.common.i18n.Message
+
 /**
  * One broken rule found by a [[dev.coilix.common.validation.Validator]].
  *
@@ -31,6 +33,13 @@ case class Violation(code: String, message: String, arguments: List[String] = Ni
   /** The same violation, with `prefix` added in front of its path, so that `city` under `address` becomes `address.city`. */
   def under(prefix: String): Violation =
     withPath(path.fold(prefix)(field => s"$prefix.$field"))
+
+  /**
+   * The message of this violation for translation: the code as the key, the message as the default text and the arguments
+   * as `{0}`, `{1}` and so on, in their order in the template.
+   */
+  def text: Message =
+    Message(code, message, arguments.zipWithIndex.map((value, index) => index.toString -> value).toMap)
 
   /** The message, preceded by the path when there is one. */
   override def toString: String =

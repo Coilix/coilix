@@ -1,0 +1,67 @@
+---
+id: translations
+title: Translations
+description: Show messages in the language of the reader, from message files with plural forms and named arguments.
+sidebar_position: 23
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import PickupNotice from '!!raw-loader!@examples/scala/translations/PickupNotice.scala';
+import PickupNoticeTest from '!!raw-loader!@examples/test/translations/PickupNoticeTest.scala';
+import TranslationsYaml from '!!raw-loader!@examples/resources/guides/translations/application.yaml';
+import MessagesPl from '!!raw-loader!@examples/resources/garage/messages_pl.properties';
+import MessagesEn from '!!raw-loader!@examples/resources/garage/messages_en.properties';
+
+This page shows how to show texts in the language of the person who reads them. A text is a `Message`: a stable key, named arguments and a complete default text in English. The `i18n` module of the core turns it into the reader's language with the message files of the application.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-i18n" % "<version>"
+```
+
+`Message` itself is in `coilix-common`, so any library can create messages without depending on the module.
+
+## Languages and message files
+
+The configuration lists the languages and the base names of the message files:
+
+<CodeBlock language="yaml" title="application.yaml">{TranslationsYaml}</CodeBlock>
+
+| Key | Default | Meaning |
+|---|---|---|
+| `default-locale` | `en` | the language when the reader's language is not known or not supported |
+| `locales` | none | the other supported languages, as language tags such as `pl` or `pt-BR` |
+| `bundles` | `[messages]` | the base names of the message files; a later one replaces the texts of an earlier one |
+
+A message file is a `.properties` file in UTF-8 on the classpath, named after its base name and language: `garage/messages_pl.properties`, `garage/messages_pt_BR.properties`, and `garage/messages.properties` for texts of any language. All files of that name are read, from every jar. The files are read once, at startup.
+
+A placeholder is a name in braces, such as `{plate}`. A key with a number takes its plural forms in brackets, with the names of the Unicode CLDR: `one`, `few`, `many`, `other` and, in some languages, `zero` and `two`. The argument `count` chooses the form:
+
+<CodeBlock language="properties" title="garage/messages_pl.properties">{MessagesPl}</CodeBlock>
+
+<CodeBlock language="properties" title="garage/messages_en.properties">{MessagesEn}</CodeBlock>
+
+Coilix knows the plural rules of English and other languages with one and other forms, Polish, Czech, Slovak, Russian, Ukrainian, Belarusian, Croatian, Serbian, Bosnian, French, Portuguese, and the languages without plural forms such as Chinese and Japanese.
+
+## Translate a message
+
+The `translator` bean shows a message in a language. `localeOf` chooses the supported language that suits an `Accept-Language` header best:
+
+<CodeBlock language="scala" title="PickupNotice.scala">{PickupNotice}</CodeBlock>
+
+When the language has no text for the key, the translator tries the language without its country (`pl` for `pl-PL`), then the default language, then the file without a language, and last shows the default text of the message. A message that no file knows therefore still reads well, in English.
+
+With a `given Translator` in scope, `message.in(locale)` is the short form of `translator.translate(message, locale)`.
+
+## Messages of Coilix
+
+A validation `Violation` gives its message with `violation.text`: the code of the violation is the key and its arguments are `{0}`, `{1}` and so on. Coilix brings Polish texts for its own messages in `coilix/messages_pl.properties`. The files of the application are read after those of Coilix, so a line with the same key in `messages_pl.properties` changes a text of Coilix without any code.
+
+A bean of type `Translator` replaces the translator of the module, for example one that reads texts from a database.
+
+## Test
+
+`BundleTranslator.load` reads the message files without a context, so a test checks the texts of each language directly:
+
+<CodeBlock language="scala" title="PickupNoticeTest.scala">{PickupNoticeTest}</CodeBlock>

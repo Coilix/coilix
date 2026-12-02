@@ -155,6 +155,7 @@ lazy val coreModules: Seq[Project] =
     diagnostics,
     cache,
     security,
+    i18n,
     boot,
     testkit
   )
@@ -385,6 +386,16 @@ lazy val security = slf4sModule("security", "11_security", "dev.coilix.security"
     libraryDependencies += Dependencies.munitCatsEffect % Test
   )
 
+lazy val i18n = slf4sModule("i18n", "12_i18n", "dev.coilix.i18n")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(concurrency)
+  .settings(coreGroup)
+  .settings(
+    description                                        :=
+      "Translations of Coilix: messages with a key and arguments shown in the languages of the application from message files on the classpath",
+    libraryDependencies += Dependencies.munitCatsEffect % Test
+  )
+
 lazy val boot = slf4sModule("boot", "15_boot", "dev.coilix.boot")
   .dependsOn(context, concurrency, applicationEvents, diagnostics)
   .settings(coreGroup)
@@ -409,6 +420,7 @@ lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
     cluster,
     cache,
     security,
+    i18n,
     web,
     processing,
     logging,
@@ -454,6 +466,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     cluster,
     cache,
     security,
+    i18n,
     web,
     processing,
     logging,
@@ -492,6 +505,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (diagnostics / Compile / tastyFiles).value,
         (cache / Compile / tastyFiles).value,
         (security / Compile / tastyFiles).value,
+        (i18n / Compile / tastyFiles).value,
         (boot / Compile / tastyFiles).value,
         (testkit / Compile / tastyFiles).value,
         (web / Compile / tastyFiles).value,
@@ -530,6 +544,7 @@ lazy val modules: Seq[ProjectReference] =
     diagnostics,
     cache,
     security,
+    i18n,
     data,
     web,
     processingAnnotations,
