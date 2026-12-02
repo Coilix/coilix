@@ -130,6 +130,9 @@ case class ClientsApi(client: KeycloakAdminClient, realm: AdminPath) {
   /** The protocol mappers of the client `id`. */
   def mappers(id: ClientUuid): ProtocolMappersApi = ProtocolMappersApi(client, path(id))
 
+  /** The authorization services of the client `id`, which needs `authorizationServicesEnabled`. */
+  def authorization(id: ClientUuid): AuthorizationApi = AuthorizationApi(client, path(id) / "authz" / "resource-server")
+
   /** The roles the client `id` may put into tokens, when it does not allow the full scope. */
   def scopeMappings(id: ClientUuid): RoleMappingsApi = RoleMappingsApi.scopes(client, path(id))
 

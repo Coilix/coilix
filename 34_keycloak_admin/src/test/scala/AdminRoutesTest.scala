@@ -5,11 +5,15 @@ import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
 import dev.coilix.keycloak.admin.model.AuthenticationFlow
 import dev.coilix.keycloak.admin.model.AuthenticatorConfig
+import dev.coilix.keycloak.admin.model.AuthorizationResource
+import dev.coilix.keycloak.admin.model.AuthorizationScope
 import dev.coilix.keycloak.admin.model.ClientChange
 import dev.coilix.keycloak.admin.model.ClientScopeChange
 import dev.coilix.keycloak.admin.model.ClientScopeId
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.Component
+import dev.coilix.keycloak.admin.model.DecisionStrategy
+import dev.coilix.keycloak.admin.model.EvaluatedResource
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.ExecutionInfo
 import dev.coilix.keycloak.admin.model.FederatedIdentity
@@ -19,10 +23,16 @@ import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
 import dev.coilix.keycloak.admin.model.LdapConnectionTest
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
+import dev.coilix.keycloak.admin.model.Policy
+import dev.coilix.keycloak.admin.model.PolicyEnforcementMode
+import dev.coilix.keycloak.admin.model.PolicyEvaluation
+import dev.coilix.keycloak.admin.model.PolicyRole
+import dev.coilix.keycloak.admin.model.PolicyRule
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.RequiredAction
 import dev.coilix.keycloak.admin.model.RequiredActionConfig
+import dev.coilix.keycloak.admin.model.ResourceServer
 import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleChange
 import dev.coilix.keycloak.admin.model.RoleId
@@ -45,21 +55,33 @@ final class AdminRoutesTest extends CatsEffectSuite {
     answer:   String = "[]"
   )
 
-  private val user         = UserId("u1")
-  private val c1           = ClientUuid("c1")
-  private val clerk        = Role(RoleId("r1"), "clerk")
-  private val role         = """{"id":"r1","name":"clerk"}"""
-  private val json         = Some("application/json")
-  private val scope        = ClientScopeId("s1")
-  private val client       = """{"id":"c1","clientId":"orders"}"""
-  private val secret       = """{"type":"secret","value":"abc"}"""
-  private val mapper       =
+  private val user             = UserId("u1")
+  private val c1               = ClientUuid("c1")
+  private val clerk            = Role(RoleId("r1"), "clerk")
+  private val role             = """{"id":"r1","name":"clerk"}"""
+  private val json             = Some("application/json")
+  private val scope            = ClientScopeId("s1")
+  private val client           = """{"id":"c1","clientId":"orders"}"""
+  private val secret           = """{"type":"secret","value":"abc"}"""
+  private val mapper           =
     ProtocolMapper(Some("m1"), "plant", protocolMapper = "oidc-usermodel-attribute-mapper", config = Map("claim.name" -> "plant"))
-  private val mapperFields =
+  private val mapperFields     =
     """"name":"plant","protocol":"openid-connect","protocolMapper":"oidc-usermodel-attribute-mapper","config":{"claim.name":"plant"}"""
-  private val mapperJson   = "{\"id\":\"m1\"," + mapperFields + "}"
-  private val group        = """{"id":"g1","name":"staff"}"""
-  private val roles        = """[{"id":"r1","name":"clerk","composite":false,"clientRole":false,"attributes":{}}]"""
+  private val invoice          = AuthorizationResource(name = "invoice", scopes = List(AuthorizationScope(name = "view")))
+  private val invoiceJson      = """{"_id":"r1","name":"invoice"}"""
+  private val scopeJson        = """{"id":"s1","name":"view"}"""
+  private val clerks           = Policy("clerks", PolicyRule.Role(List(PolicyRole("clerk", required = true))))
+  private val clerksJson       = """{"id":"p1","name":"clerks","type":"role","roles":[]}"""
+  private val clerksSummary    = """{"id":"p1","name":"clerks","type":"role"}"""
+  private val viewInvoices     = Policy(
+    "view invoices",
+    PolicyRule.ScopePermission(List("invoice"), List("view"), policies = List("clerks")),
+    decisionStrategy = DecisionStrategy.Affirmative
+  )
+  private val viewInvoicesJson = """{"id":"x1","name":"view invoices","type":"scope"}"""
+  private val mapperJson       = "{\"id\":\"m1\"," + mapperFields + "}"
+  private val group            = """{"id":"g1","name":"staff"}"""
+  private val roles            = """[{"id":"r1","name":"clerk","composite":false,"clientRole":false,"attributes":{}}]"""
 
   private val routes: List[Route] = List(
     Route(
@@ -1075,8 +1097,264 @@ final class AdminRoutesTest extends CatsEffectSuite {
       _.testSmtp(Map("host" -> "smtp.example.com", "from" -> "noreply@example.com")),
       ("POST", "/admin/realms/shop/testSMTPConnection", "", """{"host":"smtp.example.com","from":"noreply@example.com"}""", json)
     ),
-    Route("read the server info", _.client.serverInfo, ("GET", "/admin/serverinfo", "", "", None), "{}")
+    Route("read the server info", _.client.serverInfo, ("GET", "/admin/serverinfo", "", "", None), "{}"),
+    Route(
+      "read the settings of a resource server",
+      authz(_).settings,
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server", "", "", None),
+      "{}"
+    ),
+    Route(
+      "change the settings of a resource server",
+      authz(_).update(ResourceServer(policyEnforcementMode = PolicyEnforcementMode.Permissive)),
+      (
+        "PUT",
+        "/admin/realms/shop/clients/c1/authz/resource-server",
+        "",
+        """{"allowRemoteResourceManagement":false,"policyEnforcementMode":"PERMISSIVE","decisionStrategy":"UNANIMOUS","resources":[],"policies":[],"scopes":[]}""",
+        json
+      )
+    ),
+    Route(
+      "export the authorization settings",
+      authz(_).exportSettings,
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/settings", "", "", None),
+      "{}"
+    ),
+    Route(
+      "import the authorization settings",
+      authz(_).importSettings(ResourceServer()),
+      (
+        "POST",
+        "/admin/realms/shop/clients/c1/authz/resource-server/import",
+        "",
+        """{"allowRemoteResourceManagement":false,"policyEnforcementMode":"ENFORCING","decisionStrategy":"UNANIMOUS","resources":[],"policies":[],"scopes":[]}""",
+        json
+      )
+    ),
+    Route(
+      "list resources",
+      authz(_).resources.list(ResourceQuery(name = Some("inv"), deep = Some(false)), Page.of(0, 5)),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/resource", "name=inv&deep=false&first=0&max=5", "", None)
+    ),
+    Route(
+      "create a resource",
+      authz(_).resources.create(invoice),
+      (
+        "POST",
+        "/admin/realms/shop/clients/c1/authz/resource-server/resource",
+        "",
+        """{"name":"invoice","uris":[],"scopes":[{"name":"view"}],"ownerManagedAccess":false,"attributes":{}}""",
+        json
+      ),
+      invoiceJson
+    ),
+    Route(
+      "read a resource",
+      authz(_).resources.get("r1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/resource/r1", "", "", None),
+      invoiceJson
+    ),
+    Route(
+      "find a resource by name",
+      authz(_).resources.find("invoice"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/resource/search", "name=invoice", "", None),
+      invoiceJson
+    ),
+    Route(
+      "replace a resource",
+      authz(_).resources.update("r1", invoice),
+      (
+        "PUT",
+        "/admin/realms/shop/clients/c1/authz/resource-server/resource/r1",
+        "",
+        """{"name":"invoice","uris":[],"scopes":[{"name":"view"}],"ownerManagedAccess":false,"attributes":{},"_id":"r1"}""",
+        json
+      )
+    ),
+    Route(
+      "delete a resource",
+      authz(_).resources.delete("r1"),
+      ("DELETE", "/admin/realms/shop/clients/c1/authz/resource-server/resource/r1", "", "", None)
+    ),
+    Route(
+      "read the attributes of a resource",
+      authz(_).resources.attributes("r1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/resource/r1/attributes", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the permissions of a resource",
+      authz(_).resources.permissions("r1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/resource/r1/permissions", "", "", None)
+    ),
+    Route(
+      "read the scopes of a resource",
+      authz(_).resources.scopes("r1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/resource/r1/scopes", "", "", None)
+    ),
+    Route(
+      "list scopes",
+      authz(_).scopes.list(Some("vi"), Page.of(0, 5)),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/scope", "name=vi&first=0&max=5", "", None)
+    ),
+    Route(
+      "create a scope",
+      authz(_).scopes.create(AuthorizationScope(name = "view")),
+      ("POST", "/admin/realms/shop/clients/c1/authz/resource-server/scope", "", """{"name":"view"}""", json),
+      scopeJson
+    ),
+    Route(
+      "read a scope",
+      authz(_).scopes.get("s1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/scope/s1", "", "", None),
+      scopeJson
+    ),
+    Route(
+      "find a scope by name",
+      authz(_).scopes.find("view"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/scope/search", "name=view", "", None),
+      scopeJson
+    ),
+    Route(
+      "replace a scope",
+      authz(_).scopes.update("s1", AuthorizationScope(name = "view", displayName = Some("View"))),
+      (
+        "PUT",
+        "/admin/realms/shop/clients/c1/authz/resource-server/scope/s1",
+        "",
+        """{"id":"s1","name":"view","displayName":"View"}""",
+        json
+      )
+    ),
+    Route(
+      "delete a scope",
+      authz(_).scopes.delete("s1"),
+      ("DELETE", "/admin/realms/shop/clients/c1/authz/resource-server/scope/s1", "", "", None)
+    ),
+    Route(
+      "read the resources of a scope",
+      authz(_).scopes.resources("s1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/scope/s1/resources", "", "", None)
+    ),
+    Route(
+      "read the permissions of a scope",
+      authz(_).scopes.permissions("s1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/scope/s1/permissions", "", "", None)
+    ),
+    Route(
+      "list policies",
+      authz(_).policies.list(PolicyQuery(name = Some("cl"), `type` = Some("role"), permission = Some(false)), Page.of(0, 10)),
+      (
+        "GET",
+        "/admin/realms/shop/clients/c1/authz/resource-server/policy",
+        "name=cl&type=role&permission=false&first=0&max=10",
+        "",
+        None
+      )
+    ),
+    Route(
+      "find a policy by name",
+      authz(_).policies.find("clerks"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/policy/search", "name=clerks", "", None),
+      clerksSummary
+    ),
+    Route(
+      "create a role policy",
+      authz(_).policies.create(clerks),
+      (
+        "POST",
+        "/admin/realms/shop/clients/c1/authz/resource-server/policy/role",
+        "",
+        """{"name":"clerks","logic":"POSITIVE","decisionStrategy":"UNANIMOUS","roles":[{"id":"clerk","required":true}],"type":"role"}""",
+        json
+      ),
+      clerksJson
+    ),
+    Route(
+      "read a policy as lists show it",
+      authz(_).policies.summary("p1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/policy/p1", "", "", None),
+      clerksSummary
+    ),
+    Route(
+      "replace a role policy",
+      authz(_).policies.update("p1", clerks),
+      (
+        "PUT",
+        "/admin/realms/shop/clients/c1/authz/resource-server/policy/role/p1",
+        "",
+        """{"name":"clerks","id":"p1","logic":"POSITIVE","decisionStrategy":"UNANIMOUS","roles":[{"id":"clerk","required":true}],"type":"role"}""",
+        json
+      )
+    ),
+    Route(
+      "delete a policy",
+      authz(_).policies.delete("p1"),
+      ("DELETE", "/admin/realms/shop/clients/c1/authz/resource-server/policy/p1", "", "", None)
+    ),
+    Route(
+      "read the policies of an aggregate policy",
+      authz(_).policies.associatedPolicies("p1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/policy/p1/associatedPolicies", "", "", None)
+    ),
+    Route(
+      "read the policies that depend on a policy",
+      authz(_).policies.dependentPolicies("p1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/policy/p1/dependentPolicies", "", "", None)
+    ),
+    Route(
+      "read the types of policies",
+      authz(_).policies.providers,
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/policy/providers", "", "", None)
+    ),
+    Route(
+      "evaluate the policies",
+      authz(_).policies.evaluate(PolicyEvaluation(userId = Some("u1"), resources = List(EvaluatedResource("r1", List("view"))))),
+      (
+        "POST",
+        "/admin/realms/shop/clients/c1/authz/resource-server/policy/evaluate",
+        "",
+        """{"userId":"u1","roleIds":[],"resources":[{"_id":"r1","scopes":[{"name":"view"}]}],"context":{"attributes":{}},"entitlements":false}""",
+        json
+      ),
+      """{"status":"PERMIT"}"""
+    ),
+    Route(
+      "create a scope permission",
+      authz(_).permissions.create(viewInvoices),
+      (
+        "POST",
+        "/admin/realms/shop/clients/c1/authz/resource-server/permission/scope",
+        "",
+        """{"name":"view invoices","logic":"POSITIVE","decisionStrategy":"AFFIRMATIVE","resources":["invoice"],"scopes":["view"],"policies":["clerks"],"type":"scope"}""",
+        json
+      ),
+      viewInvoicesJson
+    ),
+    Route(
+      "list permissions",
+      authz(_).permissions.list(PolicyQuery(resource = Some("r1"))),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/permission", "resource=r1", "", None)
+    ),
+    Route(
+      "read the resources of a permission",
+      authz(_).permissions.resources("x1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/permission/x1/resources", "", "", None)
+    ),
+    Route(
+      "read the scopes of a permission",
+      authz(_).permissions.scopes("x1"),
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/permission/x1/scopes", "", "", None)
+    ),
+    Route(
+      "read the types of permissions",
+      authz(_).permissions.providers,
+      ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/permission/providers", "", "", None)
+    )
   )
+
+  private def authz(realm: RealmApi): AuthorizationApi = realm.clients.authorization(c1)
 
   routes.foreach { route =>
     test(s"${route.name}: ${route.expected._1} ${route.expected._2}") {

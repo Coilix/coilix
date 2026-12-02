@@ -8,9 +8,14 @@ import dasniko.testcontainers.keycloak.KeycloakContainer
 import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
 import dev.coilix.keycloak.admin.model.AuthenticatorConfig
+import dev.coilix.keycloak.admin.model.AuthorizationResource
+import dev.coilix.keycloak.admin.model.AuthorizationScope
 import dev.coilix.keycloak.admin.model.ClientChange
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.Component
+import dev.coilix.keycloak.admin.model.DecisionEffect
+import dev.coilix.keycloak.admin.model.DecisionStrategy
+import dev.coilix.keycloak.admin.model.EvaluatedResource
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
@@ -23,12 +28,19 @@ import dev.coilix.keycloak.admin.model.NewRole
 import dev.coilix.keycloak.admin.model.NewSubFlow
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
+import dev.coilix.keycloak.admin.model.Policy
+import dev.coilix.keycloak.admin.model.PolicyEnforcementMode
+import dev.coilix.keycloak.admin.model.PolicyEvaluation
+import dev.coilix.keycloak.admin.model.PolicyRole
+import dev.coilix.keycloak.admin.model.PolicyRule
 import dev.coilix.keycloak.admin.model.ProfileAttribute
 import dev.coilix.keycloak.admin.model.ProfilePermissions
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.RequiredActionConfig
+import dev.coilix.keycloak.admin.model.ResourceServer
 import dev.coilix.keycloak.admin.model.UserChange
+import dev.coilix.keycloak.admin.model.UserId
 import munit.CatsEffectSuite
 import org.keycloak.OAuth2Constants
 import org.keycloak.admin.client.Keycloak
@@ -493,6 +505,114 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
       } yield {
         assert(counted.numFailures >= 2, counted.toString)
         assertEquals(cleared.numFailures, 0)
+      }
+    }
+  }
+
+  private def authorizedClient(shop: RealmApi, clientId: String): EitherIO[KeycloakError, AuthorizationApi] =
+    shop.clients
+      .create(NewClient(
+        clientId,
+        publicClient                 = Some(false),
+        serviceAccountsEnabled       = Some(true),
+        authorizationServicesEnabled = Some(true)
+      ))
+      .map(shop.clients.authorization(_))
+
+  private def evaluated(authorization: AuthorizationApi, user: UserId, resource: String): EitherIO[KeycloakError, DecisionEffect] =
+    authorization.policies
+      .evaluate(PolicyEvaluation(userId = Some(user.value), resources = List(EvaluatedResource(resource, List("view")))))
+      .map(_.status)
+
+  test("protects invoices with a scope permission for clerks in office hours and evaluates it for two users") {
+    withShop { shop =>
+      for {
+        authorization <- authorizedClient(shop, "invoices")
+        _             <- authorization.update(ResourceServer(policyEnforcementMode = PolicyEnforcementMode.Permissive))
+        settings      <- authorization.settings
+        view          <- authorization.scopes.create(AuthorizationScope(name = "view"))
+        _             <- authorization.scopes.create(AuthorizationScope(name = "edit"))
+        invoice       <- authorization.resources.create(AuthorizationResource(
+                           name   = "invoice",
+                           `type` = Some("urn:invoices:invoice"),
+                           uris   = List("/invoices/*"),
+                           scopes = List(AuthorizationScope(name = "view"), AuthorizationScope(name = "edit"))
+                         ))
+        found         <- authorization.resources.find("invoice")
+        _             <- shop.roles.create(NewRole("clerk"))
+        clerkRole     <- shop.roles.get("clerk")
+        clerks        <- authorization.policies.create(Policy("clerks", PolicyRule.Role(List(PolicyRole("clerk", required = true)))))
+        hours         <- authorization.policies.create(Policy("all day", PolicyRule.Time(hour = Some("0"), hourEnd = Some("23"))))
+        both          <- authorization.policies.create(Policy(
+                           "clerks all day",
+                           PolicyRule.Aggregate(List("clerks", "all day")),
+                           decisionStrategy = DecisionStrategy.Unanimous
+                         ))
+        permission    <- authorization.permissions.create(Policy(
+                           "view invoices",
+                           PolicyRule.ScopePermission(List("invoice"), List("view"), policies = List("clerks all day")),
+                           decisionStrategy = DecisionStrategy.Affirmative
+                         ))
+        readRole      <- authorization.policies.get(clerks.id.getOrElse(""))
+        readBoth      <- authorization.policies.get(both.id.getOrElse(""))
+        readView      <- authorization.permissions.get(permission.id.getOrElse(""))
+        dependents    <- authorization.policies.dependentPolicies(clerks.id.getOrElse(""))
+        onInvoice     <- authorization.resources.permissions(invoice.id.getOrElse(""))
+        clara         <- shop.users.create(NewUser("clara"))
+        _             <- shop.users.roles(clara).grantRealm(List(clerkRole))
+        dave          <- shop.users.create(NewUser("dave"))
+        forClara      <- evaluated(authorization, clara, invoice.id.getOrElse(""))
+        forDave       <- evaluated(authorization, dave, invoice.id.getOrElse(""))
+        _             <- authorization.policies.update(clerks.id.getOrElse(""), readRole.copy(description = Some("Clerks")))
+        changed       <- authorization.policies.summary(clerks.id.getOrElse(""))
+        types         <- authorization.policies.providers
+        _             <- authorization.permissions.delete(permission.id.getOrElse(""))
+        gone          <- authorization.permissions.find("view invoices")
+      } yield {
+        assertEquals(settings.policyEnforcementMode, PolicyEnforcementMode.Permissive)
+        assertEquals(found.flatMap(_.id), invoice.id)
+        assertEquals(invoice.scopes.map(_.name).sorted, List("edit", "view"))
+        assertEquals(readRole.rule, PolicyRule.Role(List(PolicyRole(clerkRole.id.value, required = true))))
+        assertEquals(
+          readBoth.rule match { case PolicyRule.Aggregate(ids) => ids.toSet; case _ => Set.empty },
+          List(clerks, hours).flatMap(_.id).toSet
+        )
+        assertEquals(
+          (readView.decisionStrategy, readView.rule),
+          (DecisionStrategy.Affirmative, PolicyRule.ScopePermission(invoice.id.toList, view.id.toList, None, both.id.toList))
+        )
+        assertEquals(dependents.map(_.name), List("clerks all day"))
+        assertEquals(onInvoice.map(_.name), List("view invoices"))
+        assertEquals((forClara, forDave), (DecisionEffect.Permit, DecisionEffect.Deny))
+        assertEquals(changed.description, Some("Clerks"))
+        assertEquals(List("role", "time", "aggregate", "regex").filterNot(kind => types.exists(_.`type` == kind)), Nil)
+        assertEquals(gone, None)
+      }
+    }
+  }
+
+  test("exports the authorization settings of a client and imports them into another") {
+    withShop { shop =>
+      for {
+        source   <- authorizedClient(shop, "ledger")
+        _        <- source.resources.create(AuthorizationResource(name = "entry", scopes = List(AuthorizationScope(name = "post"))))
+        _        <- source.policies.create(Policy("plant claim", PolicyRule.Regex("plant", "^north$")))
+        _        <- source.permissions.create(Policy(
+                      "all entries",
+                      PolicyRule.ResourcePermission(List("entry"), policies = List("plant claim"))
+                    ))
+        exported <- source.exportSettings
+        target   <- authorizedClient(shop, "ledger-copy")
+        _        <- target.importSettings(exported)
+        copied   <- target.resources.list(ResourceQuery(name = Some("entry"), exactName = Some(true)))
+        rules    <- target.policies.list(PolicyQuery(permission = Some(false)))
+        regex    <- target.policies.get(rules.find(_.name == "plant claim").flatMap(_.id).getOrElse(""))
+        granted  <- target.permissions.list()
+      } yield {
+        assertEquals(exported.resources.map(_.name), List("entry"))
+        assertEquals(copied.map(_.name), List("entry"))
+        assertEquals(regex.rule, PolicyRule.Regex("plant", "^north$"))
+        assertEquals(granted.map(_.name), List("all entries"))
       }
     }
   }

@@ -13,6 +13,7 @@ import DepotSetup from '!!raw-loader!@examples/scala/keycloak/DepotSetup.scala';
 import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClient.scala';
 import CorporateSignIn from '!!raw-loader!@examples/scala/keycloak/CorporateSignIn.scala';
 import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/DirectoryFederation.scala';
+import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
 
 This page shows how an application manages Keycloak through its [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), for example to open accounts of new staff. The `keycloak-admin` module signs in as a client, keeps its access token fresh and gives each call a typed result. The models follow the Admin API of Keycloak 26.
 
@@ -78,6 +79,12 @@ The client signs in at the first call. One call renews the token while concurren
 `realm.components` creates and changes components such as an LDAP federation, its mappers and key providers. `realm.userStorage` tests an LDAP server, imports its users (all, or only the changed ones) and runs its mappers. `realm.userProfile` reads and replaces the attributes users have, and `realm.attackDetection` shows and lifts the lockouts of brute force detection. `client.serverInfo` tells the version, themes, providers and password policy rules of the server, and `realm.testSmtp` sends a test e-mail. Keycloak documents some of these calls only through its admin console, so the client follows what the server answers:
 
 <CodeBlock language="scala" title="DirectoryFederation.scala">{DirectoryFederation}</CodeBlock>
+
+## Authorization services
+
+A client with `authorizationServicesEnabled` is a resource server, and `realm.clients.authorization(id)` manages it: its settings (`settings`, `update`), its resources and their scopes, its policies, which decide who is granted, and its permissions, which give resources and scopes to whom their policies grant. A policy is `Policy` with a `PolicyRule` of its type, such as `Role`, `Group`, `Time`, `Regex` or `Aggregate`, and a permission has `ResourcePermission` or `ScopePermission`; a new one may name its roles, policies, resources and scopes, while Keycloak answers with ids. `get` reads a policy with its whole rule, `evaluate` decides for a user as the admin console does, and `exportSettings` with `importSettings` copies everything to another client:
+
+<CodeBlock language="scala" title="InvoiceAccess.scala">{InvoiceAccess}</CodeBlock>
 
 ## Errors
 

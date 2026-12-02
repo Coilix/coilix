@@ -13,6 +13,7 @@ import DepotSetup from '!!raw-loader!@examples/scala/keycloak/DepotSetup.scala';
 import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClient.scala';
 import CorporateSignIn from '!!raw-loader!@examples/scala/keycloak/CorporateSignIn.scala';
 import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/DirectoryFederation.scala';
+import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
 
 Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
 
@@ -78,6 +79,12 @@ Klient loguje się przy pierwszym wywołaniu. Jedno wywołanie odnawia token, a 
 `realm.components` tworzy i zmienia komponenty, np. federację LDAP, jej mappery i dostawców kluczy. `realm.userStorage` testuje serwer LDAP, importuje jego użytkowników (wszystkich albo tylko zmienionych) i uruchamia jego mappery. `realm.userProfile` czyta i zastępuje atrybuty, które mają użytkownicy, a `realm.attackDetection` pokazuje i zdejmuje blokady wykrywania ataków. `client.serverInfo` podaje wersję, motywy, dostawców i reguły polityki haseł serwera, a `realm.testSmtp` wysyła testowy e-mail. Keycloak opisuje część tych wywołań tylko przez konsolę admina, więc klient trzyma się tego, co odpowiada serwer:
 
 <CodeBlock language="scala" title="DirectoryFederation.scala">{DirectoryFederation}</CodeBlock>
+
+## Usługi autoryzacji
+
+Klient z `authorizationServicesEnabled` jest serwerem zasobów, a `realm.clients.authorization(id)` nim zarządza: ustawieniami (`settings`, `update`), zasobami i ich zakresami, politykami, które decydują, komu przyznać dostęp, i uprawnieniami, które dają zasoby i zakresy tym, komu przyznają je polityki. Polityka to `Policy` z `PolicyRule` swojego typu, np. `Role`, `Group`, `Time`, `Regex` albo `Aggregate`, a uprawnienie ma `ResourcePermission` albo `ScopePermission`; nowe może podać role, polityki, zasoby i zakresy po nazwie, a Keycloak odpowiada identyfikatorami. `get` czyta politykę z całą regułą, `evaluate` rozstrzyga dostęp użytkownika tak jak konsola admina, a `exportSettings` z `importSettings` kopiuje całość do innego klienta:
+
+<CodeBlock language="scala" title="InvoiceAccess.scala">{InvoiceAccess}</CodeBlock>
 
 ## Błędy
 

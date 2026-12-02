@@ -48,6 +48,10 @@ final case class NorthsideKeycloak(calls: Ref[IO, List[String]]) {
           text("""{"type":"secret","value":"board-secret-2"}""")
         case "/admin/realms/northside/groups/g-mech/members"                                                          =>
           text("""[{"id":"u-2","username":"piotr"},{"id":"u-1","username":"anna"}]""")
+        case "/admin/realms/northside/clients/c-board/authz/resource-server/resource/search"                          =>
+          text("""{"_id":"res-cards","name":"job-card","scopes":[{"id":"sc-close","name":"close"}]}""")
+        case "/admin/realms/northside/clients/c-board/authz/resource-server/policy/evaluate"                          =>
+          text("""{"results":[],"entitlements":false,"status":"PERMIT"}""")
         case _                                                                                                        => IO.pure(Response[IO](Status.NoContent))
       })
   }

@@ -9,14 +9,18 @@ import dev.coilix.keycloak.admin.AdminOperation
 import dev.coilix.keycloak.admin.KeycloakAdminClients
 import dev.coilix.keycloak.admin.KeycloakError
 import dev.coilix.keycloak.admin.RealmApi
+import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.DecisionEffect
+import dev.coilix.keycloak.admin.model.EvaluatedResource
 import dev.coilix.keycloak.admin.model.NewUser
+import dev.coilix.keycloak.admin.model.PolicyEvaluation
 import dev.coilix.keycloak.admin.model.UserId
 
 /**
  * Opens the Keycloak accounts of new staff in the realm `northside` through the Admin API client `northside`: creates the user,
  * grants the realm role of the workshop and e-mails the link that sets the password and verifies the e-mail; lists the team of a role from
- * its group; rotates the secret of the board client; requires a one-time password from new staff and unlocks
- * locked accounts.
+ * its group; rotates the secret of the board client; requires a one-time password from new staff, unlocks
+ * locked accounts and asks the authorization services of the board what staff may do with job cards.
  *
  * @param clients
  *   the Admin API clients of the application
@@ -56,6 +60,36 @@ case class StaffAccounts(clients: KeycloakAdminClients) {
       secret <- northside.clients.regenerateSecret(id)
     } yield secret.value
 
+  /**
+   * Whether the permissions of the board client let `username` use `scope` of the resource `job-card`, such as `close`;
+   * false for an unknown user.
+   */
+  def mayUseJobCards(username: String, scope: String): EitherIO[KeycloakError, Boolean] =
+    for {
+      user    <- northside.users.find(username)
+      board   <- boardId
+      allowed <- user.fold(EitherIO.right[KeycloakError, Boolean](false))(found => evaluated(board, found.id, scope))
+    } yield allowed
+
+  private def boardId: EitherIO[KeycloakError, ClientUuid] =
+    northside.clients.find(StaffAccounts.Board).flatMap(board =>
+      EitherIO.fromOption(board.map(_.id), KeycloakError.Rejected(StaffAccounts.FindBoard, "no client workshop-board"))
+    )
+
+  private def evaluated(board: ClientUuid, user: UserId, scope: String): EitherIO[KeycloakError, Boolean] = {
+    val authorization = northside.clients.authorization(board)
+    authorization.resources.find(StaffAccounts.JobCards).flatMap {
+      case Some(cards) => decision(authorization.policies.evaluate(evaluation(user, cards.id.toList, scope)).map(_.status))
+      case None        => EitherIO.right(false)
+    }
+  }
+
+  private def evaluation(user: UserId, cards: List[String], scope: String): PolicyEvaluation =
+    PolicyEvaluation(userId = Some(user.value), resources = cards.map(EvaluatedResource(_, List(scope))))
+
+  private def decision(status: EitherIO[KeycloakError, DecisionEffect]): EitherIO[KeycloakError, Boolean] =
+    status.map(_ == DecisionEffect.Permit)
+
   /** The user names of the staff in the group `/staff/<role>` of the realm, such as `/staff/mechanic`. */
   def team(role: WorkshopRole): EitherIO[KeycloakError, List[String]] =
     for {
@@ -75,6 +109,9 @@ object StaffAccounts {
 
   /** The client of the workshop board. */
   val Board: String = "workshop-board"
+
+  /** The resource of the board that stands for the job cards. */
+  val JobCards: String = "job-card"
 
   /** The search for the board client, named in the error when it is missing. */
   val FindBoard: AdminOperation = AdminOperation(AdminMethod.Get, "/admin/realms/{realm}/clients")
