@@ -319,6 +319,27 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  test("makes new staff set up a one-time password through the required actions of the realm") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      NorthsideKeycloak(calls).clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO(bean[StaffAccounts].requireOtp.value)
+      }.product(calls.get)
+    }.map { (done, recorded) =>
+      assertEquals(done, Right(()))
+      assertEquals(
+        recorded.drop(1),
+        List(
+          "GET /admin/realms/northside/authentication/required-actions/CONFIGURE_TOTP",
+          "PUT /admin/realms/northside/authentication/required-actions/CONFIGURE_TOTP"
+        )
+      )
+    }
+  }
+
   test("lists the team of mechanics from their Keycloak group") {
     Ref.of[IO, List[String]](Nil).flatMap { calls =>
       NorthsideKeycloak(calls).clients.flatMap { clients =>

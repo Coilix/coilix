@@ -279,6 +279,71 @@ final class AdminAnswersTest extends CatsEffectSuite {
     }
   }
 
+  test("reads an identity provider with its masked secret and the types Keycloak sets") {
+    val body =
+      """{"alias":"corp","displayName":"Corporate","internalId":"9d1","providerId":"oidc","enabled":true,"trustEmail":true,
+        |"firstBrokerLoginFlowAlias":"first broker login","config":{"clientId":"shop","clientSecret":"**********","syncMode":"IMPORT"},
+        |"types":["USER_AUTHENTICATION"]}""".stripMargin
+    answered(body)(_.identityProviders.get("corp")).map { found =>
+      val provider = found.fold(error => fail(error.message), identity)
+      assertEquals((provider.internalId, provider.trustEmail, provider.storeToken), (Some("9d1"), true, false))
+      assertEquals((provider.config.get("clientSecret"), provider.types), (Some("**********"), List("USER_AUTHENTICATION")))
+    }
+  }
+
+  test("reads the mapper types of a provider with the settings they accept") {
+    val body =
+      """{"oidc-user-attribute-idp-mapper":{"id":"oidc-user-attribute-idp-mapper","name":"Attribute Importer","category":"Attribute Importer",
+        |"properties":[{"name":"claim","label":"Claim","type":"String","required":false},{"name":"syncMode","type":"List","defaultValue":"INHERIT","options":["INHERIT","IMPORT"]}]}}""".stripMargin
+    answered(body)(_.identityProviders.mapperTypes("corp")).map { found =>
+      val importer = found.toOption.flatMap(_.get("oidc-user-attribute-idp-mapper"))
+      assertEquals(
+        importer.map(_.properties.map(p => (p.name, p.defaultValue, p.options))),
+        Some(List(("claim", None, Nil), ("syncMode", Some(Json.fromString("INHERIT")), List("INHERIT", "IMPORT"))))
+      )
+    }
+  }
+
+  test("reads a flow with its executions and the executions as the console lists them") {
+    val flow  =
+      """{"id":"f1","alias":"browser","description":"Browser based authentication","providerId":"basic-flow","topLevel":true,"builtIn":true,
+        |"authenticationExecutions":[{"authenticator":"auth-cookie","authenticatorFlow":false,"requirement":"ALTERNATIVE","priority":10},
+        |{"authenticatorFlow":true,"requirement":"ALTERNATIVE","priority":30,"flowAlias":"forms"}]}""".stripMargin
+    val infos =
+      """[{"id":"e1","requirement":"ALTERNATIVE","displayName":"Cookie","requirementChoices":["REQUIRED","ALTERNATIVE","DISABLED"],"configurable":false,"providerId":"auth-cookie","level":0,"index":0,"priority":10},
+        |{"id":"e2","requirement":"ALTERNATIVE","displayName":"forms","authenticationFlow":true,"flowId":"f2","level":0,"index":1}]""".stripMargin
+    for {
+      read   <- answered(flow)(_.authentication.flow("f1"))
+      listed <- answered(infos)(_.authentication.executions("browser"))
+    } yield {
+      assertEquals(
+        read.map(f => (f.builtIn, f.authenticationExecutions.map(e => (e.authenticator, e.flowAlias)))),
+        Right((true, List((Some("auth-cookie"), None), (None, Some("forms")))))
+      )
+      assertEquals(
+        listed.map(_.map(e => (e.id, e.authenticationFlow, e.requirementChoices.size))),
+        Right(List(("e1", false, 3), ("e2", true, 0)))
+      )
+    }
+  }
+
+  test("reads the required actions, the unregistered ones and the authenticators") {
+    for {
+      actions        <-
+        answered(
+          """[{"alias":"CONFIGURE_TOTP","name":"Configure OTP","providerId":"CONFIGURE_TOTP","enabled":true,"defaultAction":false,"priority":10,"config":{}}]"""
+        )(_.requiredActions.list)
+      unregistered   <- answered("""[{"providerId":"delete_account","name":"Delete Account"}]""")(_.requiredActions.unregistered)
+      authenticators <- answered("""[{"id":"auth-otp-form","displayName":"OTP Form","description":"Validates a OTP"}]""")(
+                          _.authentication.authenticatorProviders
+                        )
+    } yield {
+      assertEquals(actions.map(_.map(action => (action.alias, action.priority))), Right(List(("CONFIGURE_TOTP", Some(10)))))
+      assertEquals(unregistered.map(_.map(_.providerId)), Right(List("delete_account")))
+      assertEquals(authenticators.map(_.map(_.displayName)), Right(List(Some("OTP Form"))))
+    }
+  }
+
   test("refuses a user without id with the path of the missing field") {
     answered("""{"username":"ann"}""")(_.users.get(UserId("u1"))).map {
       case Left(KeycloakError.Unreadable(operation, reason)) =>
