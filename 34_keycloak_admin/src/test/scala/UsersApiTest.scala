@@ -7,6 +7,7 @@ import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.GroupId
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
+import dev.coilix.keycloak.admin.model.RequiredActionAlias
 import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleId
 import dev.coilix.keycloak.admin.model.UserId
@@ -83,7 +84,7 @@ final class UsersApiTest extends CatsEffectSuite {
     calls { case call if call.method == "PUT" => FakeKeycloak.noContent } {
       _.executeActionsEmail(
         UserId("u1"),
-        List("UPDATE_PASSWORD", "VERIFY_EMAIL"),
+        List(RequiredActionAlias.UpdatePassword, RequiredActionAlias.VerifyEmail),
         clientId = Some("shop-ui"),
         lifespan = Some(1.hour)
       ).value

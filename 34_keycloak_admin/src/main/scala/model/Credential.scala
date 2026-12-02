@@ -13,7 +13,7 @@ import dev.coilix.json.DecoderObject
  */
 case class Credential(
   id:             String,
-  `type`:         String,
+  `type`:         CredentialType,
   userLabel:      Option[String] = None,
   createdDate:    Option[Long]   = None,
   priority:       Option[Int]    = None,

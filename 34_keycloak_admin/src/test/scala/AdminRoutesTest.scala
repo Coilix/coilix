@@ -3,7 +3,9 @@ package dev.coilix.keycloak.admin
 import cats.syntax.all.*
 import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.admin.model.AdminResourceType
 import dev.coilix.keycloak.admin.model.AuthenticationFlow
+import dev.coilix.keycloak.admin.model.AuthenticationRequirement
 import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.AuthorizationResource
 import dev.coilix.keycloak.admin.model.AuthorizationScope
@@ -19,8 +21,10 @@ import dev.coilix.keycloak.admin.model.ClientType
 import dev.coilix.keycloak.admin.model.ClientTypes
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.Component
+import dev.coilix.keycloak.admin.model.CredentialType
 import dev.coilix.keycloak.admin.model.DecisionStrategy
 import dev.coilix.keycloak.admin.model.EvaluatedResource
+import dev.coilix.keycloak.admin.model.EventType
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.ExecutionInfo
 import dev.coilix.keycloak.admin.model.FederatedIdentity
@@ -32,12 +36,15 @@ import dev.coilix.keycloak.admin.model.ImportPolicy
 import dev.coilix.keycloak.admin.model.InvitationStatus
 import dev.coilix.keycloak.admin.model.KeyStoreFormat
 import dev.coilix.keycloak.admin.model.KeyStoreSettings
+import dev.coilix.keycloak.admin.model.LdapAuthType
 import dev.coilix.keycloak.admin.model.LdapConnectionTest
+import dev.coilix.keycloak.admin.model.LdapTestAction
 import dev.coilix.keycloak.admin.model.MembershipType
 import dev.coilix.keycloak.admin.model.NewGroup
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
 import dev.coilix.keycloak.admin.model.NewInvitation
 import dev.coilix.keycloak.admin.model.NewOrganization
+import dev.coilix.keycloak.admin.model.OperationType
 import dev.coilix.keycloak.admin.model.Organization
 import dev.coilix.keycloak.admin.model.OrganizationDomain
 import dev.coilix.keycloak.admin.model.OrganizationId
@@ -47,14 +54,18 @@ import dev.coilix.keycloak.admin.model.PolicyEnforcementMode
 import dev.coilix.keycloak.admin.model.PolicyEvaluation
 import dev.coilix.keycloak.admin.model.PolicyRole
 import dev.coilix.keycloak.admin.model.PolicyRule
+import dev.coilix.keycloak.admin.model.PolicyType
+import dev.coilix.keycloak.admin.model.Protocol
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.RequiredAction
+import dev.coilix.keycloak.admin.model.RequiredActionAlias
 import dev.coilix.keycloak.admin.model.RequiredActionConfig
 import dev.coilix.keycloak.admin.model.ResourceServer
 import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleChange
 import dev.coilix.keycloak.admin.model.RoleId
+import dev.coilix.keycloak.admin.model.TruststoreUse
 import dev.coilix.keycloak.admin.model.UserId
 import dev.coilix.keycloak.admin.model.UserProfileConfig
 import dev.coilix.keycloak.admin.model.Workflow
@@ -375,13 +386,17 @@ final class AdminRoutesTest extends CatsEffectSuite {
     Route("delete the realm", _.delete, ("DELETE", "/admin/realms/shop", "", "", None)),
     Route(
       "read user events by types and days",
-      _.events(EventQuery(types = List("LOGIN", "LOGIN_ERROR"), dateFrom = Some("2026-12-01")), Page.of(0, 100)),
+      _.events(EventQuery(types = List(EventType.Login, EventType.LoginError), dateFrom = Some("2026-12-01")), Page.of(0, 100)),
       ("GET", "/admin/realms/shop/events", "type=LOGIN&type=LOGIN_ERROR&dateFrom=2026-12-01&first=0&max=100", "", None)
     ),
     Route("clear the user events", _.clearEvents, ("DELETE", "/admin/realms/shop/events", "", "", None)),
     Route(
       "read admin events by operation and resource",
-      _.adminEvents(AdminEventQuery(operationTypes = List("CREATE"), resourceTypes = List("USER"), resourcePath = Some("users/*"))),
+      _.adminEvents(AdminEventQuery(
+        operationTypes = List(OperationType.Create),
+        resourceTypes  = List(AdminResourceType.User),
+        resourcePath   = Some("users/*")
+      )),
       ("GET", "/admin/realms/shop/admin-events", "operationTypes=CREATE&resourceTypes=USER&resourcePath=users/%2A", "", None)
     ),
     Route("clear the admin events", _.clearAdminEvents, ("DELETE", "/admin/realms/shop/admin-events", "", "", None)),
@@ -592,7 +607,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "read the mappers of a protocol",
-      _.clients.mappers(c1).ofProtocol("saml"),
+      _.clients.mappers(c1).ofProtocol(Protocol.Saml),
       ("GET", "/admin/realms/shop/clients/c1/protocol-mappers/protocol/saml", "", "", None)
     ),
     Route(
@@ -822,7 +837,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "change the requirement of an execution",
-      _.authentication.updateExecution("browser otp", ExecutionInfo("e1", requirement = Some("REQUIRED"))),
+      _.authentication.updateExecution("browser otp", ExecutionInfo("e1", requirement = Some(AuthenticationRequirement.Required))),
       (
         "PUT",
         "/admin/realms/shop/authentication/flows/browser%20otp/executions",
@@ -907,13 +922,16 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "read a required action",
-      _.requiredActions.get("UPDATE_PASSWORD"),
+      _.requiredActions.get(RequiredActionAlias.UpdatePassword),
       ("GET", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD", "", "", None),
       """{"alias":"UPDATE_PASSWORD","name":"Update Password"}"""
     ),
     Route(
       "change a required action",
-      _.requiredActions.update("CONFIGURE_TOTP", RequiredAction("other", "Configure OTP", defaultAction = true)),
+      _.requiredActions.update(
+        RequiredActionAlias.ConfigureTotp,
+        RequiredAction(RequiredActionAlias.Other("other"), "Configure OTP", defaultAction = true)
+      ),
       (
         "PUT",
         "/admin/realms/shop/authentication/required-actions/CONFIGURE_TOTP",
@@ -924,7 +942,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "delete a required action",
-      _.requiredActions.delete("TERMS"),
+      _.requiredActions.delete(RequiredActionAlias.Other("TERMS")),
       ("DELETE", "/admin/realms/shop/authentication/required-actions/TERMS", "", "", None)
     ),
     Route(
@@ -934,7 +952,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "register a required action",
-      _.requiredActions.register("TERMS_AND_CONDITIONS", "Terms"),
+      _.requiredActions.register(RequiredActionAlias.TermsAndConditions, "Terms"),
       (
         "POST",
         "/admin/realms/shop/authentication/register-required-action",
@@ -945,23 +963,23 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "raise a required action",
-      _.requiredActions.raise("TERMS"),
+      _.requiredActions.raise(RequiredActionAlias.Other("TERMS")),
       ("POST", "/admin/realms/shop/authentication/required-actions/TERMS/raise-priority", "", "", None)
     ),
     Route(
       "lower a required action",
-      _.requiredActions.lower("TERMS"),
+      _.requiredActions.lower(RequiredActionAlias.Other("TERMS")),
       ("POST", "/admin/realms/shop/authentication/required-actions/TERMS/lower-priority", "", "", None)
     ),
     Route(
       "read the settings of a required action",
-      _.requiredActions.config("UPDATE_PASSWORD"),
+      _.requiredActions.config(RequiredActionAlias.UpdatePassword),
       ("GET", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config", "", "", None),
       "{}"
     ),
     Route(
       "replace the settings of a required action",
-      _.requiredActions.updateConfig("UPDATE_PASSWORD", RequiredActionConfig(Map("max_auth_age" -> "300"))),
+      _.requiredActions.updateConfig(RequiredActionAlias.UpdatePassword, RequiredActionConfig(Map("max_auth_age" -> "300"))),
       (
         "PUT",
         "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config",
@@ -972,12 +990,12 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "delete the settings of a required action",
-      _.requiredActions.deleteConfig("UPDATE_PASSWORD"),
+      _.requiredActions.deleteConfig(RequiredActionAlias.UpdatePassword),
       ("DELETE", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config", "", "", None)
     ),
     Route(
       "describe the settings of a required action",
-      _.requiredActions.configDescription("UPDATE_PASSWORD"),
+      _.requiredActions.configDescription(RequiredActionAlias.UpdatePassword),
       ("GET", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config-description", "", "", None),
       "{}"
     ),
@@ -1060,16 +1078,19 @@ final class AdminRoutesTest extends CatsEffectSuite {
     Route(
       "test signing in to an LDAP server",
       _.userStorage.testLdap(LdapConnectionTest(
-        "testAuthentication",
+        LdapTestAction.Authentication,
         "ldaps://ldap.example.com",
         Some("cn=admin"),
-        Some(Secret("pw"))
+        Some(Secret("pw")),
+        useTruststoreSpi = Some(TruststoreUse.Always),
+        authType         = Some(LdapAuthType.Simple)
       )),
       (
         "POST",
         "/admin/realms/shop/testLDAPConnection",
         "",
-        """{"action":"testAuthentication","connectionUrl":"ldaps://ldap.example.com","bindDn":"cn=admin","bindCredential":"pw"}""",
+        """{"action":"testAuthentication","connectionUrl":"ldaps://ldap.example.com","bindDn":"cn=admin","bindCredential":"pw",""" +
+          """"useTruststoreSpi":"always","authType":"simple"}""",
         json
       )
     ),
@@ -1272,7 +1293,10 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "list policies",
-      authz(_).policies.list(PolicyQuery(name = Some("cl"), `type` = Some("role"), permission = Some(false)), Page.of(0, 10)),
+      authz(_).policies.list(
+        PolicyQuery(name = Some("cl"), `type` = Some(PolicyType.Role), permission = Some(false)),
+        Page.of(0, 10)
+      ),
       (
         "GET",
         "/admin/realms/shop/clients/c1/authz/resource-server/policy",
@@ -1623,7 +1647,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "disable credential types",
-      _.users.disableCredentialTypes(user, List("password")),
+      _.users.disableCredentialTypes(user, List(CredentialType.Password)),
       ("PUT", "/admin/realms/shop/users/u1/disable-credential-types", "", """["password"]""", json)
     ),
     Route(

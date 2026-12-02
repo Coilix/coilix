@@ -2,8 +2,15 @@ package dev.coilix.keycloak.admin
 
 import cats.effect.IO
 import dev.coilix.common.EitherIO
+import dev.coilix.keycloak.admin.model.BruteForceStrategy
 import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.CredentialType
+import dev.coilix.keycloak.admin.model.EventType
 import dev.coilix.keycloak.admin.model.GroupId
+import dev.coilix.keycloak.admin.model.KeyStatus
+import dev.coilix.keycloak.admin.model.KeyUse
+import dev.coilix.keycloak.admin.model.OperationType
+import dev.coilix.keycloak.admin.model.RequiredActionAlias
 import dev.coilix.keycloak.admin.model.RoleComposites
 import dev.coilix.keycloak.admin.model.UserId
 import io.circe.Json
@@ -31,7 +38,11 @@ final class AdminAnswersTest extends CatsEffectSuite {
       val user  = found.fold(error => fail(error.message), identity)
       assertEquals(
         (user.requiredActions, user.attributes, user.access),
-        (List("CUSTOM_TERMS", "UPDATE_PASSWORD"), Map("plant" -> List("7")), Map("manage" -> true, "impersonate" -> false))
+        (
+          List(RequiredActionAlias.Other("CUSTOM_TERMS"), RequiredActionAlias.UpdatePassword),
+          Map("plant"  -> List("7")),
+          Map("manage" -> true, "impersonate" -> false)
+        )
       )
       assertEquals(
         user.clientConsents.map(consent => (consent.clientId, consent.grantedClientScopes, consent.grantedRealmRoles)),
@@ -75,7 +86,7 @@ final class AdminAnswersTest extends CatsEffectSuite {
         found.map(_.map(credential =>
           (credential.`type`, credential.userLabel, credential.credentialData.exists(_.contains("argon2")))
         )),
-        Right(List(("password", Some("My password"), true)))
+        Right(List((CredentialType.Password, Some("My password"), true)))
       )
     }
   }
@@ -131,7 +142,7 @@ final class AdminAnswersTest extends CatsEffectSuite {
       val realm = found.fold(error => fail(error.message), identity)
       assertEquals(
         (realm.realm, realm.accessTokenLifespan, realm.bruteForceStrategy, realm.failureFactor),
-        ("shop", Some(300), Some("MULTIPLE"), Some(30))
+        ("shop", Some(300), Some(BruteForceStrategy.Multiple), Some(30))
       )
       assertEquals(realm.defaultRole.map(role => (role.name, role.composite)), Some(("default-roles-shop", true)))
       assertEquals(realm.smtpServer.flatMap(_.get("password")), Some("**********"))
@@ -160,8 +171,15 @@ final class AdminAnswersTest extends CatsEffectSuite {
     answered(body)(_.events()).map { found =>
       assertEquals(
         found.map(_.map(event => (event.`type`, event.userId, event.error, event.details.get("auth_method")))),
-        Right(List(("LOGIN_ERROR", Some(UserId("u1")), Some("invalid_user_credentials"), Some("openid-connect"))))
+        Right(List((EventType.LoginError, Some(UserId("u1")), Some("invalid_user_credentials"), Some("openid-connect"))))
       )
+    }
+  }
+
+  test("reads an event type that Keycloak gained after this client, or an extension added, as Other") {
+    val body = """[{"id":"e2","time":1767225600000,"type":"LOYALTY_POINTS_GRANTED","realmId":"6f1c"}]"""
+    answered(body)(_.events()).map { found =>
+      assertEquals(found.map(_.map(_.`type`)), Right(List(EventType.Other("LOYALTY_POINTS_GRANTED"))))
     }
   }
 
@@ -173,7 +191,7 @@ final class AdminAnswersTest extends CatsEffectSuite {
         found.map(_.map(event =>
           (event.operationType, event.resourcePath, event.authDetails.flatMap(_.clientId), event.representation)
         )),
-        Right(List(("CREATE", Some("users/u1"), Some("provisioner"), None)))
+        Right(List((OperationType.Create, Some("users/u1"), Some("provisioner"), None)))
       )
     }
   }
@@ -184,7 +202,7 @@ final class AdminAnswersTest extends CatsEffectSuite {
     answered(body)(_.keys).map { found =>
       assertEquals(
         found.map(keys => (keys.active("RS256"), keys.keys.map(key => (key.kid, key.use, key.status)))),
-        Right(("k1", List(("k1", Some("SIG"), Some("ACTIVE")))))
+        Right(("k1", List(("k1", Some(KeyUse.Signature), Some(KeyStatus.Active)))))
       )
     }
   }
@@ -338,8 +356,11 @@ final class AdminAnswersTest extends CatsEffectSuite {
                           _.authentication.authenticatorProviders
                         )
     } yield {
-      assertEquals(actions.map(_.map(action => (action.alias, action.priority))), Right(List(("CONFIGURE_TOTP", Some(10)))))
-      assertEquals(unregistered.map(_.map(_.providerId)), Right(List("delete_account")))
+      assertEquals(
+        actions.map(_.map(action => (action.alias, action.priority))),
+        Right(List((RequiredActionAlias.ConfigureTotp, Some(10))))
+      )
+      assertEquals(unregistered.map(_.map(_.providerId)), Right(List(RequiredActionAlias.DeleteAccount)))
       assertEquals(authenticators.map(_.map(_.displayName)), Right(List(Some("OTP Form"))))
     }
   }

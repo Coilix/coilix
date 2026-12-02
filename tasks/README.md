@@ -46,6 +46,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00040 | [Model autoryzacji w rdzeniu (`security`)](COILIX-00040_security_core.md) | wysoki | zrobiony (ADR 0073): moduł rdzenia `11_security` z `Principal`, rolami i uprawnieniami jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytanymi makrem `AccessRules`, `AccessPolicy`, `PermissionResolver`, `Authenticator` |
 | COILIX-00041 | [Cache w rdzeniu (`cache`)](COILIX-00041_cache.md) | wysoki | zrobiony (moduł `10_cache` na Caffeine z `Cache[K, V]` w `IO`, nazwane cache z configu i zegar cats-effect, ADR 0076; `@Cacheable`/`@CacheEvict` przez proxy traitu, ADR 0090) |
 | COILIX-00042 | [Keycloak: walidacja tokenów i pełne Admin API (`keycloak`, `keycloak-admin`)](COILIX-00042_keycloak.md) | wysoki | zrobiony |
+| COILIX-00043 | [Enumy zamiast tekstu o stałym zbiorze wartości](COILIX-00043_enums.md) | średni | zrobiony (ADR 0091): `@EnumOther`, otwarte enumy w `keycloak-admin`, enumy ustawień `web`, `kafka` i `keycloak`; `processing` do zrobienia osobno |
 
 Zależności między taskami:
 

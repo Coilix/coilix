@@ -31,7 +31,7 @@ final class KeycloakAuthenticatorTest extends CatsEffectSuite {
         val verifier = KeycloakTokenVerifier(
           realms,
           CachedRealmKeys(keyCache, KeycloakTestRealm.keys(shop), 10.seconds),
-          Set("RS256"),
+          Set(JwsAlgorithm.Rs256),
           30.seconds,
           TokenIntrospector.unavailable
         )

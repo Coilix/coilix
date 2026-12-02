@@ -1,5 +1,8 @@
 package dev.coilix.keycloak.admin
 
+import dev.coilix.config.enums.EnumResolver
+import dev.coilix.keycloak.admin.model.PolicyType
+
 /**
  * The filters of the policies or permissions of a resource server (`GET /policy`, `GET /permission`). Filters left empty are
  * not sent.
@@ -20,21 +23,21 @@ package dev.coilix.keycloak.admin
  *   a policy the permissions depend on
  */
 case class PolicyQuery(
-  name:         Option[String]  = None,
-  `type`:       Option[String]  = None,
-  resource:     Option[String]  = None,
-  resourceType: Option[String]  = None,
-  scope:        Option[String]  = None,
-  owner:        Option[String]  = None,
-  permission:   Option[Boolean] = None,
-  policyId:     Option[String]  = None
+  name:         Option[String]     = None,
+  `type`:       Option[PolicyType] = None,
+  resource:     Option[String]     = None,
+  resourceType: Option[String]     = None,
+  scope:        Option[String]     = None,
+  owner:        Option[String]     = None,
+  permission:   Option[Boolean]    = None,
+  policyId:     Option[String]     = None
 ) {
 
   /** The filters as query parameters. */
   def parameters: List[(String, Option[String])] =
     List(
       "name"         -> name,
-      "type"         -> `type`,
+      "type"         -> `type`.map(EnumResolver.nameOf),
       "resource"     -> resource,
       "resourceType" -> resourceType,
       "scope"        -> scope,

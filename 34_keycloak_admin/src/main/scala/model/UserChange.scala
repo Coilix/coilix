@@ -15,5 +15,5 @@ case class UserChange(
   enabled:         Option[Boolean]                   = None,
   emailVerified:   Option[Boolean]                   = None,
   attributes:      Option[Map[String, List[String]]] = None,
-  requiredActions: Option[List[String]]              = None
+  requiredActions: Option[List[RequiredActionAlias]] = None
 ) derives EncoderObject

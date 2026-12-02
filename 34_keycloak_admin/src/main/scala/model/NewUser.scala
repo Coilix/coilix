@@ -25,5 +25,5 @@ case class NewUser(
   attributes:      Map[String, List[String]] = Map.empty,
   credentials:     List[PasswordCredential]  = Nil,
   groups:          List[String]              = Nil,
-  requiredActions: List[String]              = Nil
+  requiredActions: List[RequiredActionAlias] = Nil
 ) derives EncoderObject

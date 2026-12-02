@@ -31,7 +31,7 @@ Każdy wpis pod `coilix.kafka.clients` to jeden klient, nazwany swoim kluczem. W
 
 <CodeBlock language="yaml" title="application.yaml">{KafkaYaml}</CodeBlock>
 
-Klient ma własne dane logowania (`auth`, z hasłami i konfiguracją JAAS czytanymi jako sekrety), ustawienia konsumentów i producenta, paczki zatwierdzeń i ustawienia tematów, które tworzy jego klient administracyjny. Właściwości Kafki bez własnego ustawienia trafiają pod `consumer.properties`, `producer.properties` albo `admin.properties` z nazwami z Kafki. Bez `coilix.kafka` aplikacja nie ma klientów.
+Klient ma własne dane logowania (`auth`, z hasłami i konfiguracją JAAS czytanymi jako sekrety), ustawienia konsumentów i producenta, paczki zatwierdzeń i ustawienia tematów, które tworzy jego klient administracyjny. `producer.acks` (`all`, `leader` albo `none`, także `1` i `0`), `producer.compression` (`none`, `gzip`, `snappy`, `lz4`, `zstd`) oraz mechanizm SASL i typy magazynów w `auth` są sprawdzane przy starcie; mechanizm SASL albo typ magazynu z pluginu, np. `AWS_MSK_IAM`, trafia do Kafki bez zmian. Właściwości Kafki bez własnego ustawienia trafiają pod `consumer.properties`, `producer.properties` albo `admin.properties` z nazwami z Kafki. Bez `coilix.kafka` aplikacja nie ma klientów.
 
 ## Zadeklaruj tematy
 

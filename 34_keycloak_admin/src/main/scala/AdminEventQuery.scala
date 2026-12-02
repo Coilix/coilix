@@ -1,5 +1,9 @@
 package dev.coilix.keycloak.admin
 
+import dev.coilix.config.enums.EnumResolver
+import dev.coilix.keycloak.admin.model.AdminResourceType
+import dev.coilix.keycloak.admin.model.OperationType
+
 /**
  * The filters of the admin events of a realm (`GET /admin-events`). Filters left empty are not sent.
  *
@@ -19,28 +23,29 @@ package dev.coilix.keycloak.admin
  *   `asc` or `desc` by time
  */
 case class AdminEventQuery(
-  operationTypes: List[String]   = Nil,
-  resourceTypes:  List[String]   = Nil,
-  resourcePath:   Option[String] = None,
-  authRealm:      Option[String] = None,
-  authClient:     Option[String] = None,
-  authUser:       Option[String] = None,
-  authIpAddress:  Option[String] = None,
-  dateFrom:       Option[String] = None,
-  dateTo:         Option[String] = None,
-  direction:      Option[String] = None
+  operationTypes: List[OperationType]     = Nil,
+  resourceTypes:  List[AdminResourceType] = Nil,
+  resourcePath:   Option[String]          = None,
+  authRealm:      Option[String]          = None,
+  authClient:     Option[String]          = None,
+  authUser:       Option[String]          = None,
+  authIpAddress:  Option[String]          = None,
+  dateFrom:       Option[String]          = None,
+  dateTo:         Option[String]          = None,
+  direction:      Option[String]          = None
 ) {
 
   /** The filters as query parameters. */
   def parameters: List[(String, Option[String])] =
-    operationTypes.map(kind => "operationTypes" -> Some(kind)) ++ resourceTypes.map(kind => "resourceTypes" -> Some(kind)) ++ List(
-      "resourcePath"  -> resourcePath,
-      "authRealm"     -> authRealm,
-      "authClient"    -> authClient,
-      "authUser"      -> authUser,
-      "authIpAddress" -> authIpAddress,
-      "dateFrom"      -> dateFrom,
-      "dateTo"        -> dateTo,
-      "direction"     -> direction
-    )
+    operationTypes.map(kind => "operationTypes" -> Some(EnumResolver.nameOf(kind))) ++
+      resourceTypes.map(kind => "resourceTypes" -> Some(EnumResolver.nameOf(kind))) ++ List(
+        "resourcePath"  -> resourcePath,
+        "authRealm"     -> authRealm,
+        "authClient"    -> authClient,
+        "authUser"      -> authUser,
+        "authIpAddress" -> authIpAddress,
+        "dateFrom"      -> dateFrom,
+        "dateTo"        -> dateTo,
+        "direction"     -> direction
+      )
 }

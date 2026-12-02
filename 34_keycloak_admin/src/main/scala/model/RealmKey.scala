@@ -16,14 +16,14 @@ import dev.coilix.json.DecoderObject
  *   when the certificate expires, in epoch milliseconds
  */
 case class RealmKey(
-  providerId:       Option[String] = None,
-  providerPriority: Option[Long]   = None,
+  providerId:       Option[String]       = None,
+  providerPriority: Option[Long]         = None,
   kid:              String,
-  status:           Option[String] = None,
-  `type`:           Option[String] = None,
-  algorithm:        Option[String] = None,
-  publicKey:        Option[String] = None,
-  certificate:      Option[String] = None,
-  use:              Option[String] = None,
-  validTo:          Option[Long]   = None
+  status:           Option[KeyStatus]    = None,
+  `type`:           Option[KeyType]      = None,
+  algorithm:        Option[KeyAlgorithm] = None,
+  publicKey:        Option[String]       = None,
+  certificate:      Option[String]       = None,
+  use:              Option[KeyUse]       = None,
+  validTo:          Option[Long]         = None
 ) derives DecoderObject

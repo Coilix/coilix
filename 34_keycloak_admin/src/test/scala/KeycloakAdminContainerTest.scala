@@ -9,6 +9,8 @@ import com.icegreen.greenmail.util.ServerSetup
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.admin.model.AdminResourceType
+import dev.coilix.keycloak.admin.model.AuthenticationRequirement
 import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.AuthorizationResource
 import dev.coilix.keycloak.admin.model.AuthorizationScope
@@ -21,9 +23,11 @@ import dev.coilix.keycloak.admin.model.ClientProfile
 import dev.coilix.keycloak.admin.model.ClientProfiles
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.Component
+import dev.coilix.keycloak.admin.model.CredentialType
 import dev.coilix.keycloak.admin.model.DecisionEffect
 import dev.coilix.keycloak.admin.model.DecisionStrategy
 import dev.coilix.keycloak.admin.model.EvaluatedResource
+import dev.coilix.keycloak.admin.model.EventType
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
@@ -44,6 +48,7 @@ import dev.coilix.keycloak.admin.model.NewOrganization
 import dev.coilix.keycloak.admin.model.NewRole
 import dev.coilix.keycloak.admin.model.NewSubFlow
 import dev.coilix.keycloak.admin.model.NewUser
+import dev.coilix.keycloak.admin.model.OperationType
 import dev.coilix.keycloak.admin.model.OrganizationDomain
 import dev.coilix.keycloak.admin.model.OrganizationLink
 import dev.coilix.keycloak.admin.model.PasswordCredential
@@ -52,10 +57,12 @@ import dev.coilix.keycloak.admin.model.PolicyEnforcementMode
 import dev.coilix.keycloak.admin.model.PolicyEvaluation
 import dev.coilix.keycloak.admin.model.PolicyRole
 import dev.coilix.keycloak.admin.model.PolicyRule
+import dev.coilix.keycloak.admin.model.PolicyType
 import dev.coilix.keycloak.admin.model.ProfileAttribute
 import dev.coilix.keycloak.admin.model.ProfilePermissions
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
+import dev.coilix.keycloak.admin.model.RequiredActionAlias
 import dev.coilix.keycloak.admin.model.RequiredActionConfig
 import dev.coilix.keycloak.admin.model.ResourceServer
 import dev.coilix.keycloak.admin.model.StepStatus
@@ -210,11 +217,17 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
                     credentials = List(PasswordCredential(Secret("Secret-123")))
                   ))
         _      <- signIn("ivy", "Secret-123")
-        logins <- shop.events(EventQuery(types = List("LOGIN"), user = Some(id.value)))
-        admin  <- shop.adminEvents(AdminEventQuery(operationTypes = List("CREATE"), resourceTypes = List("USER")))
+        logins <- shop.events(EventQuery(types = List(EventType.Login), user = Some(id.value)))
+        admin  <- shop.adminEvents(AdminEventQuery(
+                    operationTypes = List(OperationType.Create),
+                    resourceTypes  = List(AdminResourceType.User)
+                  ))
         _      <- shop.users.delete(id)
       } yield {
-        assertEquals(logins.map(event => (event.`type`, event.userId, event.clientId)), List(("LOGIN", Some(id), Some("shop-ui"))))
+        assertEquals(
+          logins.map(event => (event.`type`, event.userId, event.clientId)),
+          List((EventType.Login, Some(id), Some("shop-ui")))
+        )
         assert(admin.exists(_.resourcePath.contains(s"users/${id.value}")), admin.toString)
       }
     }
@@ -386,7 +399,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         sub      <- auth.addSubFlow("browser otp", NewSubFlow("extra checks"))
         before   <- auth.executions("browser otp")
         added     = before.find(_.id == otp).fold(throw IllegalStateException("no OTP execution"))(identity)
-        _        <- auth.updateExecution("browser otp", added.copy(requirement = Some("REQUIRED")))
+        _        <- auth.updateExecution("browser otp", added.copy(requirement = Some(AuthenticationRequirement.Required)))
         _        <- auth.raiseExecution(otp)
         config   <-
           auth.configureExecution(otp, AuthenticatorConfig(alias = "otp-settings", config = Map("default.reference.value" -> "x")))
@@ -399,7 +412,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         provided <- auth.authenticatorProviders
       } yield {
         val moved = after.find(_.id == otp)
-        assertEquals(moved.map(_.requirement), Some(Some("REQUIRED")))
+        assertEquals(moved.map(_.requirement), Some(Some(AuthenticationRequirement.Required)))
         assert(moved.exists(execution => execution.index < added.index), (added, moved).toString)
         assert(after.exists(execution => execution.flowId.contains(sub) && execution.authenticationFlow), after.toString)
         assertEquals((stored.alias, stored.config.get("default.reference.value")), ("otp-settings", Some("x")))
@@ -414,18 +427,18 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
       val actions = shop.requiredActions
       for {
         all        <- actions.list
-        totp       <- actions.get("CONFIGURE_TOTP")
-        _          <- actions.update("CONFIGURE_TOTP", totp.copy(defaultAction = true))
-        changed    <- actions.get("CONFIGURE_TOTP")
-        _          <- actions.lower("CONFIGURE_TOTP")
-        lowered    <- actions.get("CONFIGURE_TOTP")
-        _          <- actions.update("CONFIGURE_TOTP", changed.copy(defaultAction = false))
-        described  <- actions.configDescription("UPDATE_PASSWORD")
-        _          <- actions.updateConfig("UPDATE_PASSWORD", RequiredActionConfig(Map("max_auth_age" -> "120")))
-        configured <- actions.config("UPDATE_PASSWORD")
-        _          <- actions.deleteConfig("UPDATE_PASSWORD")
+        totp       <- actions.get(RequiredActionAlias.ConfigureTotp)
+        _          <- actions.update(RequiredActionAlias.ConfigureTotp, totp.copy(defaultAction = true))
+        changed    <- actions.get(RequiredActionAlias.ConfigureTotp)
+        _          <- actions.lower(RequiredActionAlias.ConfigureTotp)
+        lowered    <- actions.get(RequiredActionAlias.ConfigureTotp)
+        _          <- actions.update(RequiredActionAlias.ConfigureTotp, changed.copy(defaultAction = false))
+        described  <- actions.configDescription(RequiredActionAlias.UpdatePassword)
+        _          <- actions.updateConfig(RequiredActionAlias.UpdatePassword, RequiredActionConfig(Map("max_auth_age" -> "120")))
+        configured <- actions.config(RequiredActionAlias.UpdatePassword)
+        _          <- actions.deleteConfig(RequiredActionAlias.UpdatePassword)
       } yield {
-        assert(all.exists(_.alias == "UPDATE_PASSWORD"), all.map(_.alias).toString)
+        assert(all.exists(_.alias == RequiredActionAlias.UpdatePassword), all.map(_.alias).toString)
         assert(changed.defaultAction, changed.toString)
         assert(lowered.priority.zip(totp.priority).forall((after, before) => after > before), (totp, lowered).toString)
         assert(described.properties.exists(_.name == "max_auth_age"), described.toString)
@@ -619,7 +632,12 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals(onInvoice.map(_.name), List("view invoices"))
         assertEquals((forClara, forDave), (DecisionEffect.Permit, DecisionEffect.Deny))
         assertEquals(changed.description, Some("Clerks"))
-        assertEquals(List("role", "time", "aggregate", "regex").filterNot(kind => types.exists(_.`type` == kind)), Nil)
+        assertEquals(
+          List(PolicyType.Role, PolicyType.Time, PolicyType.Aggregate, PolicyType.Regex).filterNot(kind =>
+            types.exists(_.`type` == kind)
+          ),
+          Nil
+        )
         assertEquals(gone, None)
       }
     }
@@ -851,7 +869,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals(stats.find(_.clientId == "shop-ui").map(_.active), Some(1L))
         assertEquals(left, Nil)
         assertEquals((consents, groups, unmanaged, storage), (Nil, 0L, Map.empty[String, List[String]], Nil))
-        assert(registrars.contains("CONFIGURE_TOTP"), s"no TOTP registrator in $registrars")
+        assert(registrars.contains(RequiredActionAlias.ConfigureTotp), s"no TOTP registrator in $registrars")
         assertEquals(converted.redirectUris, Some(List("https://tool.example/callback")))
       }
     }
@@ -967,7 +985,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals((changed.firstName, changed.email, changed.enabled), (Some("Anna"), Some("ann@example.com"), true))
         assert(changed.userProfileMetadata.exists(_.attributes.exists(_.name == "email")), changed.toString)
         assertEquals(count, 1)
-        assertEquals(creds.map(_.`type`), List("password"))
+        assertEquals(creds.map(_.`type`), List(CredentialType.Password))
         assertEquals(gone.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }

@@ -29,7 +29,9 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
       "coilix.keycloak.realms.staff.jwks-uri"                    -> "classpath:staff.json",
       "coilix.keycloak.realms.staff.introspection.client-id"     -> "orders-api",
       "coilix.keycloak.realms.staff.introspection.client-secret" -> "api-secret",
-      "coilix.keycloak.clock-skew"                               -> "5s"
+      "coilix.keycloak.clock-skew"                               -> "5s",
+      "coilix.keycloak.algorithms.0"                             -> "RS256",
+      "coilix.keycloak.algorithms.1"                             -> "es256"
     ).useIO {
       IO {
         val settings = bean[KeycloakSettings]
@@ -52,7 +54,7 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
         )
         assertEquals(
           (settings.clockSkew, settings.algorithms, settings.keysRefreshInterval),
-          (5.seconds, List("RS256"), 10.seconds)
+          (5.seconds, List(JwsAlgorithm.Rs256, JwsAlgorithm.Es256), 10.seconds)
         )
       }
     }

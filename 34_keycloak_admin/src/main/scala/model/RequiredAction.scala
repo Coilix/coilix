@@ -12,7 +12,7 @@ import dev.coilix.json.JsonObject
  *   the order of the action among the actions of a user
  */
 case class RequiredAction(
-  alias:         String,
+  alias:         RequiredActionAlias,
   name:          String,
   providerId:    Option[String]      = None,
   enabled:       Boolean             = true,

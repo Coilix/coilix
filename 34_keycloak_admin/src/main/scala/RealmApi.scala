@@ -17,6 +17,7 @@ import dev.coilix.keycloak.admin.model.PartialImportResult
 import dev.coilix.keycloak.admin.model.Realm
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.RealmKeys
+import dev.coilix.keycloak.admin.model.RequiredActionAlias
 import io.circe.Json
 import io.circe.syntax.*
 
@@ -155,9 +156,9 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   def clientSessionStats: EitherIO[KeycloakError, List[ClientSessionStats]] =
     client.send(AdminRequest.read[List[ClientSessionStats]](AdminMethod.Get, path / "client-session-stats"))
 
-  /** The required actions that register a credential, such as `CONFIGURE_TOTP`. */
-  def credentialRegistrators: EitherIO[KeycloakError, List[String]] =
-    client.send(AdminRequest.read[List[String]](AdminMethod.Get, path / "credential-registrators"))
+  /** The required actions that register a credential, such as `ConfigureTotp`. */
+  def credentialRegistrators: EitherIO[KeycloakError, List[RequiredActionAlias]] =
+    client.send(AdminRequest.read[List[RequiredActionAlias]](AdminMethod.Get, path / "credential-registrators"))
 
   /** The kinds of client registration policies, with their settings. */
   def clientRegistrationPolicyProviders: EitherIO[KeycloakError, List[ComponentType]] =

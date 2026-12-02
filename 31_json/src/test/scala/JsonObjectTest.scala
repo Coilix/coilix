@@ -13,6 +13,8 @@ import dev.coilix.json.fleet.Fuel
 import dev.coilix.json.fleet.Owner
 import dev.coilix.json.fleet.Part
 import dev.coilix.json.fleet.Receipt
+import dev.coilix.json.fleet.Service
+import dev.coilix.json.fleet.ServiceOrder
 import dev.coilix.json.fleet.SignIn
 import dev.coilix.json.fleet.Vin
 import dev.coilix.json.fleet.Workshop
@@ -59,6 +61,12 @@ class JsonObjectTest extends FunSuite {
     assertEquals(fuelOf("ev"), Right(Fuel.Electric))
     assertEquals(fuelOf("DIESEL"), Right(Fuel.Diesel))
     assert(fuelOf("coal").left.exists(_.message.contains("expected one of: Petrol, Diesel, electric")), fuelOf("coal"))
+  }
+
+  test("reads a name no case of an open enum has into its @EnumOther case and writes it back unchanged") {
+    val order = ServiceOrder(List(Service.OilChange, Service.Other("tyre-swap")))
+    val json  = Json.obj("services" -> Json.arr(Json.fromString("oil-change"), Json.fromString("tyre-swap")))
+    assertEquals((order.asJson, json.as[ServiceOrder]), (json, Right(order)))
   }
 
   test("reads the three states of an edit, and a missing edit as no edit") {

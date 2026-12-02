@@ -15,12 +15,12 @@ import dev.coilix.json.JsonObject
  *   `REQUIRED`, `ALTERNATIVE`, `CONDITIONAL` or `DISABLED`
  */
 case class Execution(
-  id:                  Option[String] = None,
-  authenticator:       Option[String] = None,
-  authenticatorConfig: Option[String] = None,
-  authenticatorFlow:   Boolean        = false,
-  requirement:         Option[String] = None,
-  priority:            Option[Int]    = None,
-  flowId:              Option[String] = None,
-  parentFlow:          Option[String] = None
+  id:                  Option[String]                    = None,
+  authenticator:       Option[String]                    = None,
+  authenticatorConfig: Option[String]                    = None,
+  authenticatorFlow:   Boolean                           = false,
+  requirement:         Option[AuthenticationRequirement] = None,
+  priority:            Option[Int]                       = None,
+  flowId:              Option[String]                    = None,
+  parentFlow:          Option[String]                    = None
 ) derives JsonObject

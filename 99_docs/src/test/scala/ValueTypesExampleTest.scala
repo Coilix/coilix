@@ -21,9 +21,23 @@ class ValueTypesExampleTest extends munit.FunSuite {
     val settings = Environment.of(TypesafeConfigTree(YamlConfigFormat().parse(url).orThrow)).bind("shop", classOf[ShopSettings])
     assertEquals(
       settings,
-      ShopSettings(Port(8080), ShopMode.ReadOnly, Secret("local-test-key"), List(Port(8081), Port(8082)))
+      ShopSettings(
+        Port(8080),
+        ShopMode.ReadOnly,
+        Secret("local-test-key"),
+        List(Port(8081), Port(8082)),
+        List(PaymentMethod.Card, PaymentMethod.Blik, PaymentMethod.Other("gift-card"))
+      )
     )
-    assertEquals(settings.toString, "ShopSettings(Port(8080),ReadOnly,*****,List(Port(8081), Port(8082)))")
+    assertEquals(
+      settings.toString,
+      "ShopSettings(Port(8080),ReadOnly,*****,List(Port(8081), Port(8082)),List(Card, Blik, Other(gift-card)))"
+    )
+  }
+
+  test("a payment method without its own case is read as Other") {
+    assertEquals(environment("method = Gift-Card").bind("method", classOf[PaymentMethod]), PaymentMethod.Other("Gift-Card"))
+    assertEquals(environment("method = CARD").bind("method", classOf[PaymentMethod]), PaymentMethod.Card)
   }
 
   test("an alias and another letter case find the same mode") {

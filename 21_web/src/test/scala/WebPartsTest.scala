@@ -87,13 +87,15 @@ final class WebPartsTest extends CatsEffectSuite {
         TypesafeConfigTree(
           ConfigFactory.parseString(
             """coilix.web { port = 9090, drain-delay = 5s, management.enabled = false,
-              |  cors.allowed-origins = "https://a.example, https://b.example", disabled-endpoints = "VehicleApi.remove" }""".stripMargin
+              |  cors.allowed-origins = "https://a.example, https://b.example", cors.allowed-methods = "get, Post",
+              |  disabled-endpoints = "VehicleApi.remove" }""".stripMargin
           )
         )
       )
     )
     assertEquals((settings.port, settings.drainDelay, settings.managementEnabled), (9090, 5.seconds, false))
     assertEquals(settings.corsOrigins, Set("https://a.example", "https://b.example"))
+    assertEquals(settings.corsMethods, List(HttpMethod.Get, HttpMethod.Post))
     assertEquals(settings.disabledEndpoints, Set("VehicleApi.remove"))
     assertEquals(settings.secretHeaders, Set("authorization", "cookie", "set-cookie"))
   }

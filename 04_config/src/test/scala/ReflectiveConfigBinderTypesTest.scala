@@ -1,6 +1,7 @@
 package dev.coilix.config
 
 import dev.coilix.config.ConfigError.orThrow
+import dev.coilix.config.enums.Channel
 import dev.coilix.config.enums.Mode
 import dev.coilix.config.enums.Plan
 import dev.coilix.config.enums.Shape
@@ -38,6 +39,11 @@ final class ReflectiveConfigBinderTypesTest extends FunSuite {
   test("binds a single value type and a single enum") {
     assertEquals(bound(serverTree, "server.port", classOf[Port]), Port(8080))
     assertEquals(bound(ConfigTrees.parse("plan = FREE"), "plan", classOf[Plan]), Plan.Basic)
+  }
+
+  test("binds a name no case of an open enum has to its @EnumOther case") {
+    assertEquals(bound(ConfigTrees.parse("channel = sms"), "channel", classOf[Channel]), Channel.Sms)
+    assertEquals(bound(ConfigTrees.parse("channel = pigeon"), "channel", classOf[Channel]), Channel.Other("pigeon"))
   }
 
   test("reports a value rejected by the value type with the path") {

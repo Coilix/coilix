@@ -19,7 +19,7 @@ case class AuthenticationFlow(
   id:                       Option[String]            = None,
   alias:                    String,
   description:              Option[String]            = None,
-  providerId:               String                    = "basic-flow",
+  providerId:               FlowType                  = FlowType.Basic,
   topLevel:                 Boolean                   = true,
   builtIn:                  Boolean                   = false,
   authenticationExecutions: List[FlowExecutionExport] = Nil

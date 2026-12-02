@@ -4,6 +4,7 @@ import cats.effect.IO
 import dev.coilix.common.EitherIO
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.Credential
+import dev.coilix.keycloak.admin.model.CredentialType
 import dev.coilix.keycloak.admin.model.FederatedIdentity
 import dev.coilix.keycloak.admin.model.Group
 import dev.coilix.keycloak.admin.model.GroupId
@@ -11,6 +12,7 @@ import dev.coilix.keycloak.admin.model.Impersonation
 import dev.coilix.keycloak.admin.model.ManagementPermissions
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
+import dev.coilix.keycloak.admin.model.RequiredActionAlias
 import dev.coilix.keycloak.admin.model.User
 import dev.coilix.keycloak.admin.model.UserChange
 import dev.coilix.keycloak.admin.model.UserConsent
@@ -74,12 +76,12 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     client.send(AdminRequest.run(AdminMethod.Put, user(id) / "reset-password").withJson(password))
 
   /**
-   * E-mails the user `id` a link to take the required actions `actions`, such as `UPDATE_PASSWORD`, valid for `lifespan`, that
+   * E-mails the user `id` a link to take the required actions `actions`, such as `UpdatePassword`, valid for `lifespan`, that
    * returns to `redirectUri` of the client `clientId`.
    */
   def executeActionsEmail(
     id:          UserId,
-    actions:     List[String],
+    actions:     List[RequiredActionAlias],
     clientId:    Option[String]         = None,
     redirectUri: Option[String]         = None,
     lifespan:    Option[FiniteDuration] = None
@@ -91,7 +93,7 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
 
   /**
    * E-mails the user `id` a link to set a new password that returns to `redirectUri` of the client `clientId`; the older form of
-   * [[dev.coilix.keycloak.admin.UsersApi.executeActionsEmail]] with `UPDATE_PASSWORD`.
+   * [[dev.coilix.keycloak.admin.UsersApi.executeActionsEmail]] with `UpdatePassword`.
    */
   def resetPasswordEmail(id: UserId, clientId: Option[String] = None, redirectUri: Option[String] = None)
     : EitherIO[KeycloakError, Unit] =
@@ -147,12 +149,12 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     ))
 
   /** Disables the credentials of the types `types`, such as `password`, that a user federation keeps for the user `id`. */
-  def disableCredentialTypes(id: UserId, types: List[String]): EitherIO[KeycloakError, Unit] =
+  def disableCredentialTypes(id: UserId, types: List[CredentialType]): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Put, user(id) / "disable-credential-types").withJson(types))
 
   /** The types of credentials a user federation keeps for the user `id`. */
-  def storageCredentialTypes(id: UserId): EitherIO[KeycloakError, List[String]] =
-    client.send(AdminRequest.read[List[String]](AdminMethod.Get, user(id) / "configured-user-storage-credential-types"))
+  def storageCredentialTypes(id: UserId): EitherIO[KeycloakError, List[CredentialType]] =
+    client.send(AdminRequest.read[List[CredentialType]](AdminMethod.Get, user(id) / "configured-user-storage-credential-types"))
 
   /** The clients the user `id` gave consent to, with the scopes it granted. */
   def consents(id: UserId): EitherIO[KeycloakError, List[UserConsent]] =

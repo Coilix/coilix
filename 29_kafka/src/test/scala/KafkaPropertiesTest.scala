@@ -18,7 +18,7 @@ class KafkaPropertiesTest extends FunSuite {
   test("turns the credentials into SASL and SSL properties") {
     val auth = KafkaAuthSettings(
       securityProtocol      = SecurityProtocol.SaslSsl,
-      saslMechanism         = Some("SCRAM-SHA-512"),
+      saslMechanism         = Some(SaslMechanism.ScramSha512),
       saslJaasConfig        = Some(Secret("jaas")),
       sslTruststoreLocation = Some("/etc/kafka/trust.p12"),
       sslTruststorePassword = Some(Secret("changeit"))
@@ -55,7 +55,7 @@ class KafkaPropertiesTest extends FunSuite {
 
   test("gives only the set producer settings") {
     assertEquals(
-      KafkaProducerSettings(acks = Some("all"), linger = Some(20.millis), compression = Some("zstd")).kafkaProperties,
+      KafkaProducerSettings(acks = Some(Acks.All), linger = Some(20.millis), compression = Some(Compression.Zstd)).kafkaProperties,
       Map("acks" -> "all", "linger.ms" -> "20", "compression.type" -> "zstd", "batch.size" -> "16384")
     )
     assertEquals(KafkaProducerSettings().kafkaProperties, Map("batch.size" -> "16384"))

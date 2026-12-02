@@ -1,5 +1,6 @@
 package dev.coilix.json
 
+import dev.coilix.annotation.EnumOther
 import dev.coilix.annotation.Enumerated
 import dev.coilix.annotation.ValueType
 import dev.coilix.common.edit.EditOption
@@ -118,10 +119,12 @@ private[json] object JsonPlanner {
 
   private def namedOf(using quotes: Quotes)(tpe: quotes.reflect.TypeRepr): Option[JsonPlan] = {
     import quotes.reflect.*
-    val symbol = tpe.typeSymbol
-    val cases  = symbol.children
+    val symbol    = tpe.typeSymbol
+    val annotated = symbol.hasAnnotation(TypeRepr.of[Enumerated].typeSymbol)
+    val other     = TypeRepr.of[EnumOther].typeSymbol
+    val cases     = symbol.children.filterNot(child => annotated && child.isClassDef && child.hasAnnotation(other))
     Option.when(symbol.flags.is(Flags.Enum) && cases.nonEmpty && cases.forall(!_.isClassDef))(
-      JsonPlan.Named(tpe.asType, symbol.hasAnnotation(TypeRepr.of[Enumerated].typeSymbol), cases.map(_.name))
+      JsonPlan.Named(tpe.asType, annotated, cases.map(_.name))
     )
   }
 

@@ -11,7 +11,7 @@ import dev.coilix.json.DecoderObject
  */
 case class ImportedResource(
   action:       ImportAction,
-  resourceType: String,
+  resourceType: ImportedResourceType,
   resourceName: String,
   id:           Option[String] = None
 ) derives DecoderObject

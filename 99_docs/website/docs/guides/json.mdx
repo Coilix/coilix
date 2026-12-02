@@ -47,7 +47,7 @@ The handle works for the type and also for its `Option`, `List`, `Vector`, `Set`
 
 <CodeBlock language="scala" title="ParcelId.scala">{ParcelId}</CodeBlock>
 
-- An enum whose cases have no parameters is written as the name of its case. With `@Enumerated` the names, aliases and letter case follow `@EnumName` and `ignoreCase`, the same as in the configuration:
+- An enum whose cases have no parameters is written as the name of its case. With `@Enumerated` the names, aliases and letter case follow `@EnumName` and `ignoreCase`, the same as in the configuration. An `@EnumOther` case reads any other name and writes it unchanged:
 
 <CodeBlock language="scala" title="ParcelSize.scala">{ParcelSize}</CodeBlock>
 

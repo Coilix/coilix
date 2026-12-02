@@ -13,6 +13,7 @@ import dev.coilix.keycloak.admin.model.Impersonation
 import dev.coilix.keycloak.admin.model.ImportAction
 import dev.coilix.keycloak.admin.model.ImportPolicy
 import dev.coilix.keycloak.admin.model.ImportedResource
+import dev.coilix.keycloak.admin.model.ImportedResourceType
 import dev.coilix.keycloak.admin.model.PartialImportResult
 import dev.coilix.keycloak.admin.model.UserConsent
 import dev.coilix.keycloak.admin.model.UserId
@@ -50,8 +51,8 @@ final class RealmOperationsAnswersTest extends CatsEffectSuite {
           1,
           0,
           List(
-            ImportedResource(ImportAction.Added, "USER", "imp", Some("u9")),
-            ImportedResource(ImportAction.Skipped, "GROUP", "north")
+            ImportedResource(ImportAction.Added, ImportedResourceType.User, "imp", Some("u9")),
+            ImportedResource(ImportAction.Skipped, ImportedResourceType.Group, "north")
           )
         ))
       )

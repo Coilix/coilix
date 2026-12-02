@@ -18,17 +18,17 @@ import dev.coilix.json.JsonObject
  */
 case class ExecutionInfo(
   id:                   String,
-  requirement:          Option[String] = None,
-  displayName:          Option[String] = None,
-  alias:                Option[String] = None,
-  description:          Option[String] = None,
-  requirementChoices:   List[String]   = Nil,
-  configurable:         Boolean        = false,
-  authenticationFlow:   Boolean        = false,
-  providerId:           Option[String] = None,
-  authenticationConfig: Option[String] = None,
-  flowId:               Option[String] = None,
-  level:                Int            = 0,
-  index:                Int            = 0,
-  priority:             Option[Int]    = None
+  requirement:          Option[AuthenticationRequirement] = None,
+  displayName:          Option[String]                    = None,
+  alias:                Option[String]                    = None,
+  description:          Option[String]                    = None,
+  requirementChoices:   List[String]                      = Nil,
+  configurable:         Boolean                           = false,
+  authenticationFlow:   Boolean                           = false,
+  providerId:           Option[String]                    = None,
+  authenticationConfig: Option[String]                    = None,
+  flowId:               Option[String]                    = None,
+  level:                Int                               = 0,
+  index:                Int                               = 0,
+  priority:             Option[Int]                       = None
 ) derives JsonObject

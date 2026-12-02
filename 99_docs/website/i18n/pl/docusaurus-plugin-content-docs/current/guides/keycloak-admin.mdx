@@ -18,7 +18,7 @@ import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCom
 import RealmUpkeep from '!!raw-loader!@examples/scala/keycloak/RealmUpkeep.scala';
 import DormantAccounts from '!!raw-loader!@examples/scala/keycloak/DormantAccounts.scala';
 
-Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
+Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26. Pola o znanym zbiorze wartości, np. akcje wymagane, typy zdarzeń, protokoły czy wymaganie kroku przepływu, są enumami. Są otwarte: wartość z nowszego Keycloaka albo z rozszerzenia, np. własna akcja wymagana, trafia do `Other` i wraca bez zmian.
 
 ## Dodaj moduł
 

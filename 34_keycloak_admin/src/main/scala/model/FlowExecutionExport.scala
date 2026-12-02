@@ -14,11 +14,11 @@ import dev.coilix.json.JsonObject
  *   `REQUIRED`, `ALTERNATIVE`, `CONDITIONAL` or `DISABLED`
  */
 case class FlowExecutionExport(
-  authenticatorConfig: Option[String] = None,
-  authenticator:       Option[String] = None,
-  authenticatorFlow:   Boolean        = false,
-  requirement:         Option[String] = None,
-  priority:            Option[Int]    = None,
-  flowAlias:           Option[String] = None,
-  userSetupAllowed:    Boolean        = false
+  authenticatorConfig: Option[String]                    = None,
+  authenticator:       Option[String]                    = None,
+  authenticatorFlow:   Boolean                           = false,
+  requirement:         Option[AuthenticationRequirement] = None,
+  priority:            Option[Int]                       = None,
+  flowAlias:           Option[String]                    = None,
+  userSetupAllowed:    Boolean                           = false
 ) derives JsonObject

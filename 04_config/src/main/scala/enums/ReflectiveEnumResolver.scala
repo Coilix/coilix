@@ -2,6 +2,7 @@ package dev.coilix.config
 package enums
 
 import dev.coilix.annotation.EnumName
+import dev.coilix.annotation.EnumOther
 import dev.coilix.annotation.Enumerated
 import java.lang.reflect.Field
 import java.util.Locale
@@ -21,7 +22,10 @@ case class ReflectiveEnumResolver() extends EnumResolver {
 
   override def resolve(enumType: Class[?]): EnumDefinition =
     if (!isEnum(enumType)) throw invalid(enumType, s"is not annotated with @${classOf[Enumerated].getSimpleName}")
-    else unique(EnumDefinition(enumType, casesOf(enumType), enumType.getAnnotation(classOf[Enumerated]).ignoreCase))
+    else
+      unique(
+        EnumDefinition(enumType, casesOf(enumType), enumType.getAnnotation(classOf[Enumerated]).ignoreCase, otherOf(enumType))
+      )
 
   private def casesOf(enumType: Class[?]): List[EnumCase] =
     if (classOf[scala.reflect.Enum].isAssignableFrom(enumType)) scalaCases(enumType)
@@ -31,8 +35,38 @@ case class ReflectiveEnumResolver() extends EnumResolver {
     val companion = Class.forName(s"${enumType.getName}$$", false, enumType.getClassLoader)
     val module    = companion.getField("MODULE$").get(companion)
     val fields    = caseFields(enumType, companion)
-    scalaValues(enumType).map(value => scalaCase(value, fields, module))
+    singletonsOf(enumType, fields, module).map(value => scalaCase(value, fields, module))
   }
+
+  private def singletonsOf(enumType: Class[?], fields: List[Field], module: AnyRef): List[AnyRef] =
+    if (otherClassOf(enumType).isDefined) fields.map(_.get(module))
+    else scalaValues(enumType)
+
+  private def otherOf(enumType: Class[?]): Option[EnumOtherCase] =
+    otherClassOf(enumType).map { caseClass =>
+      if (Try(caseClass.getConstructor(classOf[String])).isFailure)
+        throw invalid(
+          enumType,
+          s"has the @${classOf[EnumOther].getSimpleName} case ${caseClass.getSimpleName} without one String parameter"
+        )
+      EnumOtherCase(caseClass)
+    }
+
+  private def otherClassOf(enumType: Class[?]): Option[Class[?]] =
+    (enumType.getDeclaredClasses.toList ++ companionOf(enumType).toList.flatMap(_.getDeclaredClasses.toList))
+      .filter(candidate => enumType.isAssignableFrom(candidate) && candidate.isAnnotationPresent(classOf[EnumOther]))
+      .distinct match {
+      case Nil           => None
+      case single :: Nil => Some(single)
+      case several       =>
+        throw invalid(
+          enumType,
+          s"has several @${classOf[EnumOther].getSimpleName} cases: ${several.map(_.getSimpleName).mkString(", ")}"
+        )
+    }
+
+  private def companionOf(enumType: Class[?]): Option[Class[?]] =
+    Try(Class.forName(s"${enumType.getName}$$", false, enumType.getClassLoader)).toOption
 
   private def scalaValues(enumType: Class[?]): List[AnyRef] =
     Try(enumType.getMethod("values")).toOption

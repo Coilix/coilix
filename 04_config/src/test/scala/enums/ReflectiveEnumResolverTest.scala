@@ -66,6 +66,19 @@ class ReflectiveEnumResolverTest extends munit.FunSuite {
     assertInvalid(classOf[Clash], "has several cases named b")
   }
 
+  test("reads every other name into the @EnumOther case of an open enum and writes it back") {
+    val channels = resolver.resolve(classOf[Channel])
+    assertEquals(channels.names, List("email", "sms"))
+    assertEquals((channels.find("sms"), channels.valueOf("pigeon")), (Some(Channel.Sms), Channel.Other("pigeon")))
+    assertEquals((channels.nameOf(Channel.Email), channels.nameOf(Channel.Other("pigeon"))), ("email", "pigeon"))
+    assertEquals(List[Channel](Channel.Sms, Channel.Other("pigeon")).map(EnumResolver.nameOf), List("sms", "pigeon"))
+    assertEquals(List("sms", "pigeon").map(EnumResolver.valueOf[Channel]), List(Channel.Sms, Channel.Other("pigeon")))
+  }
+
+  test("rejects an @EnumOther case without one String parameter") {
+    assertInvalid(classOf[Twisted], "has the @EnumOther case Other without one String parameter")
+  }
+
   private def assertInvalid(enumType: Class[?], problem: String)(using munit.Location): Unit = {
     val error = intercept[InvalidEnumException](resolver.resolve(enumType))
     assertEquals(error.getMessage, s"Enum ${enumType.getName} $problem")

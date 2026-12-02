@@ -1,6 +1,7 @@
 package dev.coilix.demo
 package workshop
 
+import dev.coilix.config.enums.EnumResolver
 import dev.coilix.demo.vehicle.ModuleKind
 import dev.coilix.demo.vehicle.Vin
 import dev.coilix.json.EncoderObject
@@ -12,13 +13,14 @@ import dev.coilix.json.EncoderObject
  * @param vin
  *   the vehicle of the job
  * @param task
- *   what the job does, such as `brakes`
+ *   what the job does, written by its name, such as `brakes`
  * @param system
  *   the system of the vehicle the task works on, when the task names one
  * @param notes
  *   the notes of the job
  */
-final case class ServiceJobCard(vin: Vin, task: String, system: Option[ModuleKind], notes: JobNotes) derives EncoderObject
+final case class ServiceJobCard(vin: Vin, task: ServiceTask, system: Option[ModuleKind], notes: JobNotes)
+    derives EncoderObject
 
 /** Cards of the jobs of the ledger. */
 object ServiceJobCard {
@@ -27,6 +29,11 @@ object ServiceJobCard {
   def apply(job: String, notes: JobNotes): ServiceJobCard = {
     val (vin, task) = job.span(_ != ' ')
     val name        = task.trim
-    ServiceJobCard(Vin(vin), name, ModuleKind.values.find(_.toString.equalsIgnoreCase(name)), notes)
+    ServiceJobCard(
+      Vin(vin),
+      EnumResolver.valueOf[ServiceTask](name),
+      ModuleKind.values.find(_.toString.equalsIgnoreCase(name)),
+      notes
+    )
   }
 }

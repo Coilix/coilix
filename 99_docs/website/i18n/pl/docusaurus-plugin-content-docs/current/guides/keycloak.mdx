@@ -34,7 +34,7 @@ Każdy realm, którego tokeny aplikacja przyjmuje, dostaje wpis w `coilix.keyclo
 | `realms.<nazwa>.introspection.client-id`, `client-secret` | brak | klient poufny, który introspektuje lekkie tokeny dostępu realmu |
 | `realms.<nazwa>.introspection.uri` | `<issuer>/protocol/openid-connect/token/introspect` | endpoint introspekcji |
 | `clock-skew` | `30s` | o ile mogą się różnić zegary przy sprawdzaniu `exp` i `nbf` |
-| `algorithms` | `[RS256]` | dozwolone algorytmy podpisu |
+| `algorithms` | `[RS256]` | dozwolone algorytmy podpisu: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512` albo `EdDSA` |
 | `keys-refresh-interval` | `10s` | najkrótszy odstęp między dwoma odczytami kluczy wywołanymi nieznanym identyfikatorem klucza |
 | `request-timeout` | `10s` | ile może trwać żądanie o klucze |
 

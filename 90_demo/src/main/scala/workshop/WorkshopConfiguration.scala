@@ -42,7 +42,7 @@ final class WorkshopConfiguration {
   /** The service jobs open at the start of the shift. */
   @Bean
   def serviceJobLedger(): IO[ServiceJobLedger] =
-    ServiceJobLedger.of(List("WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 oil"))
+    ServiceJobLedger.of(List("WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 wheel-alignment"))
 
   /** The board of fault scans with nothing posted yet. */
   @Bean

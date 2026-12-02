@@ -262,8 +262,8 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         nobody  <- client.get("/service-board/jobs")
         refused <- client.get("/service-board/jobs", "Authorization" -> s"Bearer $forged")
         jobs    <- client.get("/service-board/jobs", ann)
-        denied  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", ann)
-        closed  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", bob)
+        denied  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment/close", "", ann)
+        closed  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment/close", "", bob)
         unknown <- client.post("/service-board/jobs/nothing/close", "", bob, "Accept-Language" -> "pl")
         after   <- client.get("/service-board/jobs", bob)
         polish  <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "pl-PL,pl;q=0.9")
@@ -277,7 +277,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         )
         assertEquals(
           jobs.body.linesIterator.toList,
-          List("Open jobs for ann:", "WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 oil")
+          List("Open jobs for ann:", "WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 wheel-alignment")
         )
         assertEquals(after.body.linesIterator.toList, List("Open jobs for bob:", "WVWZZZ1KZ6W000001 brakes"))
         assert(unknown.body.contains("\"code\":\"workshop.unknown.job\""), unknown.body)
@@ -325,6 +325,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         edited  <- client.patch(s"$job/notes", edit, ann)
         cleared <- client.patch(s"$job/notes", """{"customer":{"value":null}}""", ann)
         card    <- client.get(job, ann)
+        own     <- client.get("/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment", ann)
         invalid <- client.patch(s"$job/notes", """{"customer":"Pads"}""", ann)
       } yield {
         assertEquals((edited.status, edited.header("content-type")), (Status.Ok, Some("application/json")))
@@ -333,6 +334,10 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         assertEquals(
           card.body,
           """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","system":"Brakes","notes":{"customer":null,"internal":null}}"""
+        )
+        assertEquals(
+          own.body,
+          """{"vin":"TMBJJ7NE8J0000002","task":"wheel-alignment","system":null,"notes":{"customer":null,"internal":null}}"""
         )
         assertEquals(invalid.status, Status.BadRequest)
         assert(invalid.body.contains("at .customer"), invalid.body)

@@ -12,7 +12,7 @@ import scala.concurrent.duration.FiniteDuration
  * @param clockSkew
  *   how far the clocks of Keycloak and of the application may differ when `exp` and `nbf` are checked
  * @param algorithms
- *   the signature algorithms a token may use, such as `RS256` or `ES256`
+ *   the signature algorithms a token may use
  * @param keysRefreshInterval
  *   the shortest time between two reloads of the keys of a realm caused by a token with an unknown key id, so that made-up
  *   key ids cannot flood Keycloak
@@ -22,7 +22,7 @@ import scala.concurrent.duration.FiniteDuration
 case class KeycloakSettings(
   realms:              Map[String, KeycloakRealmSettings] = Map.empty,
   clockSkew:           FiniteDuration                     = 30.seconds,
-  algorithms:          List[String]                       = List("RS256"),
+  algorithms:          List[JwsAlgorithm]                 = List(JwsAlgorithm.Rs256),
   keysRefreshInterval: FiniteDuration                     = 10.seconds,
   requestTimeout:      FiniteDuration                     = 10.seconds
 ) {
