@@ -9,6 +9,7 @@
 
 ## Stan obecny
 
+- Zakres 1 i 3 zrobione (ADR 0088): `Message` w `common` (klucz, tekst domyślny, nazwane argumenty), `Violation.text`, moduł rdzenia `12_i18n` z `Translator` i `BundleTranslator` na plikach `.properties` w UTF-8, liczba mnoga CLDR przez `klucz[forma]`, `localeOf` dla `Accept-Language`, polskie teksty standardowych naruszeń. Dalej zakres 2 (klucze w błędach rdzenia), 4 (`web`) i 5 (lista kluczy).
 - `Violation` i `ViolationTemplate` w `common/validation` (COILIX-00022) już mają kod wyprowadzany z nazwy `val` i argumenty, więc nadają się do tłumaczenia.
 - Typy błędów z ADR 0050–0053 (`ContextError`, `StartupError`, `ConfigError`, `ProcessingSetupError`, `ProcessorError`, `EventListenerError`, `PublishError`) budują `message` z interpolacji w swoim `match`. Tekst jest po angielsku i nie ma klucza, więc nie da się go przetłumaczyć ani rozpoznać w kliencie inaczej niż po treści.
 - Wyjątki frameworka (`ConfigurationException`, `InvalidProcessorException`…) dostają gotowy tekst w konstruktorze.
@@ -37,6 +38,4 @@ Składniki: rozwiązywanie komunikatu po nazwie, argumentach i `Locale`, pakiet 
 
 ## Ryzyka i otwarte pytania
 
-- Format plików: `.properties` (prosty, znany w JVM) czy PO z liczbą mnogą i kontekstem.
-- Czy moduł tłumaczeń ma być w `common`, osobnym module rdzenia, czy w `web`; uwaga opiekuna wskazuje rdzeń.
 - Zależność od COILIX-00023 (HTTP) dla kryterium 1; pierwsze kroki (model komunikatu, klucze w enumach błędów) nie czekają na HTTP.
