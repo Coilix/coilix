@@ -16,12 +16,15 @@ import dev.coilix.keycloak.admin.model.EvaluatedResource
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PolicyEvaluation
 import dev.coilix.keycloak.admin.model.UserId
+import dev.coilix.keycloak.admin.model.Workflow
+import dev.coilix.keycloak.admin.model.WorkflowId
+import dev.coilix.keycloak.admin.model.WorkflowStep
 
 /**
  * Opens the Keycloak accounts of new staff in the realm `northside` through the Admin API client `northside`: creates the user,
  * grants the realm role of the workshop and e-mails the link that sets the password and verifies the e-mail; lists the team of a role from
  * its group; rotates the secret of the board client; requires a one-time password from new staff, unlocks
- * locked accounts, ends the sessions of an account, translates the sign-in page and asks the authorization services of the board what staff may do with job cards.
+ * locked accounts, ends the sessions of an account, disables dormant accounts through a workflow, translates the sign-in page and asks the authorization services of the board what staff may do with job cards.
  *
  * @param clients
  *   the Admin API clients of the application
@@ -54,6 +57,24 @@ case class StaffAccounts(clients: KeycloakAdminClients) {
         northside.users.sessions(user.id).flatMap(_.traverse(session => northside.deleteSession(session.id))).map(_.size)
       case None       => EitherIO.right(0)
     }
+
+  /**
+   * Makes Keycloak warn every new account that stays unused for 30 days and disable it 30 days later, through a workflow of the
+   * realm; returns its id.
+   */
+  def disableDormantAccounts: EitherIO[KeycloakError, WorkflowId] =
+    northside.workflows.create(Workflow(
+      "disable-dormant-staff",
+      on    = Some("user_created"),
+      steps = List(
+        WorkflowStep(
+          "notify-user",
+          after                            = Some("30d"),
+          settings                         = Map("message" -> "Sign in to the workshop board to keep your account")
+        ),
+        WorkflowStep("disable-user", after = Some("30d"))
+      )
+    ))
 
   /** Sets the texts of the sign-in page in `locale`, such as its title, over those of the theme. */
   def translateSignIn(locale: String, texts: Map[String, String]): EitherIO[KeycloakError, Unit] =

@@ -58,8 +58,11 @@ import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.RequiredActionConfig
 import dev.coilix.keycloak.admin.model.ResourceServer
+import dev.coilix.keycloak.admin.model.StepStatus
 import dev.coilix.keycloak.admin.model.UserChange
 import dev.coilix.keycloak.admin.model.UserId
+import dev.coilix.keycloak.admin.model.Workflow
+import dev.coilix.keycloak.admin.model.WorkflowStep
 import io.circe.Json
 import munit.CatsEffectSuite
 import org.keycloak.OAuth2Constants
@@ -896,6 +899,51 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
     }
   }
 
+  test("creates a workflow that disables dormant accounts, schedules it for a user and stops it") {
+    withShop { shop =>
+      val workflows = shop.workflows
+      val dormant   = Workflow(
+        "disable-dormant",
+        on    = Some("user_created"),
+        steps = List(
+          WorkflowStep("notify-user", after  = Some("30d"), settings = Map("message" -> "Sign in to keep your account")),
+          WorkflowStep("disable-user", after = Some("60d"))
+        )
+      )
+      for {
+        id        <- workflows.create(dormant)
+        read      <- workflows.get(id)
+        _         <- workflows.update(id, read.copy(steps = List(WorkflowStep("disable-user", after = Some("90d")))))
+        found     <- workflows.list(Some("disable-dormant"), exact = true)
+        user      <- shop.users.create(NewUser("otto"))
+        _         <- workflows.activate(id, user)
+        scheduled <- workflows.scheduled(user)
+        _         <- workflows.deactivate(id, user)
+        stopped   <- workflows.scheduled(user)
+        refused   <-
+          EitherIO.liftF(workflows.create(Workflow("broken", Some("user_created"), List(WorkflowStep("no-such-step")))).value)
+        _         <- workflows.delete(id)
+        missing   <- EitherIO.liftF(workflows.get(id).value)
+        _         <- shop.users.delete(user)
+      } yield {
+        assertEquals(
+          read.steps.map(step => (step.uses, step.after)),
+          List(("notify-user", Some("30d")), ("disable-user", Some("60d")))
+        )
+        assertEquals(read.steps.head.settings, Map("message" -> "Sign in to keep your account"))
+        assertEquals(found.map(_.id), List(Some(id)))
+        assertEquals(
+          scheduled.flatMap(_.steps.map(step => (step.uses, step.status))),
+          List(("disable-user", Some(StepStatus.Pending)))
+        )
+        assert(scheduled.flatMap(_.steps).forall(_.scheduledAt.isDefined), s"no schedule in $scheduled")
+        assertEquals(stopped, Nil)
+        assertEquals(refused.left.map(_.code), Left("keycloak.invalid"))
+        assertEquals(missing.left.map(_.code), Left("keycloak.not-found"))
+      }
+    }
+  }
+
   test("creates, finds, changes, counts and deletes a user") {
     withShop { shop =>
       val users = shop.users
@@ -992,7 +1040,7 @@ object KeycloakAdminContainerTest {
 
   def started(smtpPort: Int): KeycloakContainer = {
     Testcontainers.exposeHostPorts(smtpPort)
-    val container = KeycloakContainer(image)
+    val container = KeycloakContainer(image).withFeaturesEnabled("workflows")
     container.start()
     container.getKeycloakAdminClient.realms.create(shop(smtpPort))
     container

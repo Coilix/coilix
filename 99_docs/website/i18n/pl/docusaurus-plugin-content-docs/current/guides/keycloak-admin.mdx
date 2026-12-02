@@ -16,6 +16,7 @@ import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/Directory
 import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
 import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCompanies.scala';
 import RealmUpkeep from '!!raw-loader!@examples/scala/keycloak/RealmUpkeep.scala';
+import DormantAccounts from '!!raw-loader!@examples/scala/keycloak/DormantAccounts.scala';
 
 Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
 
@@ -99,6 +100,12 @@ Klient z `authorizationServicesEnabled` jest serwerem zasobów, a `realm.clients
 `realm.localization` ustawia dla języka teksty stron logowania i konta ponad tekstami motywu, a `realm.clientPolicies` zastępuje profile klientów i polityki klientów, które je stosują, np. PKCE dla każdego klienta publicznego. `partialExport` zwraca grupy, role i klientów realmu jako JSON, a `partialImport` dodaje z takiego JSON-a użytkowników, grupy, role, klientów i dostawców tożsamości, a o istniejących decyduje `ImportPolicy`. `realm.users` czyta i cofa zgody, czyta sesje offline, ustawia kolejność i wyłącza dane logowania oraz podszywa się pod użytkownika; `deleteSession` kończy jedną sesję, a `clientSessionStats` liczy je dla każdego klienta. `realm.clients` pobiera i wgrywa magazyny kluczy (`KeyStoreSettings`, `KeyUpload` wysyłany jako formularz multipart), daje przykładowe tokeny ID, odpowiedzi userinfo i SAML, role, które zakres klienta wpuszcza do tokenów, konfigurację adaptera i zarejestrowane węzły:
 
 <CodeBlock language="scala" title="RealmUpkeep.scala">{RealmUpkeep}</CodeBlock>
+
+## Workflows
+
+`realm.workflows` zarządza workflows, funkcją podglądu Keycloaka włączaną na serwerze przez `--features=workflows`: krokami takimi jak `notify-user` czy `disable-user`, które działają dla użytkownika jakiś czas po zdarzeniu, np. `user_created`. `Workflow` podaje zdarzenie, opcjonalny warunek i kroki `WorkflowStep`, każdy z opóźnieniem i ustawieniami. `activate` i `deactivate` uruchamiają i zatrzymują workflow dla jednego użytkownika, a `scheduled` pokazuje workflows użytkownika z terminem każdego kroku i tym, czy już się wykonał. Klient prosi o JSON, bo Keycloak domyślnie odpowiada o workflows w YAML-u:
+
+<CodeBlock language="scala" title="DormantAccounts.scala">{DormantAccounts}</CodeBlock>
 
 ## Błędy
 

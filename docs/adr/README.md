@@ -90,6 +90,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0083](0083-keycloak-authorization-services.md) | Usługi autoryzacji klientów w kliencie Admin API | proponowana |
 | [0084](0084-keycloak-organizations.md) | Organizacje w kliencie Admin API i ciała formularzy | proponowana |
 | [0085](0085-keycloak-remaining-admin-operations.md) | Pozostałe operacje Admin API, ciała multipart i odpowiedzi binarne | proponowana |
+| [0086](0086-keycloak-workflows.md) | Workflows w kliencie Admin API i odpowiedzi w JSON | proponowana |
 
 ## Nowa decyzja
 

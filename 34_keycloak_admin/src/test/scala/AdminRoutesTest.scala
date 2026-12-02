@@ -57,6 +57,8 @@ import dev.coilix.keycloak.admin.model.RoleChange
 import dev.coilix.keycloak.admin.model.RoleId
 import dev.coilix.keycloak.admin.model.UserId
 import dev.coilix.keycloak.admin.model.UserProfileConfig
+import dev.coilix.keycloak.admin.model.Workflow
+import dev.coilix.keycloak.admin.model.WorkflowId
 import io.circe.Json
 import munit.CatsEffectSuite
 import org.http4s.Status
@@ -1907,6 +1909,53 @@ final class AdminRoutesTest extends CatsEffectSuite {
       "e-mail a password reset",
       _.users.resetPasswordEmail(user, Some("shop-ui")),
       ("PUT", "/admin/realms/shop/users/u1/reset-password-email", "client_id=shop-ui", "", None)
+    ),
+    Route(
+      "search workflows",
+      _.workflows.list(Some("dormant"), exact = true, Page(Some(0), Some(10))),
+      ("GET", "/admin/realms/shop/workflows", "search=dormant&exact=true&first=0&max=10", "", None)
+    ),
+    Route(
+      "read a workflow",
+      _.workflows.get(WorkflowId("w1")),
+      ("GET", "/admin/realms/shop/workflows/w1", "includeId=true", "", None),
+      """{"name":"disable-dormant"}"""
+    ),
+    Route(
+      "replace a workflow",
+      _.workflows.update(WorkflowId("w1"), Workflow("disable-dormant", enabled = Some(false))),
+      (
+        "PUT",
+        "/admin/realms/shop/workflows/w1",
+        "",
+        """{"name":"disable-dormant","steps":[],"enabled":false,"id":"w1","with":{}}""",
+        json
+      )
+    ),
+    Route(
+      "delete a workflow",
+      _.workflows.delete(WorkflowId("w1")),
+      ("DELETE", "/admin/realms/shop/workflows/w1", "", "", None)
+    ),
+    Route(
+      "activate a workflow for a user",
+      _.workflows.activate(WorkflowId("w1"), user, Some("10d")),
+      ("POST", "/admin/realms/shop/workflows/w1/activate/USERS/u1", "notBefore=10d", "", None)
+    ),
+    Route(
+      "deactivate a workflow for a user",
+      _.workflows.deactivate(WorkflowId("w1"), user),
+      ("POST", "/admin/realms/shop/workflows/w1/deactivate/USERS/u1", "", "", None)
+    ),
+    Route(
+      "read the workflows scheduled for a user",
+      _.workflows.scheduled(user),
+      ("GET", "/admin/realms/shop/workflows/scheduled/u1", "", "", None)
+    ),
+    Route(
+      "migrate the resources of a step",
+      _.workflows.migrate("s1", "s2"),
+      ("POST", "/admin/realms/shop/workflows/migrate", "from=s1&to=s2", "", None)
     )
   )
 
