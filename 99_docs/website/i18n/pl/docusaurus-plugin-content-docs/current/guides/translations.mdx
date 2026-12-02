@@ -1,0 +1,108 @@
+---
+id: translations
+title: Tłumaczenia
+description: Definiuj komunikaty w kodzie, generuj ich pliki i pokazuj je w języku czytelnika, z liczbą mnogą i nazwanymi argumentami.
+sidebar_position: 23
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Pickup from '!!raw-loader!@examples/scala/translations/Pickup.scala';
+import GarageMessages from '!!raw-loader!@examples/scala/translations/GarageMessages.scala';
+import PickupNotice from '!!raw-loader!@examples/scala/translations/PickupNotice.scala';
+import PickupNoticeTest from '!!raw-loader!@examples/test/translations/PickupNoticeTest.scala';
+import GarageMessagesTest from '!!raw-loader!@examples/test/translations/GarageMessagesTest.scala';
+import TranslationsYaml from '!!raw-loader!@examples/resources/guides/translations/application.yaml';
+import MessagesPl from '!!raw-loader!@examples/resources/garage/messages_pl.properties';
+import MessagesEn from '!!raw-loader!@examples/resources/garage/messages_en.properties';
+
+Ta strona pokazuje, jak wyświetlać teksty w języku osoby, która je czyta. Kod definiuje każdy komunikat raz, z tekstem angielskim, w katalogu komunikatów. Generator pisze z katalogów pliki komunikatów każdego języka, tłumacz je uzupełnia, a test pada, gdy pliki przestają pasować do kodu. W czasie działania moduł rdzenia `i18n` pokazuje `Message` (klucz, nazwane argumenty i tekst angielski) w języku czytelnika.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-i18n" % "<version>"
+```
+
+Katalogi, `Message`, generator i kontrola plików są w `coilix-common`, więc każda biblioteka może definiować komunikaty bez zależności od modułu.
+
+## Zdefiniuj komunikaty
+
+Katalog komunikatów to obiekt, który rozszerza `MessageCatalog` z przedrostkiem swoich kluczy. Jego `val`-e to komunikaty:
+
+<CodeBlock language="scala" title="Pickup.scala">{Pickup}</CodeBlock>
+
+<CodeBlock language="scala" title="GarageMessages.scala">{GarageMessages}</CodeBlock>
+
+- `MessageText("...")` to komunikat bez wartości.
+- `MessageTemplate[T]("...")(funkcje)` to komunikat z `%s` dla każdej wartości, czytanej z wejścia typu `T` przez funkcję na tej samej pozycji. Każdy placeholder dostaje nazwę pola, które czyta jego funkcja: `_.plate` daje `{plate}`, a `_.count.toString` daje `{count}`. Funkcja, która nie czyta pola, np. `_.toString` albo `_._1`, daje pozycję, np. `{0}`.
+- `Violation` i `ViolationTemplate` z walidacji też są komunikatami, z tymi samymi zasadami.
+
+Klucz to przedrostek i nazwa `val` w słowach rozdzielonych kropkami, tu `garage.pickup.ready`. Kompilator odrzuca szablon, w którym liczba `%s` różni się od liczby funkcji, szablon z innym specyfikatorem formatu, dwie różne funkcje czytające to samo pole i komunikat, który nie jest przypisany wprost do `val`.
+
+Katalogi modułu są wymienione pełnymi nazwami, po jednym w linii, w `src/main/resources/META-INF/coilix/message-catalogs`:
+
+```text
+com.example.translations.GarageMessages
+```
+
+## Wygeneruj pliki komunikatów
+
+`MessageFilesGenerator` pisze plik każdego języka z katalogów wymienionych w katalogu zasobów, z nazwą bazową plików:
+
+```bash
+sbt "garage/runMain dev.coilix.common.i18n.MessageFilesGenerator garage/src/main/resources garage/messages pl en"
+```
+
+Każdy komunikat dostaje swój tekst angielski jako komentarz i linię do przetłumaczenia. Komunikat, którego argumenty zawierają `count`, dostaje linię dla każdej formy liczby mnogiej języka, z nazwami z Unicode CLDR: `one`, `few`, `many` i `other`. Generator zachowuje przetłumaczone teksty, dopisuje puste linie dla nowych komunikatów i pomija klucze, których nie ma już w kodzie, więc można go uruchamiać po każdej zmianie komunikatów:
+
+<CodeBlock language="properties" title="garage/messages_pl.properties">{MessagesPl}</CodeBlock>
+
+<CodeBlock language="properties" title="garage/messages_en.properties">{MessagesEn}</CodeBlock>
+
+Plik komunikatów to plik `.properties` w UTF-8, nazwany od nazwy bazowej i języka: `garage/messages_pl.properties`, `garage/messages_pt_BR.properties`. Coilix zna reguły liczby mnogiej angielskiego i innych języków z formą pojedynczą i ogólną, polskiego, czeskiego, słowackiego, rosyjskiego, ukraińskiego, białoruskiego, chorwackiego, serbskiego, bośniackiego, francuskiego, portugalskiego oraz języków bez liczby mnogiej, takich jak chiński i japoński.
+
+## Sprawdź pliki w teście
+
+`MessageFilesCheck.problems` porównuje pliki modułu katalogu z komunikatami wszystkich katalogów tego modułu:
+
+<CodeBlock language="scala" title="GarageMessagesTest.scala">{GarageMessagesTest}</CodeBlock>
+
+Test pada z jedną linią na każdy problem: klucz z kodu, którego brakuje w pliku, klucz z pliku, którego nie ma już w kodzie, tekst angielski zmieniony w kodzie od wygenerowania pliku, tekst jeszcze nieprzetłumaczony, placeholder, który nie jest argumentem komunikatu, i katalog niewymieniony w `message-catalogs`. Pierwsze trzy naprawia uruchomienie generatora, pozostałe tłumacz. Coilix sprawdza tak własne pliki.
+
+## Języki
+
+Konfiguracja wymienia języki i nazwy bazowe plików komunikatów:
+
+<CodeBlock language="yaml" title="application.yaml">{TranslationsYaml}</CodeBlock>
+
+| Klucz | Domyślnie | Znaczenie |
+|---|---|---|
+| `default-locale` | `en` | język, gdy język czytelnika jest nieznany albo nieobsługiwany |
+| `locales` | brak | pozostałe obsługiwane języki jako tagi języka, np. `pl` albo `pt-BR` |
+| `bundles` | `[messages]` | nazwy bazowe plików komunikatów; późniejsza zastępuje teksty wcześniejszej |
+
+Czytane są wszystkie pliki danej nazwy bazowej, z każdego jara, raz przy starcie. Plik bez języka, np. `garage/messages.properties`, zawiera teksty dla dowolnego języka.
+
+## Przetłumacz komunikat
+
+Bean `translator` pokazuje komunikat w danym języku. `localeOf` wybiera obsługiwany język, który najlepiej pasuje do nagłówka `Accept-Language`:
+
+<CodeBlock language="scala" title="PickupNotice.scala">{PickupNotice}</CodeBlock>
+
+Gdy język nie ma tekstu dla klucza, translator próbuje języka bez kraju (`pl` dla `pl-PL`), potem języka domyślnego, potem pliku bez języka, a na końcu pokazuje tekst angielski komunikatu. Komunikat, którego nie zna żaden plik, nadal czyta się dobrze, po angielsku.
+
+Z `given Translator` w zasięgu `message.in(locale)` to krótsza forma `translator.translate(message, locale)`.
+
+## Komunikaty Coilix
+
+Błędy Coilix, np. `ConfigError`, `ContextError`, `StartupError`, `ProcessorError` i `KeycloakError`, są `Translatable`: ich `text` to `Message` z katalogu ich modułu, z kluczem pod `coilix.`, np. `coilix.config.missing`, i argumentami nazwanymi od pól błędu, np. `path` i `target`. Problemy [endpointów HTTP](http-endpoints.mdx) są tłumaczone na język żądania. Błąd aplikacji może być `Translatable` tak samo, więc każdy kod, który pokazuje błędy, przetłumaczy go bez znajomości jego typu.
+
+Każdy moduł Coilix ma polskie teksty swoich komunikatów w swoim `coilix/messages_pl.properties`. Pliki późniejszej nazwy bazowej w `bundles` zastępują teksty wcześniejszych, więc plik np. `overrides_pl.properties` przy `bundles: [messages, overrides]` zmienia tekst Coilix bez kodu. Takich linii nie wpisuje się do generowanych plików, bo generator pomija klucze spoza katalogów modułu.
+
+Bean typu `Translator` zastępuje translator modułu, np. taki, który czyta teksty z bazy danych.
+
+## Przetestuj teksty
+
+`BundleTranslator.load` czyta pliki komunikatów bez kontekstu, więc test sprawdza teksty każdego języka bezpośrednio:
+
+<CodeBlock language="scala" title="PickupNoticeTest.scala">{PickupNoticeTest}</CodeBlock>

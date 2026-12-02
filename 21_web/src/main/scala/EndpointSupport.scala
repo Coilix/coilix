@@ -17,15 +17,18 @@ object EndpointSupport {
 
   /** Reads the parameters and calls the method with `arguments`, then writes its result with `respond`. */
   def run[R](call: EndpointCall)(arguments: => Either[HttpProblem, R])(respond: R => IO[HttpResponse]): IO[HttpResponse] =
-    IO.defer(arguments.fold(problem => IO.pure(problem.response(call.context.requestId)), respond))
+    IO.defer(arguments.fold(
+      problem => IO.pure(problem.response(call.context.requestId, call.beans.translator, call.context.languages)),
+      respond
+    ))
 
   /** The path variable `name`. */
   def path[A](call: EndpointCall, name: String)(using decoder: ParamDecoder[A]): Either[HttpProblem, A] =
-    call.pathValues.get(name).toRight(HttpProblem.badParameter(name, "missing")).flatMap(decoded(name, _))
+    call.pathValues.get(name).toRight(HttpProblem.missingParameter(name)).flatMap(decoded(name, _))
 
   /** The query parameter `name`, which is required. */
   def query[A](call: EndpointCall, name: String)(using decoder: ParamDecoder[A]): Either[HttpProblem, A] =
-    queryOption[A](call, name).flatMap(_.toRight(HttpProblem.badParameter(name, "missing")))
+    queryOption[A](call, name).flatMap(_.toRight(HttpProblem.missingParameter(name)))
 
   /** The query parameter `name`, if the request has it. */
   def queryOption[A](call: EndpointCall, name: String)(using decoder: ParamDecoder[A]): Either[HttpProblem, Option[A]] =
@@ -37,7 +40,7 @@ object EndpointSupport {
 
   /** The header `name`, which is required. */
   def header[A](call: EndpointCall, name: String)(using decoder: ParamDecoder[A]): Either[HttpProblem, A] =
-    headerOption[A](call, name).flatMap(_.toRight(HttpProblem.badParameter(name, "missing")))
+    headerOption[A](call, name).flatMap(_.toRight(HttpProblem.missingParameter(name)))
 
   /** The header `name`, if the request has it. */
   def headerOption[A](call: EndpointCall, name: String)(using decoder: ParamDecoder[A]): Either[HttpProblem, Option[A]] =
@@ -84,11 +87,13 @@ object EndpointSupport {
   private def failed[E](call: EndpointCall, error: E, errors: ErrorHandling[E]): IO[HttpResponse] =
     errors
       .problemOf(error, call.beans.fallback)
-      .fold(unhandled(call, error))(problem => IO.pure(problem.response(call.context.requestId)))
+      .fold(unhandled(call, error))(problem =>
+        IO.pure(problem.response(call.context.requestId, call.beans.translator, call.context.languages))
+      )
 
   private def unhandled[E](call: EndpointCall, error: E): IO[HttpResponse] =
     logF.error(s"No converter handles the error $error of ${call.request.method.name} ${call.request.path}") *>
-      IO.pure(HttpProblem.internal.response(call.context.requestId))
+      IO.pure(HttpProblem.internal.response(call.context.requestId, call.beans.translator, call.context.languages))
 
   private def written[A](call: EndpointCall, response: Response[A])(using writer: BodyWriter[A]): IO[HttpResponse] =
     IO.pure(

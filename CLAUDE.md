@@ -19,7 +19,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 
 | Katalog | Projekt sbt | Pakiet | Język | Zawartość |
 |---|---|---|---|---|
-| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065) |
+| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065), walidacja, `Message` i katalogi komunikatów z generatorem i kontrolą plików tłumaczeń (ADR 0088, 0089) |
 | `02_annotations` | `annotations` | `dev.coilix.annotation` | Java | adnotacje runtime |
 | `03_slf4s_plugin` | `slf4s-plugin` | `dev.coilix.slf4s` | Scala | plugin kompilatora `@Slf4s` (pola `log` i `logF`) |
 | `04_config` | `config` | `dev.coilix.config` | Scala | ładowanie konfiguracji i nadpisywanie komponentów |
@@ -30,6 +30,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `09_diagnostics` | `diagnostics` | `dev.coilix.diagnostics` | Scala | zdrowie aplikacji (`Health`, wskaźniki) i kontrole wątków z wykrywaniem zakleszczeń (ADR 0039, 0040) |
 | `10_cache` | `cache` | `dev.coilix.cache` | Scala | cache na Caffeine w `IO`: `Cache[K, V]` z deduplikacją ładowania, nazwane cache z `coilix.caches.<nazwa>`, czas z zegara cats-effect (ADR 0072, 0076) |
 | `11_security` | `security` | `dev.coilix.security` | Scala | model autoryzacji: `Principal`, role i uprawnienia jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytane makrem, `AccessPolicy` z domyślną odmową, `PermissionResolver`, `Authenticator` (ADR 0072, 0073) |
+| `12_i18n` | `i18n` | `dev.coilix.i18n` | Scala | tłumaczenia: `Translator` pokazuje `Message` z `common` w języku czytelnika z plików `.properties` na classpath, z liczbą mnogą i nazwanymi argumentami (ADR 0088) |
 | `15_boot` | `boot` | `dev.coilix.boot` | Scala | start aplikacji, także jako `CoilixIOApp` z runnerami w `IO` (ADR 0033, 0034) |
 | `16_testkit` | `testkit` | `dev.coilix.testkit` | Scala | kontekst Coilix w testach munit, także w `IO` z munit-cats-effect (ADR 0016, 0035) |
 | `20_data` | `data` | `dev.coilix.data` | Scala | bazy danych (planowane) |
@@ -63,7 +64,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 
 | Katalog | Projekt sbt | Pakiet | Zawartość |
 |---|---|---|---|
-| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `cache`, `processing`, `kafka`, `processing-kafka`, `keycloak`, `keycloak-admin`) |
+| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `cache`, `i18n`, `processing`, `kafka`, `processing-kafka`, `keycloak`, `keycloak-admin`) |
 
 - Zasada z tego pliku, którą da się sprawdzić automatycznie, dostaje wart albo regułę (COILIX-00028).
 - Nowy wart dopisuje się do `coilixWarts` w `build.sbt` (wart tylko dla modułów runtime'u do `runtimeWarts`) i dostaje testy munit z `WartTestTraverser`: przypadek zgłaszany, niezgłaszany i wyłączony przez `@SuppressWarnings`.
@@ -115,6 +116,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 - Nowa zależność musi mieć licencję zgodną z Apache-2.0 (lista w `docs/legal/dependency-licenses.md`). GPL i AGPL są zakazane. Sprawdza to `sbt checkLicenses`.
 - Nie kopiuje się kodu, dokumentacji, komunikatów ani testów ze Springa i innych frameworków, także w parafrazie. Nazwy adnotacji i pojęć mogą odpowiadać Springowi, teksty piszemy od nowa.
 - Z prywatnych projektów opiekuna wolno przenosić koncepcje, algorytmy i podział na komponenty, ale nie kod 1:1. Przeniesiony kod dostaje formę Coilix: własne nazwy typów, metod, parametrów i kluczy configu, formatowanie i zasady z tego pliku (klamry, bez `var` i `null`, jeden typ na plik, Scaladoc po angielsku) i model efektów Coilix (ADR 0042, 0043): framework i komponenty na `IO`, `Resource` i fs2, kontener synchroniczny. Testy pisze się od nowa. Commity, PR-y, ADR-y, taski, przewodniki, changelog i Scaladoc nie wspominają, z jakiego projektu pochodzi funkcja ani że jest przenoszona: opisują ją samodzielnie (co robi i dlaczego).
+- Komunikat widoczny dla ludzi (błąd typowany, naruszenie, tekst odpowiedzi) definiuje się w katalogu modułu (`object XMessages extends MessageCatalog("coilix.<moduł>")`) jako `MessageText`, `MessageTemplate`, `Violation` albo `ViolationTemplate`, a nie jako tekst w `match` (ADR 0089). Katalog jest wymieniony w `src/main/resources/META-INF/coilix/message-catalogs`, moduł ma test `MessageFilesCheck` dla polskiego, a po zmianie komunikatów uruchamia się `sbt generateMessages` i tłumaczy puste linie w `coilix/messages_pl.properties`.
 - Słowa „Spring” nie używa się w nazwach typów, pakietów, modułów, artefaktów, kluczy configu ani tytułów dokumentacji. W opisach tylko opisowo („API modeled on Spring”), bez sugerowania powiązania z Broadcom (`docs/legal/spring-similarity.md`).
 
 ## Dokumentacja

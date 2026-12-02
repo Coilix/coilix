@@ -48,11 +48,13 @@ The trait does not compile when a parameter has no source or no decoder, a path 
 
 The body is written by a given `BodyWriter`, which exists for text and bytes; with the `web-circe` module, types with a JSON handle are written as JSON (see [JSON](json.mdx)).
 
-An error is answered in the format of Problem Details (RFC 9457) as `application/problem+json`, with a stable `code`, an English `detail`, its `arguments` and the `errorId` of the request. An error type that extends `HttpError` knows its problem:
+An error is answered in the format of Problem Details (RFC 9457) as `application/problem+json`, with a stable `code`, a `detail`, its `arguments` and the `errorId` of the request. An error type that extends `HttpError` knows its problem:
 
 <CodeBlock language="scala" title="OrderError.scala">{OrderError}</CodeBlock>
 
 An error of the domain that knows nothing of HTTP is turned into a problem by an `HttpErrorConverter` bean, named with `@ErrorConverter[Converter]` on the method or on the trait. The converter of the method is asked first, then the one of the trait, then the problem of an `HttpError`, then a `FallbackErrorConverter` bean of the application. An error type with neither a converter nor `HttpError` does not compile, and an error that nothing answers at runtime gives `500`.
+
+The `code` is the key of the text in the [message files](translations.mdx): with the `i18n` module, the `detail` and the messages of the violations are in the language of the `Accept-Language` header or of the principal, and `Content-Language` names it. A problem made with `HttpProblem.of(status, message)` takes the key, arguments and English text of a message from a catalog. The problems of Coilix itself have keys under `coilix.web`, such as `coilix.web.not.found`, with Polish texts.
 
 A failure of the method also gives `500` with the `errorId` that the log line of the failure carries. The class and message of the failure appear in the answer only with `coilix.web.errors.include-details: true`, for development.
 

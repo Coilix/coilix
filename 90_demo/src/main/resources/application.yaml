@@ -42,6 +42,9 @@ workshop:
           kind: brakes
 
 coilix:
+  i18n:
+    default-locale: en
+    locales: [pl]
   keycloak:
     realms:
       northside:

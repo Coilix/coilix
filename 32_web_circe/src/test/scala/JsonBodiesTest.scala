@@ -47,7 +47,7 @@ final class JsonBodiesTest extends CatsEffectSuite with CoilixContextOps {
   test("answers a body without a required field with 400 and the path of the field") {
     call(_.post("/bookings", """{"customer":"Ann","service":"Tyres"}""")).map { response =>
       assertEquals(response.status, Status.BadRequest)
-      assert(response.body.contains("\"code\":\"web.bad-body\""), response.body)
+      assert(response.body.contains("\"code\":\"coilix.web.bad.body\""), response.body)
       assert(response.body.contains("Missing required field at .slot"), response.body)
     }
   }

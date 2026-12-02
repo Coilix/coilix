@@ -5,6 +5,8 @@ import cats.effect.Resource
 import dev.coilix.common.CoilixException
 import dev.coilix.common.GenericType
 import dev.coilix.common.ResourceIO
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
 
 /**
  * A predictable reason why a context cannot be planned or created, returned as the left side of
@@ -14,7 +16,7 @@ import dev.coilix.common.ResourceIO
  * [[dev.coilix.context.ContextError.exception]], and the boot module wraps it in its own startup error. A defect, such as a bug in
  * a component, is not a `ContextError`: it fails the effect instead.
  */
-enum ContextError {
+enum ContextError extends Translatable {
 
   /**
    * A required dependency, a qualified dependency or a name in `dependsOn` matches no bean.
@@ -79,8 +81,19 @@ enum ContextError {
       case CreationFailed(failure)         => failure
     }
 
+  /** The message of this error from [[dev.coilix.context.ContextMessages]]; its English text is the [[message]]. */
+  override def text: Message =
+    this match {
+      case error: MissingBean        => ContextMessages.missingBean(error)
+      case error: AmbiguousBean      => ContextMessages.ambiguousBean(error)
+      case error: CircularDependency => ContextMessages.circularDependency(error)
+      case error: InvalidDependency  => ContextMessages.invalidDependency(error)
+      case error: EffectfulBeans     => ContextMessages.effectfulBeans(error)
+      case error: CreationFailed     => ContextMessages.creationFailed(error)
+    }
+
   /** The description of this error, the message of its [[dev.coilix.context.ContextError.exception]]. */
-  def message: String = exception.getMessage
+  def message: String = text.default
 }
 
 /** Raising a [[dev.coilix.context.ContextError]] for callers that cannot handle it. */

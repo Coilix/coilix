@@ -40,7 +40,7 @@ final class WebEndpointsTest extends CatsEffectSuite with CoilixContextOps {
   test("answers a parameter that cannot be decoded with 400 Problem Details") {
     withClient(garage)(_.get("/garage/bays/two")).map { response =>
       assertEquals((response.status, response.header("content-type")), (Status.BadRequest, Some("application/problem+json")))
-      assert(response.body.contains("\"code\":\"web.bad-parameter\""), response.body)
+      assert(response.body.contains("\"code\":\"coilix.web.bad.parameter\""), response.body)
       assert(response.body.contains("'two' is not a whole number"), response.body)
     }
   }
@@ -60,8 +60,8 @@ final class WebEndpointsTest extends CatsEffectSuite with CoilixContextOps {
           (none.status, invalid.status, offline.status, forbidden.status, allowed.status),
           (Status.Unauthorized, Status.Unauthorized, Status.ServiceUnavailable, Status.Forbidden, Status.NoContent)
         )
-        assert(offline.body.contains("\"code\":\"web.authentication-unavailable\""), offline.body)
-        assert(forbidden.body.contains("\"code\":\"web.forbidden\""), forbidden.body)
+        assert(offline.body.contains("\"code\":\"coilix.web.authentication.unavailable\""), offline.body)
+        assert(forbidden.body.contains("\"code\":\"coilix.web.forbidden\""), forbidden.body)
       }
     }
   }

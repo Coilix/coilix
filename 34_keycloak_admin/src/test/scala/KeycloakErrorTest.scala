@@ -25,23 +25,22 @@ final class KeycloakErrorTest extends FunSuite {
 
   test("gives every case its own message code under keycloak") {
     assertEquals(all.map(_.code).distinct.size, all.size)
-    assert(all.forall(_.code.startsWith("keycloak.")), all.map(_.code).toString)
+    assert(all.forall(_.code.startsWith("coilix.keycloak.")), all.map(_.code).toString)
   }
 
-  test("names the operation and the status in the arguments of answered calls, with what Keycloak said") {
+  test("names the operation in the arguments of answered calls, with what Keycloak said") {
     assertEquals(
       KeycloakError.Conflict(getUser, exists).arguments,
       Map(
         "operation" -> "GET /admin/realms/{realm}/users/{user-id}",
-        "status"    -> "409",
-        "reason"    -> "User exists with same username"
+        "problem"   -> "User exists with same username"
       )
     )
     assertEquals(
       KeycloakError.Invalid(
         getUser,
         KeycloakProblem(fields = List(FieldProblem("email", "invalidEmailMessage")))
-      ).arguments("reason"),
+      ).arguments("problem"),
       "status 400 (email: invalidEmailMessage)"
     )
     assertEquals(KeycloakError.ServerFailure(getUser, 502, KeycloakProblem()).arguments("status"), "502")
@@ -55,14 +54,14 @@ final class KeycloakErrorTest extends FunSuite {
     assertEquals(KeycloakError.Rejected(getUser, "bad value").arguments("reason"), "bad value")
     assertEquals(
       KeycloakError.SignInRefused("main", 400, KeycloakProblem(error = Some("invalid_grant"))).arguments,
-      Map("client" -> "main", "status" -> "400", "reason" -> "invalid_grant")
+      Map("client" -> "main", "status" -> "400", "problem" -> "invalid_grant")
     )
     assertEquals(KeycloakError.Unreadable(getUser, "no id").arguments("reason"), "no id")
     assertEquals(
       KeycloakError.CreatedWithoutId(getUser, Some("http://kc/admin/realms/shop/users/")).arguments("location"),
       "http://kc/admin/realms/shop/users/"
     )
-    assertEquals(KeycloakError.CreatedWithoutId(getUser, None).arguments("location"), "none")
+    assertEquals(KeycloakError.CreatedWithoutId(getUser, None).arguments("location"), "(none)")
   }
 
   test("writes a message for logs that names the operation instead of the path") {
@@ -93,7 +92,7 @@ final class KeycloakErrorTest extends FunSuite {
   }
 
   test("calls only failures of the server or the network retryable") {
-    assertEquals(all.filter(_.retryable).map(_.code), List("keycloak.unreachable", "keycloak.server-failure"))
+    assertEquals(all.filter(_.retryable).map(_.code), List("coilix.keycloak.unreachable", "coilix.keycloak.server.failure"))
   }
 
   test("raises the error as an exception with its message, keeping the error") {

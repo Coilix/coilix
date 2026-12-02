@@ -1,5 +1,8 @@
 package dev.coilix.config
 
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
+
 /**
  * A predictable reason why a configuration value cannot be read, bound or loaded.
  *
@@ -9,7 +12,7 @@ package dev.coilix.config
  * boot module wraps it in its own startup error, and the throwing methods such as [[dev.coilix.config.Environment.bind]] throw
  * its [[dev.coilix.config.ConfigError.exception]].
  */
-enum ConfigError {
+enum ConfigError extends Translatable {
 
   /**
    * A configuration file is not valid in its format.
@@ -157,34 +160,29 @@ enum ConfigError {
    */
   case TypeMismatch(path: String, actual: Class[?], target: Class[?])
 
-  /** The description of this error, naming the configuration path and what was expected. */
-  def message: String =
+  /** The message of this error from [[dev.coilix.config.ConfigMessages]], with the path and types as arguments. */
+  override def text: Message =
     this match {
-      case Unparsable(source, reason)                  => s"Cannot parse configuration $source: $reason"
-      case Unresolved(reason)                          => s"Cannot resolve configuration: $reason"
-      case Unreadable(path, reason)                    => s"Cannot read configuration '$path': $reason"
-      case Missing(path, target)                       => s"Missing configuration '$path' (expected ${target.getName})"
-      case UnsupportedScalar(path, target)             => s"Cannot read configuration '$path' as ${target.getName}"
-      case UnsupportedTarget(path, target)             => s"Cannot bind configuration '$path' to ${target.getName}"
-      case UnsupportedCollection(path, collection)     => s"Cannot bind configuration '$path' to collection ${collection.getName}"
-      case InvalidValue(path, target, reason)          => s"Cannot bind configuration '$path' to ${target.getName}: $reason"
-      case UnknownClass(path, className)               => s"Class '$className' configured at '$path.class' cannot be loaded"
-      case IncompatibleClass(path, configured, target) => incompatible(path, configured, target)
-      case AbstractTarget(path, target)                => abstractTarget(path, target)
-      case AmbiguousConstructor(path, target)          =>
-        s"${target.getName} bound at '$path' needs one public constructor or one marked @Autowired"
-      case CreationFailed(path, target, cause)         => s"Cannot create ${target.getName} from configuration '$path': $cause"
-      case TypeMismatch(path, actual, target)          => s"Configuration '$path' is ${actual.getName}, not ${target.getName}"
+      case error: Unparsable            => ConfigMessages.unparsable(error)
+      case error: Unresolved            => ConfigMessages.unresolved(error)
+      case error: Unreadable            => ConfigMessages.unreadable(error)
+      case error: Missing               => ConfigMessages.missing(error)
+      case error: UnsupportedScalar     => ConfigMessages.unsupportedScalar(error)
+      case error: UnsupportedTarget     => ConfigMessages.unsupportedTarget(error)
+      case error: UnsupportedCollection => ConfigMessages.unsupportedCollection(error)
+      case error: InvalidValue          => ConfigMessages.invalidValue(error)
+      case error: UnknownClass          => ConfigMessages.unknownClass(error)
+      case error: IncompatibleClass     => ConfigMessages.incompatibleClass(error)
+      case error: AbstractTarget        => ConfigMessages.abstractTarget(error)
+      case error: AmbiguousConstructor  => ConfigMessages.ambiguousConstructor(error)
+      case error: CreationFailed        => ConfigMessages.creationFailed(error)
+      case error: TypeMismatch          => ConfigMessages.typeMismatch(error)
     }
 
-  /** The exception that reports this error to code that throws. */
+  /** The description of this error, naming the configuration path and what was expected: the English text of `text`. */
+  def message: String = text.default
+
   def exception: ConfigurationException = ConfigurationException(message)
-
-  private def incompatible(path: String, configured: Class[?], target: Class[?]): String =
-    s"Class '${configured.getName}' configured at '$path.class' is not a ${target.getName}"
-
-  private def abstractTarget(path: String, target: Class[?]): String =
-    s"Configuration '$path' binds to abstract type ${target.getName}, set '$path.class' to a concrete class"
 }
 
 /** Throwing a [[dev.coilix.config.ConfigError]] for callers that cannot handle it. */

@@ -11,6 +11,7 @@ import dev.coilix.web.Body
 import dev.coilix.web.Context
 import dev.coilix.web.ErrorConverter
 import dev.coilix.web.Get
+import dev.coilix.web.Header
 import dev.coilix.web.HttpApi
 import dev.coilix.web.HttpEndpoints
 import dev.coilix.web.Patch
@@ -32,6 +33,9 @@ trait ServiceBoardApi derives HttpEndpoints {
   def openJobs(@Context staff: Principal): IO[String]
 
   /** Closes a finished job. */
+  @Get("/jobs/count")
+  def openJobCount(@Header("Accept-Language") language: Option[String]): IO[String]
+
   @Post("/jobs/{job}/close")
   @Requires(ServiceJobs.Close)
   @ErrorConverter[ServiceJobErrors]

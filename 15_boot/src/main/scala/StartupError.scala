@@ -5,6 +5,8 @@ import cats.effect.Resource
 import dev.coilix.common.CoilixException
 import dev.coilix.common.GenericType
 import dev.coilix.common.ResourceIO
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
 import dev.coilix.config.ConfigError
 import dev.coilix.context.ContextError
 import dev.coilix.context.NoSuchBeanException
@@ -19,7 +21,7 @@ import dev.coilix.context.ResourceT
  * and synchronous callers throw its [[dev.coilix.boot.StartupError.exception]]. A defect, such as a bug in a component, is not a
  * `StartupError`: it fails the effect instead.
  */
-enum StartupError {
+enum StartupError extends Translatable {
 
   /**
    * The class of the application is not annotated with `@CoilixApplication`.
@@ -95,8 +97,20 @@ enum StartupError {
       case Context(error)                                              => error.exception
     }
 
-  /** The description of this error, the message of its [[dev.coilix.boot.StartupError.exception]]. */
-  def message: String = exception.getMessage
+  /** The message of this error from [[dev.coilix.boot.StartupMessages]]; its English text is the [[message]]. */
+  override def text: Message =
+    this match {
+      case error: NotABootApplication           => StartupMessages.notABootApplication(error)
+      case error: ConflictingEffectInterpreters => StartupMessages.conflictingEffectInterpreters(error)
+      case error: UnmatchedBeanReplacement      => StartupMessages.unmatchedBeanReplacement(error)
+      case error: CollectedComponentConflict    => StartupMessages.collectedComponentConflict(error)
+      case error: CollectedComponentRequired    => StartupMessages.collectedComponentRequired(error)
+      case Configuration(error) => error.text
+      case Context(error)       => error.text
+    }
+
+  /** The description of this error: the English text of its message. */
+  def message: String = text.default
 
   private def notABean(beanName: String, componentClass: Class[?], annotations: String): NoSuchBeanException =
     new NoSuchBeanException(

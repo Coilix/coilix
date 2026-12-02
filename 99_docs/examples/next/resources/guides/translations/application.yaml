@@ -1,0 +1,5 @@
+coilix:
+  i18n:
+    default-locale: en
+    locales: [pl]
+    bundles: [garage/messages]
