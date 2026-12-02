@@ -1,0 +1,10 @@
+coilix:
+  keycloak:
+    admin:
+      clients:
+        main:
+          url: https://login.example.com
+          realm: staff
+          client-id: provisioner
+          client-secret: provisioner-secret
+          request-timeout: 15s

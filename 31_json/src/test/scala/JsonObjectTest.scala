@@ -15,6 +15,7 @@ import dev.coilix.json.fleet.Part
 import dev.coilix.json.fleet.Receipt
 import dev.coilix.json.fleet.SignIn
 import dev.coilix.json.fleet.Vin
+import dev.coilix.json.fleet.Workshop
 import io.circe.Decoder
 import io.circe.DecodingFailure
 import io.circe.Encoder
@@ -76,6 +77,15 @@ class JsonObjectTest extends FunSuite {
     assertEquals(Json.obj("name" -> Json.fromString("Bob")).as[Owner], Right(Owner("Bob", None)))
     val failure = carJson.mapObject(_.remove("tags")).as[Car]
     assertEquals(failure.left.map(_.pathToRootString), Left(Some(".tags")))
+  }
+
+  test("reads a missing field with a default value as its default, and a present one from the JSON") {
+    assertEquals(Json.obj("name" -> Json.fromString("North")).as[Workshop], Right(Workshop("North")))
+    assertEquals(
+      Json.obj("name" -> Json.fromString("North"), "bays" -> Json.fromInt(4), "phone" -> Json.Null).as[Workshop],
+      Right(Workshop("North", 4, Nil, None))
+    )
+    assertEquals(Json.obj("bays" -> Json.fromInt(4)).as[Workshop].left.map(_.pathToRootString), Left(Some(".name")))
   }
 
   test("rejects a value type that its constructor rejects, with the message of the check") {

@@ -1,0 +1,71 @@
+---
+id: keycloak-admin
+title: Keycloak Admin API
+description: Zarządzaj użytkownikami i rolami dowolnego realmu Keycloaka z aplikacji przez nazwanych klientów, tokeny serwisowe i typowane błędy w IO.
+sidebar_position: 22
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import AdminYaml from '!!raw-loader!@examples/resources/guides/keycloak-admin/application.yaml';
+import StaffOnboarding from '!!raw-loader!@examples/scala/keycloak/StaffOnboarding.scala';
+import GroupCount from '!!raw-loader!@examples/scala/keycloak/GroupCount.scala';
+
+Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-keycloak-admin" % "<version>"
+```
+
+## Klienci
+
+Każdy klient w `coilix.keycloak.admin.clients` rozmawia z jednym Keycloakiem jako jeden zalogowany klient:
+
+<CodeBlock language="yaml" title="application.yaml">{AdminYaml}</CodeBlock>
+
+| Klucz | Domyślnie | Znaczenie |
+|---|---|---|
+| `url` | wymagany | adres Keycloaka, bez `/admin` |
+| `realm` | `master` | realm, do którego klient się loguje; zarządzany realm wybiera się w każdym wywołaniu |
+| `client-id` | `admin-cli` | klient, który się loguje |
+| `client-secret` | brak | sam w sobie: grant client credentials konta serwisowego |
+| `username`, `password` | brak | grant password użytkownika, z `client-secret` dla klienta poufnego |
+| `request-timeout` | `30s` | ile może trwać jedno żądanie |
+| `token-refresh-margin` | `10s` | na ile przed wygaśnięciem token jest wymieniany |
+
+Konto serwisowe potrzebuje ról klienta `realm-management` do tego, co robi, np. `manage-users`. Klient bez grantu albo z niepoprawnym adresem przerywa start.
+
+Klient loguje się przy pierwszym wywołaniu. Jedno wywołanie odnawia token, a równoległe na nie czekają; refresh token jest używany, dopóki jest ważny. `401` porzuca token i wysyła żądanie jeszcze raz z nowym.
+
+## Wywołania
+
+`clients.client(nazwa).realm(realm)` daje serwisy realmu: `users`, `roles` (role realmu), `clientRoles(clientUuid)`, `rolesById` i `users.roles(id)` z mapowaniami ról użytkownika. Każde wywołanie zwraca `EitherT[IO, KeycloakError, A]`:
+
+<CodeBlock language="scala" title="StaffOnboarding.scala">{StaffOnboarding}</CodeBlock>
+
+- `users.create` zwraca identyfikator z nagłówka `Location` odpowiedzi. Identyfikator użytkownika to tekst, bo użytkownicy federacji, np. LDAP, mają identyfikatory, które nie są UUID.
+- `users.list` przyjmuje `UserQuery` i `Page`, a `users.stream` czyta wszystkie trafienia strona po stronie jako strumień fs2.
+- Role nadaje się w postaci odczytanej z Keycloaka, więc ich identyfikatory się zgadzają.
+- Zmiana, np. `UserChange`, wysyła tylko ustawione pola, a Keycloak zachowuje pozostałe.
+
+## Błędy
+
+| Przypadek | Kiedy | Kod |
+|---|---|---|
+| `Unreachable` | brak odpowiedzi: błąd połączenia albo przekroczony czas | `keycloak.unreachable` |
+| `Rejected` | klient odmówił wysłania, np. dla wartości `..` w ścieżce | `keycloak.rejected` |
+| `SignInRefused` | endpoint tokenów odrzucił klienta | `keycloak.sign-in-refused` |
+| `Unauthorized`, `Forbidden` | `401` po jednym ponowieniu, `403` | `keycloak.unauthorized`, `keycloak.forbidden` |
+| `NotFound`, `Conflict`, `Invalid` | `404`, `409`, `400` z odrzuconymi polami | `keycloak.not-found`, `keycloak.conflict`, `keycloak.invalid` |
+| `ServerFailure`, `UnexpectedStatus` | `5xx`, inny status | `keycloak.server-failure`, `keycloak.unexpected-status` |
+| `Unreadable` | udana odpowiedź o złym kształcie | `keycloak.unreadable` |
+| `CreatedWithoutId` | utworzony zasób bez czytelnego identyfikatora | `keycloak.created-without-id` |
+
+Każdy błąd ma `code` i `arguments` do tłumaczenia i nazywa operację jej szablonem, np. `GET /admin/realms/{realm}/users/{user-id}`, więc ani błędy, ani logi nie powtarzają nazwy użytkownika czy e-maila. To, co powiedział Keycloak, przychodzi jako `KeycloakProblem` z komunikatem i odrzuconymi polami; surowe ciało nigdy nie jest zachowywane, a formularz i odpowiedź endpointu tokenów nie trafiają do błędu ani logu. `retryable` jest prawdą dla `Unreachable` i `ServerFailure`, a `exception` zamienia błąd w wyjątek, gdy wołający zdecyduje się przerwać.
+
+## Inne endpointy
+
+Endpoint, którego serwisy jeszcze nie obejmują, to jedno `AdminRequest`. Wartości ścieżki są kodowane jako całe segmenty:
+
+<CodeBlock language="scala" title="GroupCount.scala">{GroupCount}</CodeBlock>
