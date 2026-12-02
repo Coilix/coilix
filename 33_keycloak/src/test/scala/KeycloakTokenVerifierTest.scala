@@ -1,10 +1,12 @@
 package dev.coilix.keycloak
 
+import cats.data.EitherT
 import cats.effect.IO
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import dev.coilix.cache.Caches
 import dev.coilix.cache.CachesSettings
+import dev.coilix.config.valuetype.Secret
 import dev.coilix.security.AuthenticationError
 import java.time.Instant
 import java.util.Date
@@ -18,15 +20,23 @@ final class KeycloakTokenVerifierTest extends CatsEffectSuite {
   private val shop = ResourceFunFixture(KeycloakTestRealm.generate("shop", issuer).toResource)
 
   private def verified(
-    realm:      KeycloakTestRealm,
-    token:      String,
-    audience:   Option[String] = None,
-    algorithms: Set[String]    = Set("RS256")
+    realm:         KeycloakTestRealm,
+    token:         String,
+    audience:      Option[String]                        = None,
+    algorithms:    Set[String]                           = Set("RS256"),
+    introspection: Option[KeycloakIntrospectionSettings] = None,
+    introspector:  TokenIntrospector                     = TokenIntrospector.unavailable
   ): IO[(Either[AuthenticationError, VerifiedToken], Int)] =
     CountingJwksSource.of(KeycloakTestRealm.keys(realm)).flatMap { source =>
       Caches.default(CachesSettings()).resource[String, RealmKeySet]("keycloak-keys").use { cache =>
-        val realms = List(KeycloakRealm(realm.name, realm.settings(audience)))
-        KeycloakTokenVerifier(realms, CachedRealmKeys(cache, source, 10.seconds), algorithms, 30.seconds).verify(token).value
+        val realms = List(KeycloakRealm(realm.name, realm.settings(audience, introspection)))
+        KeycloakTokenVerifier(
+          realms,
+          CachedRealmKeys(cache, source, 10.seconds),
+          algorithms,
+          30.seconds,
+          introspector
+        ).verify(token).value
       }.product(source.loads.get)
     }
 
@@ -37,6 +47,58 @@ final class KeycloakTokenVerifierTest extends CatsEffectSuite {
     shop.token("user-1", "ann").flatMap(verified(shop, _)).map {
       case (result, _) =>
         assertEquals(result.map(token => (token.realm.name, token.claims.getSubject)), Right(("shop", "user-1")))
+    }
+  }
+
+  private val apiClient = Some(KeycloakIntrospectionSettings("orders-api", Secret("api-secret")))
+
+  private val endpoint = RealmIntrospection(s"$issuer/protocol/openid-connect/token/introspect", "orders-api", Secret("api-secret"))
+
+  private def introspected(claims: JWTClaimsSet): TokenIntrospector = (asked: RealmIntrospection, _: String) =>
+    if (asked == endpoint) EitherT.rightT(claims) else EitherT.leftT(AuthenticationError.Unavailable(s"asked $asked"))
+
+  private def full(audience: String, issuedBy: String = issuer): JWTClaimsSet =
+    JWTClaimsSet.Builder().issuer(issuedBy).subject("user-1").audience(audience).claim("preferred_username", "ann").build
+
+  private val refusing: TokenIntrospector =
+    (_: RealmIntrospection, _: String) => EitherT.leftT(AuthenticationError.InvalidCredentials("the token is not active"))
+
+  shop.test("completes a lightweight token with the claims Keycloak gives at its introspection endpoint") { shop =>
+    shop.lightweightToken().flatMap(token =>
+      verified(shop, token, Some("orders-api"), introspection = apiClient, introspector = introspected(full("orders-api")))
+    ).map { (result, _) =>
+      assertEquals(
+        result.map(token => (token.claims.getSubject, token.claims.getStringClaim("preferred_username"))),
+        Right(("user-1", "ann"))
+      )
+    }
+  }
+
+  shop.test("checks the audience of a lightweight token on the introspected claims") { shop =>
+    shop.lightweightToken().flatMap(token =>
+      verified(shop, token, Some("orders-api"), introspection = apiClient, introspector = introspected(full("billing")))
+    ).map(_._1).assertEquals(invalid("the token is not meant for orders-api"))
+  }
+
+  shop.test("refuses introspected claims of another issuer") { shop =>
+    shop.lightweightToken().flatMap(token =>
+      verified(shop, token, introspection = apiClient, introspector = introspected(full("orders-api", "https://evil.example.com")))
+    ).map(_._1).assertEquals(invalid("the introspected token has another issuer"))
+  }
+
+  shop.test("passes on that Keycloak calls a lightweight token inactive") { shop =>
+    shop.lightweightToken().flatMap(verified(shop, _, introspection = apiClient, introspector = refusing)).map(_._1).assertEquals(
+      invalid("the token is not active")
+    )
+  }
+
+  shop.test("introspects neither a full token nor a lightweight token of a realm without introspection") { shop =>
+    for {
+      complete <- shop.token("user-1", "ann").flatMap(verified(shop, _, introspection = apiClient, introspector = refusing))
+      light    <- shop.lightweightToken().flatMap(verified(shop, _, introspector = refusing))
+    } yield {
+      assertEquals(complete._1.map(_.claims.getSubject), Right("user-1"))
+      assertEquals(light._1.map(token => Option(token.claims.getSubject)), Right(None))
     }
   }
 

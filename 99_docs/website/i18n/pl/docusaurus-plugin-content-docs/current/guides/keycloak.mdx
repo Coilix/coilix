@@ -31,6 +31,8 @@ Każdy realm, którego tokeny aplikacja przyjmuje, dostaje wpis w `coilix.keyclo
 | `realms.<nazwa>.issuer` | wymagany | dokładny `iss` tokenów realmu |
 | `realms.<nazwa>.jwks-uri` | `<issuer>/protocol/openid-connect/certs` | skąd czytać klucze publiczne: `http(s):`, `classpath:` albo `file:` |
 | `realms.<nazwa>.audience` | brak | gdy ustawiony, token musi go mieć w `aud` |
+| `realms.<nazwa>.introspection.client-id`, `client-secret` | brak | klient poufny, który introspektuje lekkie tokeny dostępu realmu |
+| `realms.<nazwa>.introspection.uri` | `<issuer>/protocol/openid-connect/token/introspect` | endpoint introspekcji |
 | `clock-skew` | `30s` | o ile mogą się różnić zegary przy sprawdzaniu `exp` i `nbf` |
 | `algorithms` | `[RS256]` | dozwolone algorytmy podpisu |
 | `keys-refresh-interval` | `10s` | najkrótszy odstęp między dwoma odczytami kluczy wywołanymi nieznanym identyfikatorem klucza |
@@ -48,6 +50,12 @@ Token innego wystawcy jest odrzucany przed odczytem jakiegokolwiek klucza, więc
 Gdy Keycloak zmienia klucze, pierwszy token podpisany nowym kluczem ma nieznany `kid` i moduł czyta klucze realmu ponownie, najwyżej raz na `keys-refresh-interval`. Gdy kluczy nie da się odczytać, endpoint odpowiada `503` zamiast `401`, więc klienci zachowują tokeny.
 
 Principal sprawdzonego tokenu zostaje w cache `keycloak-tokens` do wygaśnięcia tokenu, pod kluczem będącym skrótem SHA-256 tokenu. Ustaw jego `max-size` w `coilix.caches`, jak w przykładzie wyżej.
+
+## Lekkie tokeny dostępu
+
+Klient z opcją *Always use lightweight access token* dostaje tokeny bez podmiotu, ról, odbiorcy i danych profilu. Taki token jest nadal podpisany, więc moduł sprawdza jego realm, podpis i ważność jak wyżej, a potem wysyła go do endpointu introspekcji realmu jako klient z `introspection` i z claimów zwróconych przez Keycloaka buduje principala i sprawdza odbiorcę. Token, który Keycloak uznaje za nieaktywny, np. po wylogowaniu, jest odrzucany z `401`; gdy Keycloaka nie da się zapytać albo odrzuca klienta, endpoint odpowiada `503`. Keycloak introspektuje tylko dla klienta będącego odbiorcą tokenu, więc klient wydający tokeny potrzebuje mappera audience dla klienta z `introspection` z włączonym *Add to token introspection*. Jak każdy token, principal zostaje w `keycloak-tokens` do wygaśnięcia tokenu, więc Keycloak jest pytany raz na token. Bez `introspection` lekki token jest odrzucany, bo nie ma podmiotu.
+
+Bean typu `TokenIntrospector` zastępuje `HttpTokenIntrospector` modułu, np. w testach, a `KeycloakTestRealm.lightweightToken` podpisuje lekki token.
 
 ## Principal
 

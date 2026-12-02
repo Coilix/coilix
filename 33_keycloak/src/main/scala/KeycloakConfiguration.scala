@@ -45,11 +45,17 @@ final class KeycloakConfiguration {
   def realmKeys(cache: Cache[String, RealmKeySet], source: JwksSource, settings: KeycloakSettings): CachedRealmKeys =
     CachedRealmKeys(cache, source, settings.keysRefreshInterval)
 
+  /** Asks the introspection endpoints of the realms about lightweight tokens with an Ember client that lives as long as the context. */
+  @Bean
+  @ConditionalOnMissingBean(Array(classOf[TokenIntrospector]))
+  def tokenIntrospector(settings: KeycloakSettings): ResourceIO[HttpTokenIntrospector] =
+    EmberClientBuilder.default[IO].withTimeout(settings.requestTimeout).build.map(HttpTokenIntrospector(_))
+
   /** Checks the tokens of the allowed realms. */
   @Bean
   @ConditionalOnMissingBean(Array(classOf[TokenVerifier]))
-  def tokenVerifier(settings: KeycloakSettings, keys: RealmKeys): KeycloakTokenVerifier =
-    KeycloakTokenVerifier(settings, keys)
+  def tokenVerifier(settings: KeycloakSettings, keys: RealmKeys, introspector: TokenIntrospector): KeycloakTokenVerifier =
+    KeycloakTokenVerifier(settings, keys, introspector)
 
   /** Reads the principal from the claims of Keycloak. */
   @Bean

@@ -47,6 +47,9 @@ coilix:
       northside:
         issuer: https://login.northside-garage.example/realms/northside
         jwks-uri: classpath:keycloak/northside-jwks.json
+        introspection:
+          client-id: service-board-api
+          client-secret: demo-board-api-secret-9e2b
     admin:
       clients:
         northside:

@@ -32,7 +32,8 @@ final class KeycloakAuthenticatorTest extends CatsEffectSuite {
           realms,
           CachedRealmKeys(keyCache, KeycloakTestRealm.keys(shop), 10.seconds),
           Set("RS256"),
-          30.seconds
+          30.seconds,
+          TokenIntrospector.unavailable
         )
         Ref.of[IO, Int](0).flatMap(calls =>
           use(KeycloakAuthenticator(CountingVerifier(verifier, calls), KeycloakClaimsMapper(), tokens), calls)

@@ -12,10 +12,18 @@ class KeycloakExampleTest extends munit.FunSuite {
 
   private val resources = Paths.get(sys.props.getOrElse("coilix.docs.resources", "99_docs/examples/next/resources"))
 
-  test("the guide configuration allows the staff and partner realms") {
-    val url = resources.resolve("guides/keycloak/application.yaml").toUri.toURL
+  test("the guide configuration allows the staff and partner realms and introspects the lightweight tokens of partners") {
+    val url    = resources.resolve("guides/keycloak/application.yaml").toUri.toURL
+    val realms = KeycloakSettings.from(Environment.of(TypesafeConfigTree(YamlConfigFormat().parse(url).orThrow))).allowedRealms
     assertEquals(
-      KeycloakSettings.from(Environment.of(TypesafeConfigTree(YamlConfigFormat().parse(url).orThrow))).allowedRealms,
+      realms.map(realm => realm.introspection.map(endpoint => (realm.name, endpoint.uri, endpoint.clientId))),
+      List(
+        Some(("partners", "https://login.example.com/realms/partners/protocol/openid-connect/token/introspect", "orders-api")),
+        None
+      )
+    )
+    assertEquals(
+      realms.map(_.copy(introspection = None)),
       List(
         KeycloakRealm(
           "partners",
