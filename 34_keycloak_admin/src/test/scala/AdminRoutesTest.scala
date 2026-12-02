@@ -2,11 +2,16 @@ package dev.coilix.keycloak.admin
 
 import cats.syntax.all.*
 import dev.coilix.common.EitherIO
+import dev.coilix.keycloak.admin.model.ClientChange
+import dev.coilix.keycloak.admin.model.ClientScopeChange
+import dev.coilix.keycloak.admin.model.ClientScopeId
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.FederatedIdentity
 import dev.coilix.keycloak.admin.model.GroupChange
 import dev.coilix.keycloak.admin.model.GroupId
+import dev.coilix.keycloak.admin.model.NewInitialAccessToken
+import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleChange
@@ -29,13 +34,21 @@ final class AdminRoutesTest extends CatsEffectSuite {
     answer:   String = "[]"
   )
 
-  private val user  = UserId("u1")
-  private val c1    = ClientUuid("c1")
-  private val clerk = Role(RoleId("r1"), "clerk")
-  private val role  = """{"id":"r1","name":"clerk"}"""
-  private val json  = Some("application/json")
-  private val group = """{"id":"g1","name":"staff"}"""
-  private val roles = """[{"id":"r1","name":"clerk","composite":false,"clientRole":false,"attributes":{}}]"""
+  private val user         = UserId("u1")
+  private val c1           = ClientUuid("c1")
+  private val clerk        = Role(RoleId("r1"), "clerk")
+  private val role         = """{"id":"r1","name":"clerk"}"""
+  private val json         = Some("application/json")
+  private val scope        = ClientScopeId("s1")
+  private val client       = """{"id":"c1","clientId":"orders"}"""
+  private val secret       = """{"type":"secret","value":"abc"}"""
+  private val mapper       =
+    ProtocolMapper(Some("m1"), "plant", protocolMapper = "oidc-usermodel-attribute-mapper", config = Map("claim.name" -> "plant"))
+  private val mapperFields =
+    """"name":"plant","protocol":"openid-connect","protocolMapper":"oidc-usermodel-attribute-mapper","config":{"claim.name":"plant"}"""
+  private val mapperJson   = "{\"id\":\"m1\"," + mapperFields + "}"
+  private val group        = """{"id":"g1","name":"staff"}"""
+  private val roles        = """[{"id":"r1","name":"clerk","composite":false,"clientRole":false,"attributes":{}}]"""
 
   private val routes: List[Route] = List(
     Route(
@@ -331,7 +344,265 @@ final class AdminRoutesTest extends CatsEffectSuite {
       ("DELETE", "/admin/realms/shop/default-groups/g1", "", "", None)
     ),
     Route("read the keys", _.keys, ("GET", "/admin/realms/shop/keys", "", "", None), "{}"),
-    Route("log out all sessions", _.logoutAll, ("POST", "/admin/realms/shop/logout-all", "", "", None), "{}")
+    Route("log out all sessions", _.logoutAll, ("POST", "/admin/realms/shop/logout-all", "", "", None), "{}"),
+    Route(
+      "search clients by clientId and attributes",
+      _.clients.list(ClientQuery(clientId = Some("ord"), search = Some(true), attributes = Map("tier" -> "gold")), Page.of(0, 20)),
+      ("GET", "/admin/realms/shop/clients", "clientId=ord&search=true&q=tier%3Agold&first=0&max=20", "", None)
+    ),
+    Route(
+      "find a client by its clientId",
+      _.clients.find("orders"),
+      ("GET", "/admin/realms/shop/clients", "clientId=orders", "", None)
+    ),
+    Route("read a client", _.clients.get(c1), ("GET", "/admin/realms/shop/clients/c1", "", "", None), client),
+    Route(
+      "change a client",
+      _.clients.update(
+        c1,
+        ClientChange(
+          redirectUris = Some(List("https://shop.example.com/*")),
+          attributes   = Some(Map("pkce.code.challenge.method" -> "S256"))
+        )
+      ),
+      (
+        "PUT",
+        "/admin/realms/shop/clients/c1",
+        "",
+        """{"redirectUris":["https://shop.example.com/*"],"attributes":{"pkce.code.challenge.method":"S256"}}""",
+        json
+      )
+    ),
+    Route("delete a client", _.clients.delete(c1), ("DELETE", "/admin/realms/shop/clients/c1", "", "", None)),
+    Route("read the secret", _.clients.secret(c1), ("GET", "/admin/realms/shop/clients/c1/client-secret", "", "", None), secret),
+    Route(
+      "regenerate the secret",
+      _.clients.regenerateSecret(c1),
+      ("POST", "/admin/realms/shop/clients/c1/client-secret", "", "", None),
+      secret
+    ),
+    Route(
+      "read the rotated secret",
+      _.clients.rotatedSecret(c1),
+      ("GET", "/admin/realms/shop/clients/c1/client-secret/rotated", "", "", None),
+      secret
+    ),
+    Route(
+      "invalidate the rotated secret",
+      _.clients.invalidateRotatedSecret(c1),
+      ("DELETE", "/admin/realms/shop/clients/c1/client-secret/rotated", "", "", None)
+    ),
+    Route(
+      "read a certificate",
+      _.clients.certificate(c1, "jwt.credential"),
+      ("GET", "/admin/realms/shop/clients/c1/certificates/jwt.credential", "", "", None),
+      "{}"
+    ),
+    Route(
+      "generate a certificate",
+      _.clients.generateCertificate(c1, "jwt.credential"),
+      ("POST", "/admin/realms/shop/clients/c1/certificates/jwt.credential/generate", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the default scopes of a client",
+      _.clients.defaultScopes(c1),
+      ("GET", "/admin/realms/shop/clients/c1/default-client-scopes", "", "", None)
+    ),
+    Route(
+      "add a default scope to a client",
+      _.clients.addDefaultScope(c1, scope),
+      ("PUT", "/admin/realms/shop/clients/c1/default-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "remove a default scope of a client",
+      _.clients.removeDefaultScope(c1, scope),
+      ("DELETE", "/admin/realms/shop/clients/c1/default-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "read the optional scopes of a client",
+      _.clients.optionalScopes(c1),
+      ("GET", "/admin/realms/shop/clients/c1/optional-client-scopes", "", "", None)
+    ),
+    Route(
+      "add an optional scope to a client",
+      _.clients.addOptionalScope(c1, scope),
+      ("PUT", "/admin/realms/shop/clients/c1/optional-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "remove an optional scope of a client",
+      _.clients.removeOptionalScope(c1, scope),
+      ("DELETE", "/admin/realms/shop/clients/c1/optional-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "read the service account",
+      _.clients.serviceAccount(c1),
+      ("GET", "/admin/realms/shop/clients/c1/service-account-user", "", "", None),
+      """{"id":"sa1","username":"service-account-orders"}"""
+    ),
+    Route(
+      "read the sessions of a client",
+      _.clients.sessions(c1, Page.of(0, 10)),
+      ("GET", "/admin/realms/shop/clients/c1/user-sessions", "first=0&max=10", "", None)
+    ),
+    Route(
+      "read the offline sessions of a client",
+      _.clients.offlineSessions(c1),
+      ("GET", "/admin/realms/shop/clients/c1/offline-sessions", "", "", None)
+    ),
+    Route(
+      "count the sessions of a client",
+      _.clients.sessionCount(c1),
+      ("GET", "/admin/realms/shop/clients/c1/session-count", "", "", None),
+      """{"count":4}"""
+    ),
+    Route(
+      "count the offline sessions of a client",
+      _.clients.offlineSessionCount(c1),
+      ("GET", "/admin/realms/shop/clients/c1/offline-session-count", "", "", None),
+      """{"count":1}"""
+    ),
+    Route(
+      "push a revocation",
+      _.clients.pushRevocation(c1),
+      ("POST", "/admin/realms/shop/clients/c1/push-revocation", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the scope mappings of a client",
+      _.clients.scopeMappings(c1).all,
+      ("GET", "/admin/realms/shop/clients/c1/scope-mappings", "", "", None),
+      "{}"
+    ),
+    Route(
+      "map a client role into the tokens of a client",
+      _.clients.scopeMappings(c1).grantClient(ClientUuid("c2"), List(clerk)),
+      ("POST", "/admin/realms/shop/clients/c1/scope-mappings/clients/c2", "", roles, json)
+    ),
+    Route(
+      "evaluate the mappers of a client",
+      _.clients.evaluateMappers(c1, "openid email"),
+      ("GET", "/admin/realms/shop/clients/c1/evaluate-scopes/protocol-mappers", "scope=openid%20email", "", None)
+    ),
+    Route(
+      "generate an example access token",
+      _.clients.exampleAccessToken(c1, "u1", audience = Some("orders")),
+      (
+        "GET",
+        "/admin/realms/shop/clients/c1/evaluate-scopes/generate-example-access-token",
+        "userId=u1&scope=openid&audience=orders",
+        "",
+        None
+      ),
+      "{}"
+    ),
+    Route(
+      "read the management permissions of a client",
+      _.clients.managementPermissions(c1),
+      ("GET", "/admin/realms/shop/clients/c1/management/permissions", "", "", None),
+      """{"enabled":false}"""
+    ),
+    Route(
+      "enable the management permissions of a client",
+      _.clients.manage(c1, enabled = true),
+      ("PUT", "/admin/realms/shop/clients/c1/management/permissions", "", """{"enabled":true,"scopePermissions":{}}""", json),
+      """{"enabled":true}"""
+    ),
+    Route(
+      "read the initial access tokens",
+      _.clients.initialAccessTokens,
+      ("GET", "/admin/realms/shop/clients-initial-access", "", "", None)
+    ),
+    Route(
+      "create an initial access token",
+      _.clients.createInitialAccessToken(NewInitialAccessToken(expiration = 3600, count = 5)),
+      ("POST", "/admin/realms/shop/clients-initial-access", "", """{"expiration":3600,"count":5,"webOrigins":[]}""", json),
+      """{"id":"t1"}"""
+    ),
+    Route(
+      "delete an initial access token",
+      _.clients.deleteInitialAccessToken("t1"),
+      ("DELETE", "/admin/realms/shop/clients-initial-access/t1", "", "", None)
+    ),
+    Route(
+      "read the mappers of a client",
+      _.clients.mappers(c1).list,
+      ("GET", "/admin/realms/shop/clients/c1/protocol-mappers/models", "", "", None)
+    ),
+    Route(
+      "read the mappers of a protocol",
+      _.clients.mappers(c1).ofProtocol("saml"),
+      ("GET", "/admin/realms/shop/clients/c1/protocol-mappers/protocol/saml", "", "", None)
+    ),
+    Route(
+      "read a mapper",
+      _.clients.mappers(c1).get("m1"),
+      ("GET", "/admin/realms/shop/clients/c1/protocol-mappers/models/m1", "", "", None),
+      mapperJson
+    ),
+    Route(
+      "change a mapper with its id",
+      _.clients.mappers(c1).update("m1", mapper),
+      ("PUT", "/admin/realms/shop/clients/c1/protocol-mappers/models/m1", "", mapperJson, json)
+    ),
+    Route(
+      "delete a mapper",
+      _.clients.mappers(c1).delete("m1"),
+      ("DELETE", "/admin/realms/shop/clients/c1/protocol-mappers/models/m1", "", "", None)
+    ),
+    Route(
+      "create several mappers without ids",
+      _.clientScopes.mappers(scope).createAll(List(mapper)),
+      ("POST", "/admin/realms/shop/client-scopes/s1/protocol-mappers/add-models", "", "[{" + mapperFields + "}]", json)
+    ),
+    Route("read the client scopes", _.clientScopes.list, ("GET", "/admin/realms/shop/client-scopes", "", "", None)),
+    Route(
+      "read a client scope",
+      _.clientScopes.get(scope),
+      ("GET", "/admin/realms/shop/client-scopes/s1", "", "", None),
+      """{"id":"s1","name":"plant"}"""
+    ),
+    Route(
+      "change a client scope",
+      _.clientScopes.update(scope, ClientScopeChange(description = Some("Plant claim"))),
+      ("PUT", "/admin/realms/shop/client-scopes/s1", "", """{"description":"Plant claim"}""", json)
+    ),
+    Route("delete a client scope", _.clientScopes.delete(scope), ("DELETE", "/admin/realms/shop/client-scopes/s1", "", "", None)),
+    Route(
+      "map a realm role into a client scope",
+      _.clientScopes.scopeMappings(scope).grantRealm(List(clerk)),
+      ("POST", "/admin/realms/shop/client-scopes/s1/scope-mappings/realm", "", roles, json)
+    ),
+    Route(
+      "read the realm default scopes",
+      _.clientScopes.realmDefaults,
+      ("GET", "/admin/realms/shop/default-default-client-scopes", "", "", None)
+    ),
+    Route(
+      "add a realm default scope",
+      _.clientScopes.addRealmDefault(scope),
+      ("PUT", "/admin/realms/shop/default-default-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "remove a realm default scope",
+      _.clientScopes.removeRealmDefault(scope),
+      ("DELETE", "/admin/realms/shop/default-default-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "read the realm optional scopes",
+      _.clientScopes.realmOptionals,
+      ("GET", "/admin/realms/shop/default-optional-client-scopes", "", "", None)
+    ),
+    Route(
+      "add a realm optional scope",
+      _.clientScopes.addRealmOptional(scope),
+      ("PUT", "/admin/realms/shop/default-optional-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "remove a realm optional scope",
+      _.clientScopes.removeRealmOptional(scope),
+      ("DELETE", "/admin/realms/shop/default-optional-client-scopes/s1", "", "", None)
+    )
   )
 
   routes.foreach { route =>

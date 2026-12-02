@@ -154,7 +154,7 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     client.send(AdminRequest.run(AdminMethod.Delete, user(id) / "groups" / ("groupId" -> group.value)))
 
   /** The roles granted to the user `id`. */
-  def roles(id: UserId): RoleMappingsApi = RoleMappingsApi(client, user(id))
+  def roles(id: UserId): RoleMappingsApi = RoleMappingsApi.roles(client, user(id))
 
   /** Whether fine-grained admin permissions manage the users of the realm. */
   def managementPermissions: EitherIO[KeycloakError, ManagementPermissions] =

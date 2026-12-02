@@ -10,6 +10,7 @@ import AdminYaml from '!!raw-loader!@examples/resources/guides/keycloak-admin/ap
 import StaffOnboarding from '!!raw-loader!@examples/scala/keycloak/StaffOnboarding.scala';
 import GroupCount from '!!raw-loader!@examples/scala/keycloak/GroupCount.scala';
 import DepotSetup from '!!raw-loader!@examples/scala/keycloak/DepotSetup.scala';
+import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClient.scala';
 
 This page shows how an application manages Keycloak through its [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), for example to open accounts of new staff. The `keycloak-admin` module signs in as a client, keeps its access token fresh and gives each call a typed result. The models follow the Admin API of Keycloak 26.
 
@@ -57,6 +58,12 @@ The client signs in at the first call. One call renews the token while concurren
 <CodeBlock language="scala" title="DepotSetup.scala">{DepotSetup}</CodeBlock>
 
 `users.manage`, `groups.manage` and `roles.manage` turn fine-grained admin permissions on and off.
+
+## Clients and client scopes
+
+`realm.clients` creates, finds by `clientId`, changes and deletes clients, reads and regenerates the secret of a confidential client, gives its service account to grant roles, adds default and optional client scopes, and shows which mappers and claims its tokens get (`evaluateMappers`, `exampleAccessToken`). `realm.clientScopes` manages the scopes clients share and the scopes new clients get. `mappers` serves the protocol mappers of a client or a scope, and `scopeMappings` the roles a client or scope may put into tokens, with the same operations as the role mappings of users. Secrets, private keys and registration tokens are `Secret`, so they never show in logs:
+
+<CodeBlock language="scala" title="ReportingClient.scala">{ReportingClient}</CodeBlock>
 
 ## Errors
 

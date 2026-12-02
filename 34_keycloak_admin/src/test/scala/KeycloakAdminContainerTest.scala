@@ -7,16 +7,23 @@ import cats.syntax.all.*
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.admin.model.ClientChange
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.EventsConfig
+import dev.coilix.keycloak.admin.model.NewClient
+import dev.coilix.keycloak.admin.model.NewClientScope
 import dev.coilix.keycloak.admin.model.NewGroup
+import dev.coilix.keycloak.admin.model.NewInitialAccessToken
 import dev.coilix.keycloak.admin.model.NewRole
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
+import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.UserChange
 import munit.CatsEffectSuite
+import org.keycloak.OAuth2Constants
 import org.keycloak.admin.client.Keycloak
+import org.keycloak.admin.client.KeycloakBuilder
 import org.keycloak.representations.idm.ClientRepresentation
 import org.keycloak.representations.idm.RealmRepresentation
 import org.testcontainers.DockerClientFactory
@@ -154,6 +161,120 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
       } yield {
         assertEquals(logins.map(event => (event.`type`, event.userId, event.clientId)), List(("LOGIN", Some(id), Some("shop-ui"))))
         assert(admin.exists(_.resourcePath.contains(s"users/${id.value}")), admin.toString)
+      }
+    }
+  }
+
+  private def clientToken(clientId: String, secret: String): EitherIO[KeycloakError, String] =
+    EitherIO.liftF(
+      Resource
+        .fromAutoCloseable(
+          IO.blocking(
+            KeycloakBuilder
+              .builder()
+              .serverUrl(container.getAuthServerUrl)
+              .realm("shop")
+              .grantType(OAuth2Constants.CLIENT_CREDENTIALS)
+              .clientId(clientId)
+              .clientSecret(secret)
+              .build()
+          )
+        )
+        .use(client => IO.blocking(client.tokenManager.getAccessTokenString))
+    )
+
+  private def hardcoded(name: String, value: String): ProtocolMapper =
+    ProtocolMapper(
+      name           = name,
+      protocolMapper = "oidc-hardcoded-claim-mapper",
+      config         = Map("claim.name" -> name, "claim.value" -> value, "access.token.claim" -> "true", "jsonType.label" -> "String")
+    )
+
+  test("creates a confidential client, signs in with its regenerated secret and grants its service account a role") {
+    withShop { shop =>
+      val clients = shop.clients
+      for {
+        id        <- clients.create(NewClient(
+                       "billing",
+                       publicClient           = Some(false),
+                       serviceAccountsEnabled = Some(true),
+                       standardFlowEnabled    = Some(false),
+                       attributes             = Some(Map("tier" -> "gold"))
+                     ))
+        found     <- clients.find("billing")
+        _         <- clients.update(id, ClientChange(description = Some("Billing"), attributes = Some(Map("owner" -> "finance"))))
+        changed   <- clients.get(id)
+        first     <- clients.secret(id)
+        fresh     <- clients.regenerateSecret(id)
+        token     <- clientToken("billing", fresh.value.value)
+        account   <- clients.serviceAccount(id)
+        _         <- shop.roles.create(NewRole("biller"))
+        biller    <- shop.roles.get("biller")
+        _         <- shop.users.roles(account.id).grantRealm(List(biller))
+        effective <- shop.users.roles(account.id).effectiveRealmRoles()
+        _         <- clients.delete(id)
+        gone      <- EitherIO.liftF(clients.get(id).value)
+      } yield {
+        assertEquals(found.map(_.id), Some(id))
+        assertEquals((changed.description, changed.attributes.flatMap(_.get("owner"))), (Some("Billing"), Some("finance")))
+        assert(first.value != fresh.value, "the secret did not change")
+        assert(token.nonEmpty)
+        assertEquals(account.username, "service-account-billing")
+        assert(effective.exists(_.name == "biller"), effective.toString)
+        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+      }
+    }
+  }
+
+  test("puts the claims of a client scope mapper and a client mapper into an example access token") {
+    withShop { shop =>
+      val clients = shop.clients
+      for {
+        scope     <- shop.clientScopes.create(NewClientScope("plant", protocolMappers = List(hardcoded("plant", "7"))))
+        id        <- clients.create(NewClient("tracker", publicClient = Some(true)))
+        _         <- clients.addDefaultScope(id, scope)
+        defaults  <- clients.defaultScopes(id)
+        mapper    <- clients.mappers(id).create(hardcoded("dock", "3"))
+        _         <- clients.mappers(id).update(mapper, hardcoded("dock", "4"))
+        mappers   <- clients.mappers(id).list
+        evaluated <- clients.evaluateMappers(id)
+        user      <- shop.users.create(NewUser("jack"))
+        token     <- clients.exampleAccessToken(id, user.value)
+        _         <- shop.users.delete(user)
+        _         <- clients.delete(id)
+        _         <- shop.clientScopes.delete(scope)
+      } yield {
+        assert(defaults.exists(_.name == "plant"), defaults.map(_.name).toString)
+        assertEquals(mappers.map(m => (m.name, m.config.get("claim.value"))), List(("dock", Some("4"))))
+        assert(Set("plant", "dock").subsetOf(evaluated.map(_.mapperName).toSet), evaluated.toString)
+        assertEquals(
+          (token.hcursor.get[String]("plant").toOption, token.hcursor.get[String]("dock").toOption),
+          (Some("7"), Some("4"))
+        )
+      }
+    }
+  }
+
+  test("limits the roles in the tokens of a client to its scope mappings, and issues registration tokens and keys") {
+    withShop { shop =>
+      val clients = shop.clients
+      for {
+        id      <- clients.create(NewClient("kiosk", publicClient = Some(true), fullScopeAllowed = Some(false)))
+        _       <- shop.roles.create(NewRole("viewer"))
+        viewer  <- shop.roles.get("viewer")
+        _       <- clients.scopeMappings(id).grantRealm(List(viewer))
+        mapped  <- clients.scopeMappings(id).realmRoles
+        cert    <- clients.generateCertificate(id, "jwt.credential")
+        created <- clients.createInitialAccessToken(NewInitialAccessToken(expiration = 600, count = 2))
+        listed  <- clients.initialAccessTokens
+        _       <- clients.deleteInitialAccessToken(created.id)
+        after   <- clients.initialAccessTokens
+        _       <- clients.delete(id)
+      } yield {
+        assertEquals(mapped.map(_.name), List("viewer"))
+        assert(cert.certificate.isDefined && cert.privateKey.isDefined, cert.toString)
+        assert(created.token.isDefined && listed.exists(_.id == created.id), listed.toString)
+        assert(!after.exists(_.id == created.id), after.toString)
       }
     }
   }

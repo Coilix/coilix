@@ -31,6 +31,12 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   /** The groups of the realm. */
   def groups: GroupsApi = GroupsApi(client, path)
 
+  /** The clients of the realm. */
+  def clients: ClientsApi = ClientsApi(client, path)
+
+  /** The client scopes of the realm. */
+  def clientScopes: ClientScopesApi = ClientScopesApi(client, path)
+
   /** The realm roles. */
   def roles: RolesApi = RolesApi(client, path / "roles")
 

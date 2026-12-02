@@ -32,15 +32,19 @@ final case class NorthsideKeycloak(calls: Ref[IO, List[String]]) {
     val path = request.uri.path.renderString
     calls.update(_ :+ s"${request.method.name} $path") *>
       (path match {
-        case p if p.endsWith("/token")                              => text("""{"access_token":"t1","expires_in":300}""")
-        case "/admin/realms/northside/users"                        =>
+        case p if p.endsWith("/token")                               => text("""{"access_token":"t1","expires_in":300}""")
+        case "/admin/realms/northside/users"                         =>
           IO.pure(Response[IO](Status.Created).putHeaders(Location(base / "admin" / "realms" / "northside" / "users" / "u-42")))
-        case "/admin/realms/northside/roles/mechanic"               => text("""{"id":"r-mech","name":"mechanic"}""")
-        case "/admin/realms/northside/group-by-path/staff/mechanic" =>
+        case "/admin/realms/northside/roles/mechanic"                => text("""{"id":"r-mech","name":"mechanic"}""")
+        case "/admin/realms/northside/group-by-path/staff/mechanic"  =>
           text("""{"id":"g-mech","name":"mechanic","path":"/staff/mechanic"}""")
-        case "/admin/realms/northside/groups/g-mech/members"        =>
+        case "/admin/realms/northside/clients"                       =>
+          text("""[{"id":"c-board","clientId":"workshop-board"}]""")
+        case "/admin/realms/northside/clients/c-board/client-secret" =>
+          text("""{"type":"secret","value":"board-secret-2"}""")
+        case "/admin/realms/northside/groups/g-mech/members"         =>
           text("""[{"id":"u-2","username":"piotr"},{"id":"u-1","username":"anna"}]""")
-        case _                                                      => IO.pure(Response[IO](Status.NoContent))
+        case _                                                       => IO.pure(Response[IO](Status.NoContent))
       })
   }
 
