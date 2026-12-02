@@ -12,6 +12,7 @@ import dev.coilix.context.ApplicationContext
 import dev.coilix.context.ContextLifecycleListener
 import dev.coilix.context.ProxiedBean
 import dev.coilix.diagnostics.Health
+import dev.coilix.i18n.Translator
 import dev.coilix.security.AccessPolicy
 import dev.coilix.security.Authenticator
 import org.http4s.HttpApp
@@ -74,7 +75,11 @@ case class WebServer(
       endpoints,
       context.getBean[Authenticator],
       context.getBean[AccessPolicy],
-      ContextWebBeans(context, context.getBeansOfType[FallbackErrorConverter].headOption),
+      ContextWebBeans(
+        context,
+        context.getBeansOfType[FallbackErrorConverter].headOption,
+        context.getBeanOption[Translator].getOrElse(Translator.untranslated)
+      ),
       settings
     )
     endpoints.foreach(endpoint => log.info(s"Serving ${endpoint.route} by ${endpoint.api}.${endpoint.name}"))

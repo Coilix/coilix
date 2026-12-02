@@ -1,5 +1,8 @@
 package dev.coilix.keycloak.admin
 
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
+
 /**
  * Why an Admin API call failed. Each case has a message `code` with `arguments` for translation, as the errors of Coilix do,
  * and names the [[dev.coilix.keycloak.admin.AdminOperation]] instead of the path, so no value of the request is repeated.
@@ -12,7 +15,7 @@ package dev.coilix.keycloak.admin
  * }
  * ```
  */
-enum KeycloakError {
+enum KeycloakError extends Translatable {
 
   /** No answer came back: the connection failed or timed out. Repeating the call may succeed. */
   case Unreachable(operation: AdminOperation, reason: String)
@@ -50,52 +53,33 @@ enum KeycloakError {
   /** Keycloak created the resource but its id cannot be read from `Location`; the resource exists, so repeating fails. */
   case CreatedWithoutId(operation: AdminOperation, location: Option[String])
 
-  /** The key of the message, such as `keycloak.not-found`. */
-  def code: String =
-    this match {
-      case _: Unreachable      => "keycloak.unreachable"
-      case _: Rejected         => "keycloak.rejected"
-      case _: SignInRefused    => "keycloak.sign-in-refused"
-      case _: Unauthorized     => "keycloak.unauthorized"
-      case _: Forbidden        => "keycloak.forbidden"
-      case _: NotFound         => "keycloak.not-found"
-      case _: Conflict         => "keycloak.conflict"
-      case _: Invalid          => "keycloak.invalid"
-      case _: ServerFailure    => "keycloak.server-failure"
-      case _: UnexpectedStatus => "keycloak.unexpected-status"
-      case _: Unreadable       => "keycloak.unreadable"
-      case _: CreatedWithoutId => "keycloak.created-without-id"
-    }
+  /** The key of the message, such as `coilix.keycloak.not.found`. */
+  def code: String = text.key
 
-  /** The values of the message: the operation, the status and what Keycloak or the client said. */
-  def arguments: Map[String, String] =
-    this match {
-      case Unreachable(operation, reason)               => Map("operation" -> operation.toString, "reason" -> reason)
-      case Rejected(operation, reason)                  => Map("operation" -> operation.toString, "reason" -> reason)
-      case SignInRefused(client, status, problem)       =>
-        Map("client" -> client, "status" -> status.toString, "reason" -> problem.describe("refused"))
-      case Unauthorized(operation, problem)             => answered(operation, 401, problem)
-      case Forbidden(operation, problem)                => answered(operation, 403, problem)
-      case NotFound(operation, problem)                 => answered(operation, 404, problem)
-      case Conflict(operation, problem)                 => answered(operation, 409, problem)
-      case Invalid(operation, problem)                  => answered(operation, 400, problem)
-      case ServerFailure(operation, status, problem)    => answered(operation, status, problem)
-      case UnexpectedStatus(operation, status, problem) => answered(operation, status, problem)
-      case Unreadable(operation, reason)                => Map("operation" -> operation.toString, "reason" -> reason)
-      case CreatedWithoutId(operation, location)        => Map("operation" -> operation.toString, "location" -> location.getOrElse("none"))
-    }
+  /**
+   * The values of the message by the name of their placeholder: the `operation`, the `status` of an answer when the code does
+   * not tell it, and what Keycloak said as `problem` or what went wrong as `reason`.
+   */
+  def arguments: Map[String, String] = text.arguments
 
   /** The message in English, for logs. */
-  def message: String =
+  def message: String = text.default
+
+  /** The message of this error from [[dev.coilix.keycloak.admin.KeycloakMessages]]. */
+  override def text: Message =
     this match {
-      case Unreachable(operation, reason)        => s"Keycloak did not answer $operation: $reason"
-      case Rejected(operation, reason)           => s"$operation was not sent: $reason"
-      case SignInRefused(client, status, p)      => s"Keycloak refused to sign in client $client ($status): ${p.describe("refused")}"
-      case CreatedWithoutId(operation, location) =>
-        s"Keycloak created the resource of $operation but its id cannot be read from Location ${location.getOrElse("(none)")}"
-      case Unreadable(operation, reason)         => s"The answer to $operation cannot be read: $reason"
-      case _                                     =>
-        s"Keycloak answered ${arguments.getOrElse("operation", "")} with ${arguments.getOrElse("status", "")}: ${arguments.getOrElse("reason", "")}"
+      case error: Unreachable      => KeycloakMessages.unreachable(error)
+      case error: Rejected         => KeycloakMessages.rejected(error)
+      case error: SignInRefused    => KeycloakMessages.signInRefused(error)
+      case error: Unauthorized     => KeycloakMessages.unauthorized(error)
+      case error: Forbidden        => KeycloakMessages.forbidden(error)
+      case error: NotFound         => KeycloakMessages.notFound(error)
+      case error: Conflict         => KeycloakMessages.conflict(error)
+      case error: Invalid          => KeycloakMessages.invalid(error)
+      case error: ServerFailure    => KeycloakMessages.serverFailure(error)
+      case error: UnexpectedStatus => KeycloakMessages.unexpectedStatus(error)
+      case error: Unreadable       => KeycloakMessages.unreadable(error)
+      case error: CreatedWithoutId => KeycloakMessages.createdWithoutId(error)
     }
 
   /** Whether repeating the same call may succeed: the server failed or did not answer. */
@@ -107,7 +91,4 @@ enum KeycloakError {
 
   /** This error as an exception, for a caller that decides to fail instead of handling it. */
   def exception: KeycloakException = KeycloakException(this)
-
-  private def answered(operation: AdminOperation, status: Int, problem: KeycloakProblem): Map[String, String] =
-    Map("operation" -> operation.toString, "status" -> status.toString, "reason" -> problem.describe(s"status $status"))
 }

@@ -42,8 +42,11 @@ case class WebRouter(
     matching.find(_._1.method == request.method) match {
       case Some((endpoint, values))  => called(endpoint, values, request, requestId).handleErrorWith(failed(request, requestId, _))
       case None if matching.nonEmpty =>
-        IO.pure(notAllowed(request).response(requestId).withHeader("Allow", matching.map(_._1.method.name).distinct.mkString(", ")))
-      case None                      => IO.pure(HttpProblem.notFound(request.path).response(requestId))
+        IO.pure(answer(HttpProblem.methodNotAllowed(request.method.name, request.path), request, requestId).withHeader(
+          "Allow",
+          matching.map(_._1.method.name).distinct.mkString(", ")
+        ))
+      case None                      => IO.pure(answer(HttpProblem.notFound(request.path), request, requestId))
     }
   }
 
@@ -57,11 +60,11 @@ case class WebRouter(
     error match {
       case AuthenticationError.Unavailable(_) =>
         logF.warn(s"Could not check credentials of ${request.method.name} ${request.path}: ${error.message}").as(
-          HttpProblem.authenticationUnavailable.response(requestId)
+          answer(HttpProblem.authenticationUnavailable, request, requestId)
         )
       case _                                  =>
         logF.info(s"Refused credentials of ${request.method.name} ${request.path}: ${error.message}").as(
-          HttpProblem.unauthenticated.response(requestId)
+          answer(HttpProblem.unauthenticated, request, requestId)
         )
     }
 
@@ -74,17 +77,17 @@ case class WebRouter(
     policy.decide(endpoint.rule, context.principal, context.access).flatMap {
       case AccessDecision.Granted                       =>
         withBody(request, context)(body => endpoint.handle(EndpointCall(request, body, values, context, beans)))
-      case AccessDecision.Unauthenticated               => IO.pure(HttpProblem.unauthenticated.response(context.requestId))
+      case AccessDecision.Unauthenticated               => IO.pure(answered(HttpProblem.unauthenticated, context))
       case AccessDecision.Forbidden(roles, permissions) =>
         logF.info(
           s"Forbade ${endpoint.route} without roles ${roles.map(_.name).mkString(", ")} or permissions ${permissions.mkString(", ")}"
         )
-          .as(HttpProblem.forbidden.response(context.requestId))
+          .as(answered(HttpProblem.forbidden, context))
     }
 
   private def withBody(request: HttpRequest, context: RequestContext)(answer: Array[Byte] => IO[HttpResponse]): IO[HttpResponse] =
     request.body.take(settings.maxBodySize.toLong + 1).compile.to(Array).flatMap { bytes =>
-      if (bytes.length > settings.maxBodySize) IO.pure(tooLarge.response(context.requestId)) else answer(bytes)
+      if (bytes.length > settings.maxBodySize) IO.pure(answered(HttpProblem.bodyTooLarge(settings), context)) else answer(bytes)
     }
 
   private def authenticated(request: HttpRequest): EitherIO[AuthenticationError, Option[Principal]] =
@@ -97,13 +100,12 @@ case class WebRouter(
 
   private def failed(request: HttpRequest, requestId: String, error: Throwable): IO[HttpResponse] =
     logF.error(s"${request.method.name} ${request.path} failed (errorId $requestId)", error).as(
-      (if (settings.includeDetails) HttpProblem.internal.copy(message = s"${error.getClass.getName}: ${error.getMessage}")
-       else HttpProblem.internal).response(requestId)
+      answer(if (settings.includeDetails) HttpProblem.failure(error) else HttpProblem.internal, request, requestId)
     )
 
-  private def notAllowed(request: HttpRequest): HttpProblem =
-    HttpProblem(Status.MethodNotAllowed, "web.method-not-allowed", s"${request.path} does not allow ${request.method.name}")
+  private def answer(problem: HttpProblem, request: HttpRequest, requestId: String): HttpResponse =
+    answered(problem, RequestContext.of(requestId, None, request))
 
-  private val tooLarge: HttpProblem =
-    HttpProblem(Status.PayloadTooLarge, "web.body-too-large", s"The body is larger than ${settings.maxBodySize} bytes")
+  private def answered(problem: HttpProblem, context: RequestContext): HttpResponse =
+    problem.response(context.requestId, beans.translator, context.languages)
 }

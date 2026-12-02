@@ -48,11 +48,13 @@ Trait się nie kompiluje, gdy parametr nie ma źródła albo dekodera, zmienna �
 
 Ciało zapisuje podany `BodyWriter`, który istnieje dla tekstu i bajtów; z modułem `web-circe` typy z uchwytem JSON są zapisywane jako JSON (zob. [JSON](json.mdx)).
 
-Błąd ma format Problem Details (RFC 9457) jako `application/problem+json`, ze stałym `code`, angielskim `detail`, jego `arguments` i `errorId` żądania. Typ błędu, który rozszerza `HttpError`, zna swój problem:
+Błąd ma format Problem Details (RFC 9457) jako `application/problem+json`, ze stałym `code`, `detail`, jego `arguments` i `errorId` żądania. Typ błędu, który rozszerza `HttpError`, zna swój problem:
 
 <CodeBlock language="scala" title="OrderError.scala">{OrderError}</CodeBlock>
 
 Błąd domenowy, który nie wie nic o HTTP, zamienia na problem bean `HttpErrorConverter`, wskazany przez `@ErrorConverter[Konwerter]` nad metodą albo traitem. Najpierw pytany jest konwerter metody, potem traitu, potem problem `HttpError`, a na końcu bean `FallbackErrorConverter` aplikacji. Typ błędu bez konwertera i bez `HttpError` się nie kompiluje, a błąd, którego nic nie obsłuży w runtime, daje `500`.
+
+`code` to klucz tekstu w [plikach komunikatów](translations.mdx): z modułem `i18n` `detail` i komunikaty naruszeń są w języku z nagłówka `Accept-Language` albo podmiotu, a `Content-Language` go podaje. Problem utworzony przez `HttpProblem.of(status, komunikat)` bierze klucz, argumenty i tekst angielski komunikatu z katalogu. Problemy samego Coilix mają klucze pod `coilix.web`, np. `coilix.web.not.found`, z polskimi tekstami.
 
 Awaria metody też daje `500` z `errorId`, który ma wpis w logu z tą awarią. Klasa i komunikat awarii trafiają do odpowiedzi tylko z `coilix.web.errors.include-details: true`, na potrzeby developmentu.
 

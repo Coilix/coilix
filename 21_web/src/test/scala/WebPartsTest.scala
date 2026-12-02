@@ -1,10 +1,14 @@
 package dev.coilix.web
 
 import com.typesafe.config.ConfigFactory
+import dev.coilix.common.validation.Violation
 import dev.coilix.config.Environment
 import dev.coilix.config.TypesafeConfigTree
+import dev.coilix.i18n.BundleTranslator
+import dev.coilix.i18n.MessageBundle
 import dev.coilix.security.Principal
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import munit.CatsEffectSuite
 import scala.concurrent.duration.DurationInt
 
@@ -38,6 +42,38 @@ final class WebPartsTest extends CatsEffectSuite {
         )
       }
   }
+
+  test("writes a problem and its violations in the language of the reader that the translator knows") {
+    val polish     = Locale.forLanguageTag("pl")
+    val translator = BundleTranslator(
+      Locale.ENGLISH,
+      List(Locale.ENGLISH, polish),
+      Map(
+        polish -> MessageBundle(
+          Map("coilix.web.validation" -> "Żądanie łamie swoje reguły", "note.blank" -> "Notatka {field} jest pusta")
+        )
+      )
+    )
+    val problem    =
+      HttpProblem.invalid(List(Violation("note.blank", "The note is blank", List("field" -> "note"), Some("note"))))
+    for {
+      inPolish  <- textOf(problem.response("req-8", translator, List("de", "pl-PL")))
+      inEnglish <- textOf(problem.response("req-9", translator, List("de")))
+    } yield {
+      assertEquals(
+        inPolish,
+        (
+          Some("pl"),
+          """{"type":"about:blank","status":400,"code":"coilix.web.validation","detail":"Żądanie łamie swoje reguły","errorId":"req-8","arguments":{},"violations":[{"code":"note.blank","message":"Notatka note jest pusta","path":"note","arguments":{"field":"note"}}]}"""
+        )
+      )
+      assertEquals(inEnglish._1, Some("en"))
+      assert(inEnglish._2.contains("\"detail\":\"The request breaks its rules\""), inEnglish._2)
+    }
+  }
+
+  private def textOf(response: HttpResponse) =
+    response.body.compile.to(Array).map(bytes => (response.header("content-language"), String(bytes, StandardCharsets.UTF_8)))
 
   test("decodes parameters and refuses values of another kind") {
     val plates = ParamDecoder[String].map(_.toUpperCase)

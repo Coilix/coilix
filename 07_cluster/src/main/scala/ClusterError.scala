@@ -1,12 +1,14 @@
 package dev.coilix.cluster
 
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
 import scala.concurrent.duration.FiniteDuration
 
 /**
  * Why a call to another replica gave no response. In a cluster a partial failure is normal, so the
  * [[dev.coilix.cluster.ClusterClient]] returns these as values: the caller decides whether to retry, skip the replica or fail.
  */
-enum ClusterError {
+enum ClusterError extends Translatable {
 
   /**
    * The replica cannot be reached, for example because it is not running or has not started yet.
@@ -65,13 +67,16 @@ enum ClusterError {
   /** The replica the call went to. */
   def member: Member
 
-  /** A description for logs. */
-  def message: String =
+  /** The message of this error from [[dev.coilix.cluster.ClusterMessages]]; its English text is the [[message]]. */
+  override def text: Message =
     this match {
-      case Unreachable(member, reason)              => s"Replica ${member.index} cannot be reached: $reason"
-      case Timeout(member, after)                   => s"Replica ${member.index} did not answer within $after"
-      case NoHandler(member, endpoint)              => s"Replica ${member.index} has no handler of $endpoint"
-      case HandlerFailed(member, endpoint, failure) => s"The handler of $endpoint on replica ${member.index} failed: $failure"
-      case InvalidMessage(member, endpoint, reason) => s"A message of $endpoint with replica ${member.index} is invalid: $reason"
+      case error: Unreachable    => ClusterMessages.unreachable(error)
+      case error: Timeout        => ClusterMessages.timeout(error)
+      case error: NoHandler      => ClusterMessages.noHandler(error)
+      case error: HandlerFailed  => ClusterMessages.handlerFailed(error)
+      case error: InvalidMessage => ClusterMessages.invalidMessage(error)
     }
+
+  /** The description of this error: the English text of its message. */
+  def message: String = text.default
 }

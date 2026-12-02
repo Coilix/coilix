@@ -155,6 +155,7 @@ lazy val coreModules: Seq[Project] =
     diagnostics,
     cache,
     security,
+    i18n,
     boot,
     testkit
   )
@@ -194,7 +195,7 @@ lazy val config = slf4sModule("config", "04_config", "dev.coilix.config")
   .settings(coreGroup)
   .settings(
     description := "Configuration loading, binding and component overrides for Coilix",
-    libraryDependencies ++= Seq(Dependencies.typesafeConfig, Dependencies.snakeyamlEngine)
+    libraryDependencies ++= Seq(Dependencies.typesafeConfig, Dependencies.snakeyamlEngine, Dependencies.munitCatsEffect % Test)
   )
 
 lazy val context = slf4sModule("context", "05_context", "dev.coilix.context")
@@ -266,7 +267,7 @@ lazy val data = slf4sModule("data", "20_data", "dev.coilix.data")
   .settings(description := "Database support for Coilix")
 
 lazy val web = slf4sModule("web", "21_web", "dev.coilix.web")
-  .dependsOn(concurrency, diagnostics, security, testkit % Test)
+  .dependsOn(concurrency, diagnostics, security, i18n, testkit % Test)
   .settings(featureGroup("web"))
   .settings(
     description              :=
@@ -385,6 +386,16 @@ lazy val security = slf4sModule("security", "11_security", "dev.coilix.security"
     libraryDependencies += Dependencies.munitCatsEffect % Test
   )
 
+lazy val i18n = slf4sModule("i18n", "12_i18n", "dev.coilix.i18n")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(concurrency)
+  .settings(coreGroup)
+  .settings(
+    description                                        :=
+      "Translations of Coilix: messages with a key and arguments shown in the languages of the application from message files on the classpath",
+    libraryDependencies += Dependencies.munitCatsEffect % Test
+  )
+
 lazy val boot = slf4sModule("boot", "15_boot", "dev.coilix.boot")
   .dependsOn(context, concurrency, applicationEvents, diagnostics)
   .settings(coreGroup)
@@ -409,6 +420,7 @@ lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
     cluster,
     cache,
     security,
+    i18n,
     web,
     processing,
     logging,
@@ -454,6 +466,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     cluster,
     cache,
     security,
+    i18n,
     web,
     processing,
     logging,
@@ -492,6 +505,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (diagnostics / Compile / tastyFiles).value,
         (cache / Compile / tastyFiles).value,
         (security / Compile / tastyFiles).value,
+        (i18n / Compile / tastyFiles).value,
         (boot / Compile / tastyFiles).value,
         (testkit / Compile / tastyFiles).value,
         (web / Compile / tastyFiles).value,
@@ -530,6 +544,7 @@ lazy val modules: Seq[ProjectReference] =
     diagnostics,
     cache,
     security,
+    i18n,
     data,
     web,
     processingAnnotations,
@@ -570,4 +585,20 @@ addCommandAlias(
 addCommandAlias(
   "testCoverage",
   "; clean ; coverage ; testFull ; coverageAggregate ; coverageOff"
+)
+
+// Writes the message files of the modules and the demo from their message catalogs (MessageFilesGenerator).
+addCommandAlias(
+  "generateMessages",
+  " ; common/runMain dev.coilix.common.i18n.MessageFilesGenerator 01_common/src/main/resources coilix/messages pl" +
+    " ; config/runMain dev.coilix.common.i18n.MessageFilesGenerator 04_config/src/main/resources coilix/messages pl" +
+    " ; context/runMain dev.coilix.common.i18n.MessageFilesGenerator 05_context/src/main/resources coilix/messages pl" +
+    " ; cluster/runMain dev.coilix.common.i18n.MessageFilesGenerator 07_cluster/src/main/resources coilix/messages pl" +
+    " ; events/runMain dev.coilix.common.i18n.MessageFilesGenerator 08_events/src/main/resources coilix/messages pl" +
+    " ; security/runMain dev.coilix.common.i18n.MessageFilesGenerator 11_security/src/main/resources coilix/messages pl" +
+    " ; boot/runMain dev.coilix.common.i18n.MessageFilesGenerator 15_boot/src/main/resources coilix/messages pl" +
+    " ; processing/runMain dev.coilix.common.i18n.MessageFilesGenerator 27_processing/src/main/resources coilix/messages pl" +
+    " ; web/runMain dev.coilix.common.i18n.MessageFilesGenerator 21_web/src/main/resources coilix/messages pl" +
+    " ; keycloak-admin/runMain dev.coilix.common.i18n.MessageFilesGenerator 34_keycloak_admin/src/main/resources coilix/messages pl" +
+    " ; demo/runMain dev.coilix.common.i18n.MessageFilesGenerator 90_demo/src/main/resources messages pl en"
 )

@@ -156,7 +156,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         )
         assert(keys.active.contains("RS256") && keys.keys.exists(key => keys.active.get("RS256").contains(key.kid)), keys.toString)
         assertEquals((events.eventsEnabled, events.enabledEventTypes, events.adminEventsEnabled), (true, List("LOGIN"), true))
-        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(gone.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }
   }
@@ -192,7 +192,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals(members.map(_.username), List("hank"))
         assert(effective.exists(_.name == "stocker"), effective.toString)
         assertEquals(defaults.map(_.path), List(Some("/staff")))
-        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(gone.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }
   }
@@ -276,7 +276,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assert(token.nonEmpty)
         assertEquals(account.username, "service-account-billing")
         assert(effective.exists(_.name == "biller"), effective.toString)
-        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(gone.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }
   }
@@ -372,7 +372,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assert(types.contains("oidc-user-attribute-idp-mapper"), types.keys.toString)
         assertEquals(mappers.map(m => (m.id, m.config.get("claim"))), List((Some(mapper), Some("dept"))))
         assertEquals(listed.map(_.alias), List("corp"))
-        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(gone.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }
   }
@@ -719,7 +719,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals((byPath.id, inGroup.map(_.id), groupsOf.map(_.name)), (backend, List(ann), List("backend")))
         assertEquals((roles.map(_.name), realmWide), (List("acme-engineer"), Nil))
         assertEquals(unlinked, Nil)
-        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(gone.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }
   }
@@ -750,7 +750,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         )
         assertEquals(left, Nil)
         assert(toCarl.nonEmpty, "no invitation e-mail to Carl")
-        assertEquals(taken.left.map(_.code), Left("keycloak.conflict"))
+        assertEquals(taken.left.map(_.code), Left("coilix.keycloak.conflict"))
       }
     }
   }
@@ -785,7 +785,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals(changed, "Zaloguj")
         assertEquals(texts, Map("doLogIn" -> "Zaloguj"))
         assertEquals(locales, List("pl"))
-        assertEquals(missing.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(missing.left.map(_.code), Left("coilix.keycloak.not.found"))
         assertEquals(profiles.profiles.map(_.name), List("strict"))
         assert(profiles.globalProfiles.exists(_.name == "fapi-1-baseline"), "no global profiles")
         assertEquals(read.policies.map(found => (found.name, found.profiles)), List(("public-pkce", List("strict"))))
@@ -812,7 +812,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals((added.added, added.skipped), (2, 0))
         assertEquals(added.results.map(_.action).toSet, Set(ImportAction.Added))
         assertEquals((skipped.added, skipped.skipped), (0, 2))
-        assertEquals(refused.left.map(_.code), Left("keycloak.conflict"))
+        assertEquals(refused.left.map(_.code), Left("coilix.keycloak.conflict"))
         assert(exported.hcursor.downField("groups").values.exists(_.nonEmpty), "no groups in the export")
       }
     }
@@ -938,8 +938,8 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         )
         assert(scheduled.flatMap(_.steps).forall(_.scheduledAt.isDefined), s"no schedule in $scheduled")
         assertEquals(stopped, Nil)
-        assertEquals(refused.left.map(_.code), Left("keycloak.invalid"))
-        assertEquals(missing.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(refused.left.map(_.code), Left("coilix.keycloak.invalid"))
+        assertEquals(missing.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }
   }
@@ -968,7 +968,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assert(changed.userProfileMetadata.exists(_.attributes.exists(_.name == "email")), changed.toString)
         assertEquals(count, 1)
         assertEquals(creds.map(_.`type`), List("password"))
-        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(gone.left.map(_.code), Left("coilix.keycloak.not.found"))
       }
     }
   }
@@ -981,7 +981,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         invalid   <- EitherT.liftF(shop.users.create(NewUser("carl", email = Some("not-an-email"))).value)
         _         <- shop.users.delete(id)
       } yield {
-        assertEquals(duplicate.left.map(_.code), Left("keycloak.conflict"))
+        assertEquals(duplicate.left.map(_.code), Left("coilix.keycloak.conflict"))
         invalid match {
           case Left(KeycloakError.Invalid(_, problem)) =>
             assert(problem.fields.exists(_.field == "email") || problem.message.isDefined, problem.toString)

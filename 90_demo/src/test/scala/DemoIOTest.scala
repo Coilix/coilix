@@ -241,9 +241,12 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         jobs    <- client.get("/service-board/jobs", ann)
         denied  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", ann)
         closed  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20oil/close", "", bob)
-        unknown <- client.post("/service-board/jobs/nothing/close", "", bob)
+        unknown <- client.post("/service-board/jobs/nothing/close", "", bob, "Accept-Language" -> "pl")
         after   <- client.get("/service-board/jobs", bob)
+        polish  <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "pl-PL,pl;q=0.9")
+        english <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "de, en;q=0.5")
       } yield {
+        assertEquals((polish.body, english.body), ("1 otwarte zlecenie", "1 open job"))
         assertEquals((hours.status, hours.body), (Status.Ok, "Mon-Fri 7:00-18:00"))
         assertEquals(
           (nobody.status, refused.status, denied.status, closed.status, unknown.status),
@@ -254,7 +257,9 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
           List("Open jobs for ann:", "WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 oil")
         )
         assertEquals(after.body.linesIterator.toList, List("Open jobs for bob:", "WVWZZZ1KZ6W000001 brakes"))
-        assert(unknown.body.contains("\"code\":\"service-job.unknown\""), unknown.body)
+        assert(unknown.body.contains("\"code\":\"workshop.unknown.job\""), unknown.body)
+        assert(unknown.body.contains("\"detail\":\"Brak otwartego zlecenia nothing\""), unknown.body)
+        assertEquals(unknown.header("content-language"), Some("pl"))
       }
     }
   }

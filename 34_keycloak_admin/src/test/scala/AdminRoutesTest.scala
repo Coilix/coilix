@@ -1990,8 +1990,8 @@ final class AdminRoutesTest extends CatsEffectSuite {
     )
       .map { (result, recorded) =>
         assertEquals(
-          result.left.map(error => (error.code, error.arguments("reason"))),
-          Left("keycloak.not-found" -> "Could not find role")
+          result.left.map(error => (error.code, error.arguments("problem"))),
+          Left("coilix.keycloak.not.found" -> "Could not find role")
         )
         assertEquals(recorded.map(_.path.split('/').last), List("clerk", "manager"))
       }
@@ -2005,7 +2005,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
       .map(result =>
         assertEquals(
           result.left.map { case failure: KeycloakException => failure.error.code; case other => other.toString },
-          Left("keycloak.forbidden")
+          Left("coilix.keycloak.forbidden")
         )
       )
   }

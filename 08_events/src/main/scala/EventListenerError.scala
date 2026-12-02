@@ -1,6 +1,8 @@
 package dev.coilix.events
 
 import dev.coilix.common.GenericType
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
 
 /**
  * A predictable reason why a bean cannot receive events, returned when the event bus looks for the listeners of a bean.
@@ -8,7 +10,7 @@ import dev.coilix.common.GenericType
  * The event bus is the top layer of this check: it fails the start of the context with the
  * [[dev.coilix.events.EventListenerError.exception]] of the first error.
  */
-enum EventListenerError {
+enum EventListenerError extends Translatable {
 
   /**
    * Several `@EventListener` methods of a bean have the same name.
@@ -50,25 +52,20 @@ enum EventListenerError {
    */
   case UnknownEventType(listener: String, eventType: GenericType)
 
-  /** The description of this error. */
-  def message: String =
+  /** The message of this error from [[dev.coilix.events.EventMessages]]; its English text is the [[message]]. */
+  override def text: Message =
     this match {
-      case OverloadedMethod(beanName, method)       => overloaded(beanName, method)
-      case InvalidMethod(beanName, method, problem) => s"${EventListenerError.methodLabel(beanName, method)} $problem"
-      case UndeclaredEventType(beanName)            => s"${EventListenerError.traitLabel(beanName)} does not declare the type of its events"
-      case UnknownEventType(listener, eventType)    => unknownType(listener, eventType)
+      case error: OverloadedMethod    => EventMessages.overloadedMethod(error)
+      case error: InvalidMethod       => EventMessages.invalidMethod(error)
+      case error: UndeclaredEventType => EventMessages.undeclaredEventType(error)
+      case error: UnknownEventType    => EventMessages.unknownEventType(error)
     }
+
+  /** The description of this error: the English text of its message. */
+  def message: String = text.default
 
   /** The exception that reports this error to code that throws. */
   def exception: InvalidEventListenerException = InvalidEventListenerException(message)
-
-  private def overloaded(beanName: String, method: String): String =
-    s"@EventListener methods of bean '$beanName' are overloaded as $method. Give each listener method its own name, " +
-      "because the name identifies the listener in logs and in the configuration"
-
-  private def unknownType(listener: String, eventType: GenericType): String =
-    s"$listener receives events of type $eventType, which is not known at runtime. Use a concrete event type, for example " +
-      "by extending ApplicationEventListener with a type argument in a class instead of a lambda"
 }
 
 /** Descriptions of listeners used in the messages of [[dev.coilix.events.EventListenerError]]. */

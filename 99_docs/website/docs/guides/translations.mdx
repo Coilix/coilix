@@ -1,0 +1,108 @@
+---
+id: translations
+title: Translations
+description: Define messages in the code, generate their message files and show them in the language of the reader, with plural forms and named arguments.
+sidebar_position: 23
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Pickup from '!!raw-loader!@examples/scala/translations/Pickup.scala';
+import GarageMessages from '!!raw-loader!@examples/scala/translations/GarageMessages.scala';
+import PickupNotice from '!!raw-loader!@examples/scala/translations/PickupNotice.scala';
+import PickupNoticeTest from '!!raw-loader!@examples/test/translations/PickupNoticeTest.scala';
+import GarageMessagesTest from '!!raw-loader!@examples/test/translations/GarageMessagesTest.scala';
+import TranslationsYaml from '!!raw-loader!@examples/resources/guides/translations/application.yaml';
+import MessagesPl from '!!raw-loader!@examples/resources/garage/messages_pl.properties';
+import MessagesEn from '!!raw-loader!@examples/resources/garage/messages_en.properties';
+
+This page shows how to show texts in the language of the person who reads them. The code defines each message once, with its English text, in a message catalog. A generator writes the message files of each language from the catalogs, a translator fills them in, and a test fails when the files no longer match the code. At runtime the `i18n` module of the core shows a `Message` (a key, named arguments and the English text) in the reader's language.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-i18n" % "<version>"
+```
+
+Catalogs, `Message`, the generator and the check of the files are in `coilix-common`, so any library can define messages without depending on the module.
+
+## Define the messages
+
+A message catalog is an object that extends `MessageCatalog` with the prefix of its keys. Its `val`s are the messages:
+
+<CodeBlock language="scala" title="Pickup.scala">{Pickup}</CodeBlock>
+
+<CodeBlock language="scala" title="GarageMessages.scala">{GarageMessages}</CodeBlock>
+
+- `MessageText("...")` is a message without values.
+- `MessageTemplate[T]("...")(functions)` is a message with a `%s` for each value, read from an input of type `T` by the function at the same position. Each placeholder is named after the field its function reads: `_.plate` gives `{plate}` and `_.count.toString` gives `{count}`. A function that reads no field, such as `_.toString` or `_._1`, gives the position, such as `{0}`.
+- `Violation` and `ViolationTemplate` of the validation are messages too, with the same rules.
+
+The key is the prefix and the name of the `val` in words separated by dots, here `garage.pickup.ready`. The compiler refuses a template whose number of `%s` differs from the number of functions, a template with another format specifier, two different functions that read the same field, and a message that is not assigned directly to a `val`.
+
+The catalogs of a module are listed by their full names, one in each line, in `src/main/resources/META-INF/coilix/message-catalogs`:
+
+```text
+com.example.translations.GarageMessages
+```
+
+## Generate the message files
+
+`MessageFilesGenerator` writes the file of each language from the catalogs listed in a resources directory, with the base name of the files:
+
+```bash
+sbt "garage/runMain dev.coilix.common.i18n.MessageFilesGenerator garage/src/main/resources garage/messages pl en"
+```
+
+Each message gets its English text as a comment and a line to translate. A message whose arguments include `count` gets a line for each plural form of the language, with the names of the Unicode CLDR: `one`, `few`, `many` and `other`. The generator keeps the texts already translated, adds empty lines for new messages and leaves out the keys no longer in the code, so it can run after every change of the messages:
+
+<CodeBlock language="properties" title="garage/messages_pl.properties">{MessagesPl}</CodeBlock>
+
+<CodeBlock language="properties" title="garage/messages_en.properties">{MessagesEn}</CodeBlock>
+
+A message file is a `.properties` file in UTF-8, named after its base name and language: `garage/messages_pl.properties`, `garage/messages_pt_BR.properties`. Coilix knows the plural rules of English and other languages with one and other forms, Polish, Czech, Slovak, Russian, Ukrainian, Belarusian, Croatian, Serbian, Bosnian, French, Portuguese, and the languages without plural forms such as Chinese and Japanese.
+
+## Check the files in a test
+
+`MessageFilesCheck.problems` compares the files of the module of a catalog with the messages of all catalogs of that module:
+
+<CodeBlock language="scala" title="GarageMessagesTest.scala">{GarageMessagesTest}</CodeBlock>
+
+The test fails with one line for each problem: a key of the code missing from a file, a key of a file no longer in the code, an English text changed in the code since the file was generated, a text not translated yet, a placeholder that is not an argument of its message, and a catalog not listed in `message-catalogs`. The first three are fixed by running the generator, the others by the translator. Coilix checks its own files this way.
+
+## Languages
+
+The configuration lists the languages and the base names of the message files:
+
+<CodeBlock language="yaml" title="application.yaml">{TranslationsYaml}</CodeBlock>
+
+| Key | Default | Meaning |
+|---|---|---|
+| `default-locale` | `en` | the language when the reader's language is not known or not supported |
+| `locales` | none | the other supported languages, as language tags such as `pl` or `pt-BR` |
+| `bundles` | `[messages]` | the base names of the message files; a later one replaces the texts of an earlier one |
+
+All files of a base name are read, from every jar, once at startup. A file without a language, such as `garage/messages.properties`, holds texts for any language.
+
+## Translate a message
+
+The `translator` bean shows a message in a language. `localeOf` chooses the supported language that suits an `Accept-Language` header best:
+
+<CodeBlock language="scala" title="PickupNotice.scala">{PickupNotice}</CodeBlock>
+
+When the language has no text for the key, the translator tries the language without its country (`pl` for `pl-PL`), then the default language, then the file without a language, and last shows the English text of the message. A message that no file knows therefore still reads well, in English.
+
+With a `given Translator` in scope, `message.in(locale)` is the short form of `translator.translate(message, locale)`.
+
+## Messages of Coilix
+
+The errors of Coilix, such as `ConfigError`, `ContextError`, `StartupError`, `ProcessorError` and `KeycloakError`, are `Translatable`: their `text` is a `Message` from a catalog of their module, with a key under `coilix.`, such as `coilix.config.missing`, and arguments named after the fields of the error, such as `path` and `target`. The problems of [HTTP endpoints](http-endpoints.mdx) are translated by the language of the request. An error of the application can be `Translatable` in the same way, so any code that shows errors translates it without knowing its type.
+
+Each module of Coilix brings Polish texts for its messages in its `coilix/messages_pl.properties`. The files of a later base name in `bundles` replace texts of earlier ones, so a file such as `overrides_pl.properties` with `bundles: [messages, overrides]` changes a text of Coilix without any code. Keep such lines out of the generated files, because the generator leaves out keys that are not in the catalogs of the module.
+
+A bean of type `Translator` replaces the translator of the module, for example one that reads texts from a database.
+
+## Test the texts
+
+`BundleTranslator.load` reads the message files without a context, so a test checks the texts of each language directly:
+
+<CodeBlock language="scala" title="PickupNoticeTest.scala">{PickupNoticeTest}</CodeBlock>

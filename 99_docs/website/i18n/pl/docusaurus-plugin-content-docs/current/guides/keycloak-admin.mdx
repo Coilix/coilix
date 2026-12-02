@@ -111,14 +111,14 @@ Klient z `authorizationServicesEnabled` jest serwerem zasobów, a `realm.clients
 
 | Przypadek | Kiedy | Kod |
 |---|---|---|
-| `Unreachable` | brak odpowiedzi: błąd połączenia albo przekroczony czas | `keycloak.unreachable` |
-| `Rejected` | klient odmówił wysłania, np. dla wartości `..` w ścieżce | `keycloak.rejected` |
-| `SignInRefused` | endpoint tokenów odrzucił klienta | `keycloak.sign-in-refused` |
-| `Unauthorized`, `Forbidden` | `401` po jednym ponowieniu, `403` | `keycloak.unauthorized`, `keycloak.forbidden` |
-| `NotFound`, `Conflict`, `Invalid` | `404`, `409`, `400` z odrzuconymi polami | `keycloak.not-found`, `keycloak.conflict`, `keycloak.invalid` |
-| `ServerFailure`, `UnexpectedStatus` | `5xx`, inny status | `keycloak.server-failure`, `keycloak.unexpected-status` |
-| `Unreadable` | udana odpowiedź o złym kształcie | `keycloak.unreadable` |
-| `CreatedWithoutId` | utworzony zasób bez czytelnego identyfikatora | `keycloak.created-without-id` |
+| `Unreachable` | brak odpowiedzi: błąd połączenia albo przekroczony czas | `coilix.keycloak.unreachable` |
+| `Rejected` | klient odmówił wysłania, np. dla wartości `..` w ścieżce | `coilix.keycloak.rejected` |
+| `SignInRefused` | endpoint tokenów odrzucił klienta | `coilix.keycloak.sign.in.refused` |
+| `Unauthorized`, `Forbidden` | `401` po jednym ponowieniu, `403` | `coilix.keycloak.unauthorized`, `coilix.keycloak.forbidden` |
+| `NotFound`, `Conflict`, `Invalid` | `404`, `409`, `400` z odrzuconymi polami | `coilix.keycloak.not.found`, `coilix.keycloak.conflict`, `coilix.keycloak.invalid` |
+| `ServerFailure`, `UnexpectedStatus` | `5xx`, inny status | `coilix.keycloak.server.failure`, `coilix.keycloak.unexpected.status` |
+| `Unreadable` | udana odpowiedź o złym kształcie | `coilix.keycloak.unreadable` |
+| `CreatedWithoutId` | utworzony zasób bez czytelnego identyfikatora | `coilix.keycloak.created.without.id` |
 
 Każdy błąd ma `code` i `arguments` do tłumaczenia i nazywa operację jej szablonem, np. `GET /admin/realms/{realm}/users/{user-id}`, więc ani błędy, ani logi nie powtarzają nazwy użytkownika czy e-maila. To, co powiedział Keycloak, przychodzi jako `KeycloakProblem` z komunikatem i odrzuconymi polami; surowe ciało nigdy nie jest zachowywane, a formularz i odpowiedź endpointu tokenów nie trafiają do błędu ani logu. `retryable` jest prawdą dla `Unreachable` i `ServerFailure`, a `exception` zamienia błąd w wyjątek, gdy wołający zdecyduje się przerwać.
 

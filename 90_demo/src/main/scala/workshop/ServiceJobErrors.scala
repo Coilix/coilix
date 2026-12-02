@@ -11,7 +11,6 @@ import dev.coilix.web.Status
 final class ServiceJobErrors extends HttpErrorConverter[ServiceJobError] {
   override def convert(error: ServiceJobError): Option[HttpProblem] =
     error match {
-      case ServiceJobError.Unknown(job) =>
-        Some(HttpProblem(Status.NotFound, "service-job.unknown", s"No open job $job", Map("job" -> job)))
+      case unknown: ServiceJobError.Unknown => Some(HttpProblem.of(Status.NotFound, WorkshopMessages.unknownJob(unknown)))
     }
 }
