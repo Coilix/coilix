@@ -11,6 +11,7 @@ import StaffOnboarding from '!!raw-loader!@examples/scala/keycloak/StaffOnboardi
 import GroupCount from '!!raw-loader!@examples/scala/keycloak/GroupCount.scala';
 import DepotSetup from '!!raw-loader!@examples/scala/keycloak/DepotSetup.scala';
 import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClient.scala';
+import CorporateSignIn from '!!raw-loader!@examples/scala/keycloak/CorporateSignIn.scala';
 
 Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
 
@@ -64,6 +65,12 @@ Klient loguje się przy pierwszym wywołaniu. Jedno wywołanie odnawia token, a 
 `realm.clients` tworzy, znajduje po `clientId`, zmienia i usuwa klientów, czyta i generuje na nowo sekret klienta poufnego, daje jego konto serwisowe do nadawania ról, dodaje domyślne i opcjonalne zakresy klientów i pokazuje, jakie mappery i claimy dostają jego tokeny (`evaluateMappers`, `exampleAccessToken`). `realm.clientScopes` zarządza zakresami wspólnymi dla klientów i zakresami, które dostają nowi klienci. `mappers` obsługuje mappery protokołów klienta albo zakresu, a `scopeMappings` role, które klient albo zakres może wkładać do tokenów, z tymi samymi operacjami co mapowania ról użytkowników. Sekrety, klucze prywatne i tokeny rejestracji to `Secret`, więc nie trafiają do logów:
 
 <CodeBlock language="scala" title="ReportingClient.scala">{ReportingClient}</CodeBlock>
+
+## Logowanie
+
+`realm.identityProviders` dodaje dostawców, przez których użytkownicy się logują, np. inny serwer OpenID Connect: `importConfig` czyta ich ustawienia z dokumentu discovery, a mappery kopiują ich claimy do użytkownika. `realm.authentication` pracuje na przepływach: wbudowanych nie da się zmienić, więc własny przepływ zaczyna się od `copyFlow`, dostaje wykonania i podprzepływy, a wykonanie zmienia wymaganie przez `ExecutionInfo` odczytane z `executions`. `realm.requiredActions` rejestruje, porządkuje i konfiguruje akcje, które użytkownicy wykonują przy logowaniu. Przepływ wiąże się z realmem przez `RealmChange`, np. `browserFlow`:
+
+<CodeBlock language="scala" title="CorporateSignIn.scala">{CorporateSignIn}</CodeBlock>
 
 ## Błędy
 

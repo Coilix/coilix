@@ -15,7 +15,7 @@ import dev.coilix.keycloak.admin.model.UserId
 /**
  * Opens the Keycloak accounts of new staff in the realm `northside` through the Admin API client `northside`: creates the user,
  * grants the realm role of the workshop and e-mails the link that sets the password and verifies the e-mail; lists the team of a role from
- * its group; rotates the secret of the board client.
+ * its group; rotates the secret of the board client; requires a one-time password from new staff.
  *
  * @param clients
  *   the Admin API clients of the application
@@ -33,6 +33,12 @@ case class StaffAccounts(clients: KeycloakAdminClients) {
       _       <- northside.users.roles(id).grantRealm(List(granted))
       _       <- northside.users.executeActionsEmail(id, StaffAccounts.FirstSignIn, clientId = Some("workshop-board"))
     } yield id
+
+  /** Makes every new account of the realm set up a one-time password at its first sign-in. */
+  def requireOtp: EitherIO[KeycloakError, Unit] =
+    northside.requiredActions.get(StaffAccounts.ConfigureOtp).flatMap { otp =>
+      northside.requiredActions.update(StaffAccounts.ConfigureOtp, otp.copy(enabled = true, defaultAction = true))
+    }
 
   /** Gives the client `workshop-board` a new secret, for example after a board is lost, and returns it. */
   def rotateBoardSecret: EitherIO[KeycloakError, Secret] =
@@ -55,6 +61,9 @@ object StaffAccounts {
 
   /** Set a password and verify the e-mail. */
   val FirstSignIn: List[String] = List("UPDATE_PASSWORD", "VERIFY_EMAIL")
+
+  /** The required action that sets up a one-time password. */
+  val ConfigureOtp: String = "CONFIGURE_TOTP"
 
   /** The client of the workshop board. */
   val Board: String = "workshop-board"

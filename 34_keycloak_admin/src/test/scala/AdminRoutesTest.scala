@@ -2,17 +2,24 @@ package dev.coilix.keycloak.admin
 
 import cats.syntax.all.*
 import dev.coilix.common.EitherIO
+import dev.coilix.keycloak.admin.model.AuthenticationFlow
+import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.ClientChange
 import dev.coilix.keycloak.admin.model.ClientScopeChange
 import dev.coilix.keycloak.admin.model.ClientScopeId
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.EventsConfig
+import dev.coilix.keycloak.admin.model.ExecutionInfo
 import dev.coilix.keycloak.admin.model.FederatedIdentity
 import dev.coilix.keycloak.admin.model.GroupChange
 import dev.coilix.keycloak.admin.model.GroupId
+import dev.coilix.keycloak.admin.model.IdentityProvider
+import dev.coilix.keycloak.admin.model.IdentityProviderMapper
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
+import dev.coilix.keycloak.admin.model.RequiredAction
+import dev.coilix.keycloak.admin.model.RequiredActionConfig
 import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleChange
 import dev.coilix.keycloak.admin.model.RoleId
@@ -602,6 +609,323 @@ final class AdminRoutesTest extends CatsEffectSuite {
       "remove a realm optional scope",
       _.clientScopes.removeRealmOptional(scope),
       ("DELETE", "/admin/realms/shop/default-optional-client-scopes/s1", "", "", None)
+    ),
+    Route(
+      "search identity providers",
+      _.identityProviders.list(IdentityProviderQuery(search = Some("goo"), realmOnly = Some(true)), Page.of(0, 10)),
+      ("GET", "/admin/realms/shop/identity-provider/instances", "search=goo&realmOnly=true&first=0&max=10", "", None)
+    ),
+    Route(
+      "create an identity provider",
+      _.identityProviders.create(IdentityProvider("google", "google", config = Map("clientId" -> "g-1"))),
+      (
+        "POST",
+        "/admin/realms/shop/identity-provider/instances",
+        "",
+        """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[]}""",
+        json
+      )
+    ),
+    Route(
+      "read an identity provider",
+      _.identityProviders.get("google"),
+      ("GET", "/admin/realms/shop/identity-provider/instances/google", "", "", None),
+      """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[]}"""
+    ),
+    Route(
+      "replace an identity provider",
+      _.identityProviders.update("google", IdentityProvider("google", "google", config = Map("clientId" -> "g-1"))),
+      (
+        "PUT",
+        "/admin/realms/shop/identity-provider/instances/google",
+        "",
+        """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[]}""",
+        json
+      )
+    ),
+    Route(
+      "delete an identity provider",
+      _.identityProviders.delete("google"),
+      ("DELETE", "/admin/realms/shop/identity-provider/instances/google", "", "", None)
+    ),
+    Route(
+      "import the settings of a provider from its discovery document",
+      _.identityProviders.importConfig("oidc", "https://login.example.com/.well-known/openid-configuration"),
+      (
+        "POST",
+        "/admin/realms/shop/identity-provider/import-config",
+        "",
+        """{"providerId":"oidc","fromUrl":"https://login.example.com/.well-known/openid-configuration"}""",
+        json
+      ),
+      "{}"
+    ),
+    Route(
+      "export an identity provider",
+      _.identityProviders.exported("saml-idp", Some("saml-sp-descriptor")),
+      ("GET", "/admin/realms/shop/identity-provider/instances/saml-idp/export", "format=saml-sp-descriptor", "", None),
+      "<xml/>"
+    ),
+    Route(
+      "reload the keys of a provider",
+      _.identityProviders.reloadKeys("google"),
+      ("GET", "/admin/realms/shop/identity-provider/instances/google/reload-keys", "", "", None),
+      "true"
+    ),
+    Route(
+      "describe a provider type",
+      _.identityProviders.providerType("oidc"),
+      ("GET", "/admin/realms/shop/identity-provider/providers/oidc", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the mapper types of a provider",
+      _.identityProviders.mapperTypes("google"),
+      ("GET", "/admin/realms/shop/identity-provider/instances/google/mapper-types", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the mappers of a provider",
+      _.identityProviders.mappers("google"),
+      ("GET", "/admin/realms/shop/identity-provider/instances/google/mappers", "", "", None)
+    ),
+    Route(
+      "read a provider mapper",
+      _.identityProviders.mapper("google", "m1"),
+      ("GET", "/admin/realms/shop/identity-provider/instances/google/mappers/m1", "", "", None),
+      """{"id":"m1","name":"dept","identityProviderAlias":"google","identityProviderMapper":"oidc-user-attribute-idp-mapper","config":{"claim":"dept"}}"""
+    ),
+    Route(
+      "replace a provider mapper",
+      _.identityProviders.updateMapper(
+        "google",
+        "m1",
+        IdentityProviderMapper(Some("x"), "dept", "google", "oidc-user-attribute-idp-mapper", Map("claim" -> "dept"))
+      ),
+      (
+        "PUT",
+        "/admin/realms/shop/identity-provider/instances/google/mappers/m1",
+        "",
+        """{"id":"m1","name":"dept","identityProviderAlias":"google","identityProviderMapper":"oidc-user-attribute-idp-mapper","config":{"claim":"dept"}}""",
+        json
+      )
+    ),
+    Route(
+      "delete a provider mapper",
+      _.identityProviders.deleteMapper("google", "m1"),
+      ("DELETE", "/admin/realms/shop/identity-provider/instances/google/mappers/m1", "", "", None)
+    ),
+    Route(
+      "read the management permissions of a provider",
+      _.identityProviders.managementPermissions("google"),
+      ("GET", "/admin/realms/shop/identity-provider/instances/google/management/permissions", "", "", None),
+      """{"enabled":false}"""
+    ),
+    Route(
+      "enable the management permissions of a provider",
+      _.identityProviders.manage("google", enabled = true),
+      (
+        "PUT",
+        "/admin/realms/shop/identity-provider/instances/google/management/permissions",
+        "",
+        """{"enabled":true,"scopePermissions":{}}""",
+        json
+      ),
+      """{"enabled":true}"""
+    ),
+    Route("read the flows", _.authentication.flowList, ("GET", "/admin/realms/shop/authentication/flows", "", "", None)),
+    Route(
+      "read a flow",
+      _.authentication.flow("f1"),
+      ("GET", "/admin/realms/shop/authentication/flows/f1", "", "", None),
+      """{"alias":"browser"}"""
+    ),
+    Route(
+      "change a flow",
+      _.authentication.updateFlow("f1", AuthenticationFlow(alias = "browser otp", description = Some("With OTP"))),
+      (
+        "PUT",
+        "/admin/realms/shop/authentication/flows/f1",
+        "",
+        """{"id":"f1","alias":"browser otp","description":"With OTP","providerId":"basic-flow","topLevel":true,"builtIn":false,"authenticationExecutions":[]}""",
+        json
+      )
+    ),
+    Route(
+      "delete a flow",
+      _.authentication.deleteFlow("f1"),
+      ("DELETE", "/admin/realms/shop/authentication/flows/f1", "", "", None)
+    ),
+    Route(
+      "copy a flow",
+      _.authentication.copyFlow("browser", "browser otp"),
+      ("POST", "/admin/realms/shop/authentication/flows/browser/copy", "", """{"newName":"browser otp"}""", json)
+    ),
+    Route(
+      "read the executions of a flow",
+      _.authentication.executions("browser otp"),
+      ("GET", "/admin/realms/shop/authentication/flows/browser%20otp/executions", "", "", None)
+    ),
+    Route(
+      "change the requirement of an execution",
+      _.authentication.updateExecution("browser otp", ExecutionInfo("e1", requirement = Some("REQUIRED"))),
+      (
+        "PUT",
+        "/admin/realms/shop/authentication/flows/browser%20otp/executions",
+        "",
+        """{"id":"e1","requirement":"REQUIRED","requirementChoices":[],"configurable":false,"authenticationFlow":false,"level":0,"index":0}""",
+        json
+      )
+    ),
+    Route(
+      "read an execution",
+      _.authentication.execution("e1"),
+      ("GET", "/admin/realms/shop/authentication/executions/e1", "", "", None),
+      "{}"
+    ),
+    Route(
+      "delete an execution",
+      _.authentication.deleteExecution("e1"),
+      ("DELETE", "/admin/realms/shop/authentication/executions/e1", "", "", None)
+    ),
+    Route(
+      "raise an execution",
+      _.authentication.raiseExecution("e1"),
+      ("POST", "/admin/realms/shop/authentication/executions/e1/raise-priority", "", "", None)
+    ),
+    Route(
+      "lower an execution",
+      _.authentication.lowerExecution("e1"),
+      ("POST", "/admin/realms/shop/authentication/executions/e1/lower-priority", "", "", None)
+    ),
+    Route(
+      "read authenticator settings",
+      _.authentication.config("c9"),
+      ("GET", "/admin/realms/shop/authentication/config/c9", "", "", None),
+      """{"alias":"otp"}"""
+    ),
+    Route(
+      "replace authenticator settings",
+      _.authentication.updateConfig("c9", AuthenticatorConfig(alias = "otp", config = Map("otpType" -> "totp"))),
+      ("PUT", "/admin/realms/shop/authentication/config/c9", "", """{"id":"c9","alias":"otp","config":{"otpType":"totp"}}""", json)
+    ),
+    Route(
+      "delete authenticator settings",
+      _.authentication.deleteConfig("c9"),
+      ("DELETE", "/admin/realms/shop/authentication/config/c9", "", "", None)
+    ),
+    Route(
+      "describe the settings of an authenticator",
+      _.authentication.configDescription("auth-otp-form"),
+      ("GET", "/admin/realms/shop/authentication/config-description/auth-otp-form", "", "", None),
+      "{}"
+    ),
+    Route(
+      "describe the settings of client authenticators",
+      _.authentication.perClientConfigDescription,
+      ("GET", "/admin/realms/shop/authentication/per-client-config-description", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the authenticators",
+      _.authentication.authenticatorProviders,
+      ("GET", "/admin/realms/shop/authentication/authenticator-providers", "", "", None)
+    ),
+    Route(
+      "read the client authenticators",
+      _.authentication.clientAuthenticatorProviders,
+      ("GET", "/admin/realms/shop/authentication/client-authenticator-providers", "", "", None)
+    ),
+    Route(
+      "read the forms",
+      _.authentication.formProviders,
+      ("GET", "/admin/realms/shop/authentication/form-providers", "", "", None)
+    ),
+    Route(
+      "read the form actions",
+      _.authentication.formActionProviders,
+      ("GET", "/admin/realms/shop/authentication/form-action-providers", "", "", None)
+    ),
+    Route(
+      "read the required actions",
+      _.requiredActions.list,
+      ("GET", "/admin/realms/shop/authentication/required-actions", "", "", None)
+    ),
+    Route(
+      "read a required action",
+      _.requiredActions.get("UPDATE_PASSWORD"),
+      ("GET", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD", "", "", None),
+      """{"alias":"UPDATE_PASSWORD","name":"Update Password"}"""
+    ),
+    Route(
+      "change a required action",
+      _.requiredActions.update("CONFIGURE_TOTP", RequiredAction("other", "Configure OTP", defaultAction = true)),
+      (
+        "PUT",
+        "/admin/realms/shop/authentication/required-actions/CONFIGURE_TOTP",
+        "",
+        """{"alias":"CONFIGURE_TOTP","name":"Configure OTP","enabled":true,"defaultAction":true,"config":{}}""",
+        json
+      )
+    ),
+    Route(
+      "delete a required action",
+      _.requiredActions.delete("TERMS"),
+      ("DELETE", "/admin/realms/shop/authentication/required-actions/TERMS", "", "", None)
+    ),
+    Route(
+      "read the unregistered required actions",
+      _.requiredActions.unregistered,
+      ("GET", "/admin/realms/shop/authentication/unregistered-required-actions", "", "", None)
+    ),
+    Route(
+      "register a required action",
+      _.requiredActions.register("TERMS_AND_CONDITIONS", "Terms"),
+      (
+        "POST",
+        "/admin/realms/shop/authentication/register-required-action",
+        "",
+        """{"providerId":"TERMS_AND_CONDITIONS","name":"Terms"}""",
+        json
+      )
+    ),
+    Route(
+      "raise a required action",
+      _.requiredActions.raise("TERMS"),
+      ("POST", "/admin/realms/shop/authentication/required-actions/TERMS/raise-priority", "", "", None)
+    ),
+    Route(
+      "lower a required action",
+      _.requiredActions.lower("TERMS"),
+      ("POST", "/admin/realms/shop/authentication/required-actions/TERMS/lower-priority", "", "", None)
+    ),
+    Route(
+      "read the settings of a required action",
+      _.requiredActions.config("UPDATE_PASSWORD"),
+      ("GET", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config", "", "", None),
+      "{}"
+    ),
+    Route(
+      "replace the settings of a required action",
+      _.requiredActions.updateConfig("UPDATE_PASSWORD", RequiredActionConfig(Map("max_auth_age" -> "300"))),
+      (
+        "PUT",
+        "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config",
+        "",
+        """{"config":{"max_auth_age":"300"}}""",
+        json
+      )
+    ),
+    Route(
+      "delete the settings of a required action",
+      _.requiredActions.deleteConfig("UPDATE_PASSWORD"),
+      ("DELETE", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config", "", "", None)
+    ),
+    Route(
+      "describe the settings of a required action",
+      _.requiredActions.configDescription("UPDATE_PASSWORD"),
+      ("GET", "/admin/realms/shop/authentication/required-actions/UPDATE_PASSWORD/config-description", "", "", None),
+      "{}"
     )
   )
 

@@ -37,6 +37,15 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   /** The client scopes of the realm. */
   def clientScopes: ClientScopesApi = ClientScopesApi(client, path)
 
+  /** The identity providers of the realm. */
+  def identityProviders: IdentityProvidersApi = IdentityProvidersApi(client, path)
+
+  /** The authentication flows, executions and authenticator settings of the realm. */
+  def authentication: AuthenticationApi = AuthenticationApi(client, path)
+
+  /** The required actions of the realm. */
+  def requiredActions: RequiredActionsApi = RequiredActionsApi(client, path)
+
   /** The realm roles. */
   def roles: RolesApi = RolesApi(client, path / "roles")
 

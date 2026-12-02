@@ -7,18 +7,23 @@ import cats.syntax.all.*
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.ClientChange
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.EventsConfig
+import dev.coilix.keycloak.admin.model.IdentityProvider
+import dev.coilix.keycloak.admin.model.IdentityProviderMapper
 import dev.coilix.keycloak.admin.model.NewClient
 import dev.coilix.keycloak.admin.model.NewClientScope
 import dev.coilix.keycloak.admin.model.NewGroup
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
 import dev.coilix.keycloak.admin.model.NewRole
+import dev.coilix.keycloak.admin.model.NewSubFlow
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 import dev.coilix.keycloak.admin.model.RealmChange
+import dev.coilix.keycloak.admin.model.RequiredActionConfig
 import dev.coilix.keycloak.admin.model.UserChange
 import munit.CatsEffectSuite
 import org.keycloak.OAuth2Constants
@@ -275,6 +280,106 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assert(cert.certificate.isDefined && cert.privateKey.isDefined, cert.toString)
         assert(created.token.isDefined && listed.exists(_.id == created.id), listed.toString)
         assert(!after.exists(_.id == created.id), after.toString)
+      }
+    }
+  }
+
+  test("creates an identity provider with a mapper, reads its mapper types and deletes it") {
+    withShop { shop =>
+      val providers = shop.identityProviders
+      val corp      = IdentityProvider(
+        "corp",
+        "oidc",
+        displayName = Some("Corporate"),
+        config      = Map(
+          "clientId"         -> "shop",
+          "clientSecret"     -> "corp-secret",
+          "authorizationUrl" -> "https://corp.example.com/auth",
+          "tokenUrl"         -> "https://corp.example.com/token",
+          "clientAuthMethod" -> "client_secret_post"
+        )
+      )
+      for {
+        _       <- providers.create(corp)
+        read    <- providers.get("corp")
+        _       <- providers.update("corp", read.copy(trustEmail = true))
+        changed <- providers.get("corp")
+        types   <- providers.mapperTypes("corp")
+        mapper  <- providers.createMapper(IdentityProviderMapper(
+                     name                   = "dept",
+                     identityProviderAlias  = "corp",
+                     identityProviderMapper = "oidc-user-attribute-idp-mapper",
+                     config                 = Map("claim" -> "dept", "user.attribute" -> "dept", "syncMode" -> "INHERIT")
+                   ))
+        mappers <- providers.mappers("corp")
+        listed  <- providers.list(IdentityProviderQuery(search = Some("corp")))
+        _       <- providers.deleteMapper("corp", mapper)
+        _       <- providers.delete("corp")
+        gone    <- EitherIO.liftF(providers.get("corp").value)
+      } yield {
+        assertEquals((read.displayName, read.config.get("clientSecret")), (Some("Corporate"), Some("**********")))
+        assert(changed.trustEmail, changed.toString)
+        assert(types.contains("oidc-user-attribute-idp-mapper"), types.keys.toString)
+        assertEquals(mappers.map(m => (m.id, m.config.get("claim"))), List((Some(mapper), Some("dept"))))
+        assertEquals(listed.map(_.alias), List("corp"))
+        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+      }
+    }
+  }
+
+  test("copies the browser flow, adds and configures an OTP execution, and orders it") {
+    withShop { shop =>
+      val auth = shop.authentication
+      for {
+        _        <- auth.copyFlow("browser", "browser otp")
+        otp      <- auth.addExecution("browser otp", "auth-otp-form")
+        sub      <- auth.addSubFlow("browser otp", NewSubFlow("extra checks"))
+        before   <- auth.executions("browser otp")
+        added     = before.find(_.id == otp).fold(throw IllegalStateException("no OTP execution"))(identity)
+        _        <- auth.updateExecution("browser otp", added.copy(requirement = Some("REQUIRED")))
+        _        <- auth.raiseExecution(otp)
+        config   <-
+          auth.configureExecution(otp, AuthenticatorConfig(alias = "otp-settings", config = Map("default.reference.value" -> "x")))
+        stored   <- auth.config(config)
+        after    <- auth.executions("browser otp")
+        flows    <- auth.flowList
+        copied    = flows.find(_.alias == "browser otp").fold(throw IllegalStateException("no copied flow"))(identity)
+        _        <- auth.deleteConfig(config)
+        _        <- auth.deleteFlow(copied.id.getOrElse(""))
+        provided <- auth.authenticatorProviders
+      } yield {
+        val moved = after.find(_.id == otp)
+        assertEquals(moved.map(_.requirement), Some(Some("REQUIRED")))
+        assert(moved.exists(execution => execution.index < added.index), (added, moved).toString)
+        assert(after.exists(execution => execution.flowId.contains(sub) && execution.authenticationFlow), after.toString)
+        assertEquals((stored.alias, stored.config.get("default.reference.value")), ("otp-settings", Some("x")))
+        assert(!copied.builtIn && flows.exists(flow => flow.alias == "browser" && flow.builtIn), flows.map(_.alias).toString)
+        assert(provided.exists(_.id == "auth-otp-form"), provided.map(_.id).toString)
+      }
+    }
+  }
+
+  test("changes, orders and configures the required actions of a realm") {
+    withShop { shop =>
+      val actions = shop.requiredActions
+      for {
+        all        <- actions.list
+        totp       <- actions.get("CONFIGURE_TOTP")
+        _          <- actions.update("CONFIGURE_TOTP", totp.copy(defaultAction = true))
+        changed    <- actions.get("CONFIGURE_TOTP")
+        _          <- actions.lower("CONFIGURE_TOTP")
+        lowered    <- actions.get("CONFIGURE_TOTP")
+        _          <- actions.update("CONFIGURE_TOTP", changed.copy(defaultAction = false))
+        described  <- actions.configDescription("UPDATE_PASSWORD")
+        _          <- actions.updateConfig("UPDATE_PASSWORD", RequiredActionConfig(Map("max_auth_age" -> "120")))
+        configured <- actions.config("UPDATE_PASSWORD")
+        _          <- actions.deleteConfig("UPDATE_PASSWORD")
+      } yield {
+        assert(all.exists(_.alias == "UPDATE_PASSWORD"), all.map(_.alias).toString)
+        assert(changed.defaultAction, changed.toString)
+        assert(lowered.priority.zip(totp.priority).forall((after, before) => after > before), (totp, lowered).toString)
+        assert(described.properties.exists(_.name == "max_auth_age"), described.toString)
+        assertEquals(configured.config.get("max_auth_age"), Some("120"))
       }
     }
   }

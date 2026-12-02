@@ -67,6 +67,10 @@ object AdminRequest {
   def read[A: Decoder](method: AdminMethod, path: AdminPath): AdminRequest[A] =
     AdminRequest(method, path, Nil, None, (operation, reply) => decoded[A](operation, reply.body))
 
+  /** A call whose answer is plain text, such as an exported descriptor. */
+  def text(method: AdminMethod, path: AdminPath): AdminRequest[String] =
+    AdminRequest(method, path, Nil, None, (_, reply) => Right(reply.body))
+
   /** A call whose answer has no content that matters. */
   def run(method: AdminMethod, path: AdminPath): AdminRequest[Unit] =
     AdminRequest(method, path, Nil, None, (_, _) => Right(()))
