@@ -6,7 +6,7 @@
 
 ## Kontekst
 
-`TaskExecutor`, `TaskScheduler` i odbiorcy zdarzeń łapały tylko `NonFatal`. `OutOfMemoryError` albo `StackOverflowError` w zadaniu zabijał wątek, JVM wypisywała go na stderr, a aplikacja działała dalej z okaleczonymi pulami: odpowiadała na sondy, ale części pracy już nie robiła. Wzorem jest obsługa nieobsłużonych wyjątków puli z `OptimusRuntime` w `org.optimus:implicits` (rozróżnienie `NonFatal` i błędu fatalnego, wymienny callback). Kod jest napisany od nowa, a domyślny callback wyłącza aplikację zamiast nic nie robić.
+`TaskExecutor`, `TaskScheduler` i odbiorcy zdarzeń łapały tylko `NonFatal`. `OutOfMemoryError` albo `StackOverflowError` w zadaniu zabijał wątek, JVM wypisywała go na stderr, a aplikacja działała dalej z okaleczonymi pulami: odpowiadała na sondy, ale części pracy już nie robiła. Obsługa nieobsłużonych wyjątków puli rozróżnia `NonFatal` i błąd fatalny i woła wymienny callback, a domyślny callback wyłącza aplikację zamiast nic nie robić.
 
 ## Decyzja
 

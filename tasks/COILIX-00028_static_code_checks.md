@@ -146,7 +146,7 @@ Konfiguracja w `.scalafix.conf` w korzeniu repo. CI dostaje krok `Check scalafix
 ## Poza zakresem
 
 - Reguły scalafix dla kodu aplikacji użytkowników poza migracjami (np. „dobre praktyki Coilix”). Do rozważenia po pierwszym wydaniu.
-- Automatyczna migracja kodu z bulldozera (`OptimusFlow` → `@Processor`). Kod jest zbyt różnorodny, a reguła pokryłaby niewielką część przypadków.
+- Automatyczna migracja istniejących przepływów na `@Processor`. Kod jest zbyt różnorodny, a reguła pokryłaby niewielką część przypadków.
 - Zamiana wartremovera na inne narzędzie (np. własny plugin kompilatora). Wartremover wystarcza, a plugin kompilatora zostaje dla funkcji takich jak `@Slf4s`.
 
 ## Ryzyka i otwarte pytania

@@ -19,4 +19,4 @@ Aplikacja Coilix mogła startować na dwa sposoby: synchronicznie przez `Coilix.
 
 - Częściowo zastąpione: ADR 0034 (dwa sposoby startu) i ADR 0027 (handler błędów fatalnych instalowany przy `Coilix.run`).
 - Przykład pierwszej aplikacji, README i przewodniki pokazują `object App extends CoilixIOApp`.
-- Następne kroki: dodatki z `OptimusIOApp` bulldozera (log głodzenia CPU i `reportFailure` przez logger, wykrywanie zablokowanych wątków, PID w logu startu, czytelny błąd startu z kodem wyjścia, readiness `Down` do końca runnerów), potem `ContextLifecycleListener` w `IO`.
+- Następne kroki: dodatki do `CoilixIOApp` (log głodzenia CPU i `reportFailure` przez logger, wykrywanie zablokowanych wątków, PID w logu startu, czytelny błąd startu z kodem wyjścia, readiness `Down` do końca runnerów), potem `ContextLifecycleListener` w `IO`.

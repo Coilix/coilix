@@ -9,7 +9,7 @@
 
 COILIX-00030 wymaga, żeby aplikacja wykrywała zakleszczenia i mówiła o swoim zdrowiu, a moduły funkcji (procesory, HTTP) reagowały na spadek gotowości. ADR 0039 ustalił, co z zakleszczeń da się zobaczyć: wątki platformowe przez `ThreadMXBean.findDeadlockedThreads`, a wątki wirtualne dopiero przez zrzut `dumpThreads` na JDK 25 i nowszym.
 
-Wzorem jest inspektor wątków bulldozera (osobny wątek, migawka wątków co interwał, wymienne detektory zakleszczenia, liczby wątków, długiego `BLOCKED` i przyrostu wątków, raport z ograniczeniem powtórzeń). Coilix przenosi podział na komponenty, ale nie kod: bez cats-effect, z własnymi nazwami i modelem zdrowia, którego bulldozer nie ma.
+Inspektor wątków to osobny wątek, migawka wątków co interwał, wymienne detektory zakleszczenia, liczby wątków, długiego `BLOCKED` i przyrostu wątków i raport z ograniczeniem powtórzeń, bez cats-effect i z modelem zdrowia aplikacji.
 
 ## Decyzja
 

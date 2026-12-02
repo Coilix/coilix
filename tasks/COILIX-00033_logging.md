@@ -1,6 +1,6 @@
 # COILIX-00033: Logowanie: logF i backend z poziomami z configu
 
-> Decyzje opiekuna z 2026-11-26: logowanie przenosimy z implicits. `logF` dodaje `@Slf4s`, aplikacja wyłącza loggery i nadpisuje ich poziomy przez config, także dla całych pakietów, poziomy da się zmienić w runtime, a format logów jest jak w implicits. Biblioteki dodawane do aplikacji mają logować w tym samym formacie. Kierunek zapisuje ADR 0046.
+> Decyzje opiekuna z 2026-11-26: `logF` dodaje `@Slf4s`, aplikacja wyłącza loggery i nadpisuje ich poziomy przez config, także dla całych pakietów, poziomy da się zmienić w runtime, a format logów jest czytelny na konsoli. Biblioteki dodawane do aplikacji mają logować w tym samym formacie. Kierunek zapisuje ADR 0046.
 
 ## Cel
 
@@ -11,9 +11,9 @@
 ## Kroki (osobne PR-y)
 
 1. `IOLogger` w `common`, pole `logF` z `@Slf4s`, przewodnik po logowaniu, ADR 0046 i ten task. Framework i demo używają `logF` w kodzie w `IO`.
-2. Moduł funkcji `logging`: provider SLF4J 2, poziomy z `coilix.logging` (poziom główny, mapa nazw pakietów i klas, `off`), format z implicits (czas, wątek, poziom w kolorze, skrócona nazwa loggera), appender asynchroniczny, MDC, mosty `jul-to-slf4j`, `log4j-to-slf4j` i `jcl-over-slf4j`, bean do zmiany poziomów w runtime z API w `IO`. Demo przechodzi z Log4j 2 na moduł.
+2. Moduł funkcji `logging`: provider SLF4J 2, poziomy z `coilix.logging` (poziom główny, mapa nazw pakietów i klas, `off`), format (czas, wątek, poziom w kolorze, skrócona nazwa loggera), appender asynchroniczny, MDC, mosty `jul-to-slf4j`, `log4j-to-slf4j` i `jcl-over-slf4j`, bean do zmiany poziomów w runtime z API w `IO`. Demo przechodzi z Log4j 2 na moduł.
 3. Plugin IntelliJ w `coilix-intellij` zna pole `logF`.
-4. `logF[F]` dla dowolnego efektu z `Sync` (`LoggerF[F]`), na wzór `logF.info[F]` z implicits, obok `logF` w `IO`: zrobione.
+4. `logF[F]` dla dowolnego efektu z `Sync` (`LoggerF[F]`), obok `logF` w `IO`: zrobione.
 
 ## Kryteria akceptacji
 

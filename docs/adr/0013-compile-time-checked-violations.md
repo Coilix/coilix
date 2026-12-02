@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-ADR 0012 przyjął, że naruszenia walidacji mają jawny kod, bo rdzeń nie miał mieć makr. W implicits `Violation("…")` i `tvb[T]("… %s")(…)` są makrami: kod naruszenia powstaje z nazwy `val`, a szablon jest sprawdzany przy kompilacji (literał, tylko `%s`, liczba placeholderów równa liczbie argumentów). Opiekun chce zachować to zachowanie.
+ADR 0012 przyjął, że naruszenia walidacji mają jawny kod, bo rdzeń nie miał mieć makr. Opiekun chce, żeby `Violation("…")` i szablon z argumentami były makrami: kod naruszenia powstaje z nazwy `val`, a szablon jest sprawdzany przy kompilacji (literał, tylko `%s`, liczba placeholderów równa liczbie argumentów).
 
 ADR 0002 wyklucza makra i generowany kod, które użytkownik musiałby pisać albo konfigurować. Makro `inline` w bibliotece, które użytkownik tylko wywołuje, tego nie narusza.
 

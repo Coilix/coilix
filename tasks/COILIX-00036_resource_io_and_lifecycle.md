@@ -1,6 +1,6 @@
 # COILIX-00036: Alias `ResourceIO` i cykl życia serwisów
 
-> Uwaga opiekuna z 2026-11-28: skoro `Resource[IO, X]` jest wszędzie, wspólny niskopoziomowy alias (`ResourceIO[X]` albo `RIO[X]`) usunie powtarzany zapis. Podobał mu się też `LifecycleResource` z implicits, ale bez tamtej generyczności po klasie typu efektu.
+> Uwaga opiekuna z 2026-11-28: skoro `Resource[IO, X]` jest wszędzie, wspólny niskopoziomowy alias (`ResourceIO[X]` albo `RIO[X]`) usunie powtarzany zapis. Chce też serwisu ze startem i zatrzymaniem zamienianego w zasób, ale bez generyczności po klasie typu efektu.
 
 ## Stan
 
@@ -11,9 +11,9 @@ Zrobiony (ADR 0062): alias `ResourceIO` w `common` i w API modułów, trait `Ser
 - Jeden alias typu w `common`, np. `type ResourceIO[A] = Resource[IO, A]`, używany w API Coilix, beanach z `Resource` i w kodzie aplikacji.
 - Serwis z inicjalizacją i zamknięciem deklaruje je jako metody w `IO`, a Coilix robi z niego `Resource` bez ręcznego `Resource.make`.
 
-## Wzór z implicits
+## Wzór
 
-`org.optimus.bean.LifecycleResource[A[_[_]]]`: serwis implementuje `init` i `close` (generyczne po `F[_]` z klasą typu `A`, np. `Async`), a `Resource.lifecycle(instance)` wywołuje `init` przy pozyskaniu i `close` przy zwolnieniu. Wymaga też `Self`, `NotSingleton` i `resourceName`.
+Serwis implementuje start i zatrzymanie, a jedno wywołanie robi z niego zasób, który startuje przy pozyskaniu i zatrzymuje przy zwolnieniu.
 
 ## Zakres
 

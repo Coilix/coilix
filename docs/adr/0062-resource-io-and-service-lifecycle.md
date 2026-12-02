@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Od ADR 0043 wszystko, co trzeba zamknąć, jest w Coilix zasobem `Resource[IO, A]`: beany, klienci Kafki, konsumenci, kontekst. Zapis powtarza się w API, przewodnikach i kodzie aplikacji. Implicits miały `LifecycleResource[A[_[_]]]`: serwis z `init` i `close` generycznymi po `F[_]` z klasą typu, `Self`, `NotSingleton` i `resourceName`, a `Resource.lifecycle(instance)` robił z niego zasób.
+Od ADR 0043 wszystko, co trzeba zamknąć, jest w Coilix zasobem `Resource[IO, A]`: beany, klienci Kafki, konsumenci, kontekst. Zapis powtarza się w API, przewodnikach i kodzie aplikacji. Serwis z metodami startu i zatrzymania powinien dać się zamienić w zasób jednym wywołaniem, bez klasy typu efektu.
 
 W kontenerze Coilix są już dwie drogi do startu i zatrzymania serwisu: metody `@PostConstruct`/`@PreDestroy` (także zwracające `IO[Unit]`) i beany z `Resource`. Trzecia, niezależna droga dla traitu cyklu życia dublowałaby je.
 
@@ -18,13 +18,6 @@ W kontenerze Coilix są już dwie drogi do startu i zatrzymania serwisu: metody 
 - **W kontenerze to te same metody cyklu życia, nie trzecia droga.** `AnnotatedLifecycleMethodScanner` dokłada `start` do metod inicjalizacji, a `stop` do metod zamknięcia beana, który rozszerza trait, po metodach z adnotacjami tego samego rodzaju. Dalej działają jak metody zwracające `IO[Unit]`: bean jest efektowy, tworzony przy starcie, `@Lazy` i `@Prototype` są błędem startu, błąd `start` zatrzymuje start, a błąd `stop` trafia do logu.
 - **Bean z `Resource` zostawia `start` i `stop` swojemu zasobowi.** `LifecycleMethods.ownedBy(BeanResult.Managed)` je pomija, więc `@Bean def kiosk: ResourceIO[Kiosk] = ResourceIO.lifecycle(Kiosk())` startuje serwis raz. Bean z `IO` (`BeanResult.Deferred`) i zwykły bean dostają je od kontenera.
 - **Poza kontenerem** (testy, biblioteki, kod składany ręcznie) `ResourceIO.lifecycle(service)` i `ResourceIO.lifecycleEval(create)` robią zasób, który startuje serwis przy pozyskaniu i zatrzymuje przy zwolnieniu. Serwis, którego `start` padł, nie jest zatrzymywany, jak w `Resource.make`.
-
-| implicits | Coilix |
-|---|---|
-| `LifecycleResource[A[_[_]]]` z `init[F]`/`close[F]` | `ServiceLifecycle` ze `start`/`stop` w `IO` |
-| `Self`, `NotSingleton`, `resourceName` | brak: tożsamość daje kontener |
-| `Resource.lifecycle[F, A, R](instance)` | `ResourceIO.lifecycle(instance)`, `ResourceIO.lifecycleEval(io)` |
-| tylko ręcznie składane zasoby | też beany kontenera, przez skaner metod cyklu życia |
 
 ## Konsekwencje
 

@@ -5,7 +5,7 @@
 > - aplikacja wykrywa zakleszczenia wątków i braki pamięci, a przed brakiem pamięci broni się zrzucaniem obciążenia,
 > - po błędzie fatalnym (OOM, `StackOverflowError`, `LinkageError`) aplikacja się wyłącza, a nie działa dalej z okaleczonymi pulami,
 > - wykryte zakleszczenie też wyłącza aplikację, bo zakleszczone wątki same się nie odblokują,
-> - pomysły pochodzą z inspektorów wątków i zasobów bulldozera (`ThreadInspector`, `ResourceInspector`) i z obsługi błędów puli w `OptimusRuntime` z `org.optimus:implicits`; kod piszemy od nowa w formie Coilix (zasada z CLAUDE.md).
+> - kod piszemy w formie Coilix (zasady z CLAUDE.md).
 
 ## Cel
 
@@ -22,8 +22,8 @@
 
 ## Wzorce źródłowe
 
-- bulldozer: osobny wątek diagnostyki, zrzut stanu co interwał, lista wymiennych detektorów (zakleszczenie, za dużo wątków, długie `BLOCKED`/`WAITING`, przyrost liczby wątków w oknie), raport z ograniczeniem częstotliwości logów, progi heapu, RAM-u i CPU.
-- implicits: handler nieobsłużonych wyjątków puli, który rozróżnia `NonFatal` od błędu fatalnego i woła wymienny callback. W Coilix callback domyślnie wyłącza aplikację, zamiast nic nie robić.
+- inspektor: osobny wątek diagnostyki, zrzut stanu co interwał, lista wymiennych detektorów (zakleszczenie, za dużo wątków, długie `BLOCKED`/`WAITING`, przyrost liczby wątków w oknie), raport z ograniczeniem częstotliwości logów, progi heapu, RAM-u i CPU.
+- pula: handler nieobsłużonych wyjątków puli, który rozróżnia `NonFatal` od błędu fatalnego i woła wymienny callback. W Coilix callback domyślnie wyłącza aplikację, zamiast nic nie robić.
 - Zmiany względem wzorców: pamięć oceniamy po odśmiecaniu (progi `collectionUsageThreshold`), a nie z bieżącej zajętości heapu, bo heap tuż przed GC zawsze jest pełny. Wątki wirtualne nie są widoczne w `ThreadMXBean`, więc monitor wątków ma dla nich osobną drogę (krok 2).
 
 ## Model

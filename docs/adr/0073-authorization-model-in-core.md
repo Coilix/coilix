@@ -7,13 +7,13 @@
 
 ## Kontekst
 
-ADR 0072 umieścił model autoryzacji w nowym module rdzenia `11_security`, żeby `web`, GraphQL i inne moduły funkcji egzekwowały go bez modułów integracyjnych. Wzorem jest `2_common/auth` bulldozera: role jako case objecty z kompozytami, zasoby z uprawnieniami i indeks ról. Ten ADR zapisuje decyzje, które zapadły przy implementacji.
+ADR 0072 umieścił model autoryzacji w nowym module rdzenia `11_security`, żeby `web`, GraphQL i inne moduły funkcji egzekwowały go bez modułów integracyjnych. Model to role jako case objecty z kompozytami, zasoby z uprawnieniami i indeks ról. Ten ADR zapisuje decyzje, które zapadły przy implementacji.
 
 ## Decyzja
 
 - **Moduł `11_security`** (projekt sbt `security`, grupa wydań `core`) zależy tylko od `context`, rejestruje beany przez `SecurityModule` i zastępuje pusty moduł funkcji `22_security`, a grupa wydań `security` znika.
 - **Role** to trait `Role` z `name` (nazwa u dostawcy tożsamości), `source` (`RoleSource.Realm` domyślnie albo `Client`, czyli role klienta z `coilix.security.client-id`), `permissions` i `composites`. Aplikacja rejestruje je beanem `RoleCatalog`; dwie role tego samego źródła z tą samą nazwą przerywają start.
-- **Nieznane nazwy ról z tokenu są pomijane**, a nie są błędem jak `UnknownRoles` w bulldozerze: tokeny Keycloaka zawsze niosą role domyślne (`offline_access`, `uma_authorization`), których aplikacja nie musi znać.
+- **Nieznane nazwy ról z tokenu są pomijane**, a nie są błędem: tokeny Keycloaka zawsze niosą role domyślne (`offline_access`, `uma_authorization`), których aplikacja nie musi znać.
 - **`SecuredResource`** to klasa abstrakcyjna z kluczem, rozszerzana obiektem aplikacji, który tworzy swoje `Permission` (`zasób:akcja`) przez `permission(akcja)`.
 - **Adnotacje Scali** `@Public`, `@RolesAllowed(Role*)` i `@Requires(Permission*)` czyta makro `AccessRules.of[T]` przy kompilacji: argumenty to drzewa obiektów, więc string albo zły typ nie kompiluje się. Adnotacja metody zastępuje tę samą adnotację typu (osobno role i uprawnienia), a metoda z własnymi wymaganiami nie jest publiczna w publicznym typie. Brak adnotacji to `AccessRule.authenticated` (domyślna odmowa).
 - **`AccessPolicy`** (`DefaultAccessPolicy`) decyduje: publiczne → `Granted`, bez użytkownika → `Unauthenticated`, inaczej potrzebna jedna z ról (z kompozytami) i wszystkie uprawnienia z `PermissionResolver`, który jest pytany tylko przy regule z uprawnieniami; brak to `Forbidden` z brakującymi rolami i uprawnieniami.
@@ -22,5 +22,5 @@ ADR 0072 umieścił model autoryzacji w nowym module rdzenia `11_security`, żeb
 ## Konsekwencje
 
 - `web` (COILIX-00023) i GraphQL biorą reguły z `AccessRules` i decyzje z `AccessPolicy`, a `keycloak` (COILIX-00042) daje `Authenticator`.
-- Przypisania do organizacji i zakres danych bulldozera wchodzą przez własny `PermissionResolver` z `AccessContext`.
+- Przypisania do organizacji i zakres danych aplikacji wchodzą przez własny `PermissionResolver` z `AccessContext`.
 - Przeciążone metody dzielą jedną regułę po nazwie (ostatnia wygrywa), bo `AccessRules.of` zwraca mapę po nazwie metody.

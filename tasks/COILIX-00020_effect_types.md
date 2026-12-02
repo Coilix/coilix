@@ -32,7 +32,7 @@ Aplikacja napisana na `IO` używa Coilix bez rezygnacji z efektów i zasobów:
 - Kolejność tworzenia wylicza `DependencyResolver` (sortowanie topologiczne), ale wynik nie jest dostępny poza `DefaultApplicationContextBuilder`, więc inny interpreter nie może przejść po tym planie.
 - Zależności generyczne są rozpoznawane tylko dla `Option[T]` i `List[T]` (`GenericDependencyTypeMapper`). Pozostałe typy są dopasowywane po klasie, więc `Repository[IO]` i `Repository[Either]` byłyby tym samym typem.
 - Nie ma pul wątków ani schedulera jako beanów (COILIX-00005).
-- W bibliotece implicits opiekuna jest wzór: `OptimusRuntime` z pulą blokującą na wątkach wirtualnych i `blockingOx`, który uruchamia blokujący kod z `IO` na tej puli (`F.evalOn(F.delay(thunk), rt.blockingCtx)`).
+- Sprawdzony wzór: runtime z pulą blokującą na wątkach wirtualnych i operacja, która uruchamia blokujący kod z `IO` na tej puli (`F.evalOn(F.delay(thunk), blockingContext)`).
 
 ### Wynik eksperymentu z typami (2026-11-19, Scala 3.9.0, cats-effect 3.6)
 
@@ -92,7 +92,7 @@ final case class ContextPlan(steps: List[PlanStep]) {
 ### 4. Moduł `cats-effect` (`coilix-cats-effect`)
 
 - **`IORuntime` jako bean** (`CoilixIORuntimeFactory`, komponent z `given ConfigPath`), zbudowany domyślnym `IORuntime.builder()` (ADR 0028):
-  - pula obliczeniowa: własna pula work-stealing cats-effect z `coilix.concurrency.compute.threads` wątkami. Obcej puli nie podajemy, bo `IORuntime` traci wtedy timery i odpytywanie I/O w wątkach roboczych, `IO.blocking` w miejscu i kolejki pod fibery (błąd `OptimusRuntime`),
+  - pula obliczeniowa: własna pula work-stealing cats-effect z `coilix.concurrency.compute.threads` wątkami. Obcej puli nie podajemy, bo `IORuntime` traci wtedy timery i odpytywanie I/O w wątkach roboczych, `IO.blocking` w miejscu i kolejki pod fibery,
   - moduł rejestruje `TaskExecutor` na `runtime.compute` (bez zamykania puli, bo należy do runtime'u), więc domyślny `ForkJoinPool` Coilix nie powstaje,
   - `IO.blocking` i `IO.interruptible` zostają przy mechanizmie cats-effect: blokują w miejscu na wątku `io-compute-blocker-*`, a pula z `setBlocking` jest wtedy pomijana (eksperyment w ADR 0028),
   - zamknięcie runtime'u razem z kontekstem, po beanach, które go używają; zamknięcie, którego nie zlecił kontekst (cats-effect zamyka runtime po błędzie fatalnym i woła hook z `addShutdownHook`), trafia do `FatalErrorHandler` (ADR 0027).

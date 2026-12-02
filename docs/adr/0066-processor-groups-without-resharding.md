@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Szkice COILIX-00026 i COILIX-00027 zakładały, że repliki same uzgadniają przydział shardów: heartbeat i stany członków, koordynator z epoką, przydział `coordinated` przenoszący shardy z repliki, która odpadła, `reshard` w działającym klastrze protokołem dwufazowym i porównanie odcisków configu. Stack będzie miał operatora Kubernetes (COILIX-00039), jak bulldozer: aplikacja Coilix działa jako pody API i pody procesorów, a procesory w kilku grupach z własną liczbą replik i zasobami. Bulldozer działa od lat bez rozmów podów: numer poda ze StatefulSetu, liczba węzłów od operatora, a zmiana liczby replik to skalowanie grupy do zera i z powrotem.
+Szkice COILIX-00026 i COILIX-00027 zakładały, że repliki same uzgadniają przydział shardów: heartbeat i stany członków, koordynator z epoką, przydział `coordinated` przenoszący shardy z repliki, która odpadła, `reshard` w działającym klastrze protokołem dwufazowym i porównanie odcisków configu. Stack będzie miał operatora Kubernetes (COILIX-00039): aplikacja Coilix działa jako pody API i pody procesorów, a procesory w kilku grupach z własną liczbą replik i zasobami. Taki układ sprawdza się bez rozmów podów: numer poda ze StatefulSetu, liczba węzłów od operatora, a zmiana liczby replik to skalowanie grupy do zera i z powrotem.
 
 ## Decyzja
 

@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-`ProcessorManager.status` pokazuje stan sharda, restarty i ostatni błąd, ale nie mówi, ile shard przerobił. Bulldozer miał `ShardMetrics`: liczniki Kamona per flow i shard (błędy, zakończenia, restarty, czas przetwarzania, elementy w toku, czasy ostatniego błędu i zakończenia) mieszane do kontekstu sharda. Coilix nie ma jeszcze modułu metryk (`processing-micrometer` jest w kroku 13), a stan sharda zmienia się tylko w managerze, więc nikt poza nim nie dowie się o przejściach i awariach.
+`ProcessorManager.status` pokazuje stan sharda, restarty i ostatni błąd, ale nie mówi, ile shard przerobił. Potrzebne są liczniki per procesor i shard: błędy, zakończenia, restarty, czas przetwarzania, elementy w toku, czasy ostatniego błędu i zakończenia. Coilix nie ma jeszcze modułu metryk (`processing-micrometer` jest w kroku 13), a stan sharda zmienia się tylko w managerze, więc nikt poza nim nie dowie się o przejściach i awariach.
 
 ## Decyzja
 
@@ -21,14 +21,6 @@
 - **`ProcessorEvent`** (enum): `ShardStateChanged(processor, shard, from, to, at)` przy każdej zmianie stanu workera i `ShardFailed(processor, shard, failure)` przy każdej awarii. Zdarzenia idą przez `EventPublisher` modułu `events`, więc odbiorcy to zwykłe `@EventListener` i `ApplicationEventListener`, bez osobnego `ProcessorListener` ze szkicu taska. `processing` zależy od `events` (moduł rdzenia), a manager dostaje `Option[EventPublisher]`, więc bez szyny zdarzenia przepadają.
 - **Kolejka zdarzeń**: manager wkłada zdarzenia do kolejki, z której publikuje je osobny fiber, po kolei. Odbiorca synchroniczny nie biegnie więc w pętli sterującej managera i jej nie hamuje. Przy zamykaniu kolejka publikuje zaległe zdarzenia, najwyżej przez kilka sekund.
 - **Zdarzenia elementów** (`ElementFailed`, `ElementRetried`, `ElementSkipped`, `ElementDeadLettered`) przyjdą z obsługą błędów w kroku 6, a `ShardAcquired`, `ShardReleased`, `Resharded`, `Paused`, `Resumed` z krokami 9 i 10, gdy pojawią się te operacje.
-
-| Bulldozer (`ShardMetrics` na Kamonie) | Coilix |
-|---|---|
-| `processingTimeMs` | `ProcessingTime` z `timed` |
-| `completionsTotal`, `lastCompletionEpochMs` | `processed`, `lastProcessed` |
-| `errorsTotal`, `lastErrorEpochMs`, `restartsSoFar` | `ShardStatus.restarts` i `lastFailure`, zdarzenie `ShardFailed` |
-| `restartsPlannedTotal`, `restartsGiveUpTotal` | `ShardStateChanged` do `Backoff` i do `Failed` |
-| etykiety `flow`, `flowType`, `shard` | `processor` i `shard` w zdarzeniach i statusie |
 
 ## Konsekwencje
 

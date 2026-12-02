@@ -4,14 +4,14 @@
 
 ## Cel
 
-Aplikacja wystawia ogólne endpointy HTTP przez trait z adnotacjami, który jest kontraktem. Kontrolerem jest bean z `@Controller`, który ten trait implementuje. Błędy, które da się wykryć przy kompilacji (brak kodeka ciała, brak dekodera parametru, niezgodna ścieżka, brak obsługi typu błędu), kończą kompilację. GraphQL (COILIX-00025) to zwykły endpoint na tym module, a nie osobny mechanizm. Moduł zastępuje warstwę `http` bulldozera na pekko-http.
+Aplikacja wystawia ogólne endpointy HTTP przez trait z adnotacjami, który jest kontraktem. Kontrolerem jest bean z `@Controller`, który ten trait implementuje. Błędy, które da się wykryć przy kompilacji (brak kodeka ciała, brak dekodera parametru, niezgodna ścieżka, brak obsługi typu błędu), kończą kompilację. GraphQL (COILIX-00025) to zwykły endpoint na tym module, a nie osobny mechanizm.
 
 ## Stan obecny
 
 - `21_web` jest pusty, moduł jest opcjonalny i podłącza się przez `CoilixModule` (COILIX-00010).
 - Runtime Coilix jest na `IO`, `Resource` i fs2 (ADR 0042, 0043), a błędy przewidywalne są typowane w `EitherT` (ADR 0050).
 - Są typy wartości (`@ValueType`), enumy (`@Enumerated`), `Validator`, `EditOption` i `Secret` (COILIX-00022), zdrowie aplikacji (`09_diagnostics`) i `FatalErrorHandler` (COILIX-00030).
-- Bulldozer ma moduł `http` na pekko-http z GraphQL i WebSocketem. Jego inicjatywy pokazują braki do uniknięcia: CORS zahardkodowany na `localhost:4200` (`INIT-…-CORS`), log żądań z nagłówkami `Authorization` i `Cookie` (`INIT-…-HTTPLOG`, P0), `System.exit(1)` w obsłudze wyjątku i brak wyłączania endpointów (`INIT-…-HTTPREST`).
+- Braki do uniknięcia w warstwie HTTP: CORS zaszyty w kodzie, log żądań z nagłówkami `Authorization` i `Cookie`, `System.exit(1)` w obsłudze wyjątku i brak wyłączania endpointów.
 
 ## Zakres
 

@@ -6,7 +6,7 @@
 
 ## Kontekst
 
-Coilix przejmuje z biblioteki opiekuna `org.optimus:implicits` typy opakowujące jedną wartość (`AnyValObject`), enumy (`EnumProduct`, `EnumSettings`), walidację i `EditOption`. W implicits typ deklaruje się przez companion trait, a kodeki powstają makrami i zależą od circe, sangrii, enumeratum i pureconfig.
+Coilix potrzebuje typów opakowujących jedną wartość, enumów, walidacji i `EditOption`. Typowe podejście to companion trait, z którego makra wyprowadzają kodeki, ale wiąże to rdzeń z circe, sangrią, enumeratum i pureconfig.
 
 Reszta Coilixa opiera się na adnotacjach Javy czytanych refleksyjnie (ADR 0002), a rdzeń nie ma zależności od tych bibliotek.
 

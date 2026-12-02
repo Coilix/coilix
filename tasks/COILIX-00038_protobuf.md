@@ -1,16 +1,15 @@
 # COILIX-00038: Protobuf w rdzeniu
 
-> Pomysł opiekuna z 2026-11-30: protobuf jest w implicits i w bulldozerze, warto mieć go w Coilix, a komunikację klastra oprzeć na gRPC.
+> Pomysł opiekuna z 2026-11-30: warto mieć protobuf w Coilix, a komunikację klastra oprzeć na gRPC.
 
 ## Cel
 
 - Jeden kodek binarny dla całego frameworka: wywołania między replikami, wiadomości na tematach Kafki, później web.
-- Format zgodny z protobuf, żeby repliki różnych wersji rozumiały się w trakcie rolling update, żeby wiadomości z tematów Kafki bulldozera dało się czytać po migracji i żeby usługi w innych językach dostały pliki `.proto`.
+- Format zgodny z protobuf, żeby repliki różnych wersji rozumiały się w trakcie rolling update, żeby istniejące wiadomości z tematów Kafki dało się czytać i żeby usługi w innych językach dostały pliki `.proto`.
 
 ## Stan obecny
 
-- implicits mają `marshaling/proto` na bibliotece `zero-deps/proto`: `ProtoObject[T]` w obiekcie towarzyszącym, `@N(numer)` na polach, `@SchemaVersion`, `ProtoEnum` na enumach numerowanych, generator plików `.proto` i rejestr `ProtoObjectRegistry`.
-- Bulldozer używa tego w wiadomościach Kafki (`EntityChangeEvent`, `MutationRequest`, nagłówki tematów, `ProtoProducerFlow`) i trzyma pliki `.proto` w `application/src/main/resources/proto`.
+- Potrzebne: numery pól w adnotacji, enumy numerowane i generator plików `.proto`.
 - Coilix miał w #134 `ClusterCodec` bez nazw i numerów pól, który wymagał identycznych typów na wszystkich replikach.
 
 ## Zakres
@@ -25,7 +24,7 @@
 ## Poza zakresem
 
 - Generowanie kodu Scali z plików `.proto` (kierunek odwrotny). Jeśli będzie potrzebne do wiadomości z obcych usług, osobny task.
-- Wersje schematu (`@SchemaVersion` z implicits): numery pól wystarczają do zgodności wstecznej, a wersja aplikacji jest w `Member.version`.
+- Wersje schematu w adnotacji: numery pól wystarczają do zgodności wstecznej, a wersja aplikacji jest w `Member.version`.
 - Transport gRPC klastra: moduł `cluster-grpc` w COILIX-00027.
 
 ## Kryteria akceptacji

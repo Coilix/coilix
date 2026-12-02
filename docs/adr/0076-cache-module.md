@@ -7,13 +7,13 @@
 
 ## Kontekst
 
-ADR 0072 ustalił moduł rdzenia `10_cache` na Caffeine z API na `IO`, deduplikacją ładowania, nazwanymi cache z `coilix.caches.<nazwa>` i zegarem cats-effect; wzorem jest `org.optimus.cache` z implicits (`CacheStoreF`, `CacheConfig`, `CacheBuilder`). Ten ADR zapisuje decyzje z implementacji pierwszego kroku.
+ADR 0072 ustalił moduł rdzenia `10_cache` na Caffeine z API na `IO`, deduplikacją ładowania, nazwanymi cache z `coilix.caches.<nazwa>` i zegarem cats-effect. Ten ADR zapisuje decyzje z implementacji pierwszego kroku.
 
 ## Decyzja
 
 - **Moduł rdzenia `10_cache`** (`coilix-cache`, grupa `core`) zależy od `concurrency` i Caffeine 3.3.1 (Apache-2.0, z adnotacjami jspecify i Error Prone), bez Scaffeine. `CacheModule` dodaje beany `cachesSettings` i `caches`.
-- **`Cache[K, V]` na `IO`**: `get`, `getOrLoad`, `put`, `invalidate`, `invalidateAll`, `size`, `statistics`. Klucze są typowane, a nie tekstowe jak w implicits, i wartość nie musi rozszerzać `CacheElement`; czas życia wartości daje funkcja `CacheOptions.timeToLive`.
-- **Deduplikacja na `AsyncCache`**: `getOrLoad` wstawia nowy `CompletableFuture` przez `AsyncCache.get(key, mapping)` i po tożsamości zwróconego future'a wie, czy to ono ładuje, bez zmiennej jak w implicits. Nieudane i anulowane ładowanie usuwa swój future (`asMap().remove(key, future)`); czekający na anulowane ładowanie ładują sami, a na nieudane dostają jego błąd. Czekanie idzie przez `IO.async_` i `whenComplete`, bo `IO.fromCompletableFuture` anulowałby wspólny future przy anulowaniu czekającego.
+- **`Cache[K, V]` na `IO`**: `get`, `getOrLoad`, `put`, `invalidate`, `invalidateAll`, `size`, `statistics`. Klucze są typowane, a nie tekstowe, i wartość nie musi rozszerzać wspólnego typu; czas życia wartości daje funkcja `CacheOptions.timeToLive`.
+- **Deduplikacja na `AsyncCache`**: `getOrLoad` wstawia nowy `CompletableFuture` przez `AsyncCache.get(key, mapping)` i po tożsamości zwróconego future'a wie, czy to ono ładuje, bez zmiennej. Nieudane i anulowane ładowanie usuwa swój future (`asMap().remove(key, future)`); czekający na anulowane ładowanie ładują sami, a na nieudane dostają jego błąd. Czekanie idzie przez `IO.async_` i `whenComplete`, bo `IO.fromCompletableFuture` anulowałby wspólny future przy anulowaniu czekającego.
 - **`get` nie czeka na ładowanie w toku** (zwraca `None`), żeby odczyt nie blokował.
 - **Czas z cats-effect**: Caffeine czyta czas synchronicznie, także poza `IO`, więc `CacheTicker` trzyma ostatni `IO.monotonic` w `AtomicLong` (wyjątek od wartu `ThreadPrimitives` z uzasadnieniem), a każda operacja najpierw go przesuwa. Czas nie cofa się. Executor Caffeine wykonuje zadania w miejscu, więc wygasanie i listener działają przy operacji, a testy przechodzą pod `TestControl`.
 - **Czas życia przez `Expiry`**: krótszy z `time-to-live` i czasu wartości przy `prefer-shorter` (domyślnie), inaczej czas wartości; `refresh-on-access` liczy go od nowa przy odczycie.

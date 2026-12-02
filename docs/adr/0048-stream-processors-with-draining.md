@@ -6,7 +6,7 @@
 
 ## Kontekst
 
-ADR 0043 wymaga, żeby zatrzymanie procesora opartego na strumieniu opróżniało przepływ zamiast anulować fiber: źródło przestaje dawać elementy, reszta przepływu przetwarza i zatwierdza to, co już przeczytano, a anulowanie przychodzi dopiero po limicie czasu. ADR 0044 dał jeden styl, `IOProcessor`, na `FiberEngine`. Zatrzymanie dawało pracy połowę limitu na samodzielne zakończenie, a potem ją anulowało. Flow bulldozera (Kafka, paczki po 50 albo 5 s, zapis, zatwierdzenie) zapisany jako `IOProcessor` musiałby sam pilnować sygnału zatrzymania w każdym miejscu przepływu.
+ADR 0043 wymaga, żeby zatrzymanie procesora opartego na strumieniu opróżniało przepływ zamiast anulować fiber: źródło przestaje dawać elementy, reszta przepływu przetwarza i zatwierdza to, co już przeczytano, a anulowanie przychodzi dopiero po limicie czasu. ADR 0044 dał jeden styl, `IOProcessor`, na `FiberEngine`. Zatrzymanie dawało pracy połowę limitu na samodzielne zakończenie, a potem ją anulowało. Typowy przepływ (Kafka, paczki po 50 albo 5 s, zapis, zatwierdzenie) zapisany jako `IOProcessor` musiałby sam pilnować sygnału zatrzymania w każdym miejscu przepływu.
 
 ## Decyzja
 
