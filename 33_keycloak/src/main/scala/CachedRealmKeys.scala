@@ -5,6 +5,7 @@ import cats.effect.IO
 import com.nimbusds.jose.jwk.JWK
 import dev.coilix.annotation.Slf4s
 import dev.coilix.cache.Cache
+import dev.coilix.common.EitherIO
 import dev.coilix.security.AuthenticationError
 import scala.concurrent.duration.FiniteDuration
 
@@ -24,7 +25,7 @@ import scala.concurrent.duration.FiniteDuration
 case class CachedRealmKeys(cache: Cache[String, RealmKeySet], source: JwksSource, refreshInterval: FiniteDuration)
     extends RealmKeys {
 
-  override def key(realm: KeycloakRealm, keyId: String): EitherT[IO, AuthenticationError, JWK] =
+  override def key(realm: KeycloakRealm, keyId: String): EitherIO[AuthenticationError, JWK] =
     EitherT(loaded(realm).flatMap(found(realm, keyId, _)).handleErrorWith(unavailable(realm, _)))
 
   private def found(realm: KeycloakRealm, keyId: String, keys: RealmKeySet): IO[Either[AuthenticationError, JWK]] =

@@ -1,7 +1,7 @@
 package dev.coilix.cluster
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import scala.concurrent.duration.FiniteDuration
 
 /**
@@ -30,10 +30,10 @@ trait ClusterClient {
     endpoint: ClusterEndpoint[Req, Res],
     request:  Req,
     timeout:  FiniteDuration
-  ): EitherT[IO, ClusterError, Res]
+  ): EitherIO[ClusterError, Res]
 
   /** The response of `member` to `request`, waiting at most the request timeout. */
-  final def ask[Req, Res](member: Member, endpoint: ClusterEndpoint[Req, Res], request: Req): EitherT[IO, ClusterError, Res] =
+  final def ask[Req, Res](member: Member, endpoint: ClusterEndpoint[Req, Res], request: Req): EitherIO[ClusterError, Res] =
     ask(member, endpoint, request, requestTimeout)
 
   /** The response of every replica, this one included, to `request`, asked at the same time, each within `timeout`. */
@@ -51,5 +51,5 @@ trait ClusterClient {
   def tell[Req](member: Member, endpoint: ClusterEndpoint[Req, Unit], request: Req): IO[Unit]
 
   /** The response of the coordinator of the cluster to `request`, waiting at most the request timeout. */
-  def askCoordinator[Req, Res](endpoint: ClusterEndpoint[Req, Res], request: Req): EitherT[IO, ClusterError, Res]
+  def askCoordinator[Req, Res](endpoint: ClusterEndpoint[Req, Res], request: Req): EitherIO[ClusterError, Res]
 }

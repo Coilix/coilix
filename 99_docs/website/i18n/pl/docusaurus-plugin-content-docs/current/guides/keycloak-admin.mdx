@@ -9,6 +9,7 @@ import CodeBlock from '@theme/CodeBlock';
 import AdminYaml from '!!raw-loader!@examples/resources/guides/keycloak-admin/application.yaml';
 import StaffOnboarding from '!!raw-loader!@examples/scala/keycloak/StaffOnboarding.scala';
 import GroupCount from '!!raw-loader!@examples/scala/keycloak/GroupCount.scala';
+import DepotSetup from '!!raw-loader!@examples/scala/keycloak/DepotSetup.scala';
 
 Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
 
@@ -40,7 +41,7 @@ Klient loguje się przy pierwszym wywołaniu. Jedno wywołanie odnawia token, a 
 
 ## Wywołania
 
-`clients.client(nazwa).realm(realm)` daje serwisy realmu: `users`, `roles` (role realmu), `clientRoles(clientUuid)`, `rolesById` i `users.roles(id)` z mapowaniami ról użytkownika. Każde wywołanie zwraca `EitherT[IO, KeycloakError, A]`:
+`clients.client(nazwa).realm(realm)` daje serwisy realmu: `users`, `groups`, `roles` (role realmu), `clientRoles(clientUuid)`, `rolesById` oraz `users.roles(id)` i `groups.roles(id)` z mapowaniami ról. Każde wywołanie zwraca `EitherIO[KeycloakError, A]`, alias `EitherT[IO, KeycloakError, A]` z `coilix-common`:
 
 <CodeBlock language="scala" title="StaffOnboarding.scala">{StaffOnboarding}</CodeBlock>
 
@@ -48,6 +49,14 @@ Klient loguje się przy pierwszym wywołaniu. Jedno wywołanie odnawia token, a 
 - `users.list` przyjmuje `UserQuery` i `Page`, a `users.stream` czyta wszystkie trafienia strona po stronie jako strumień fs2.
 - Role nadaje się w postaci odczytanej z Keycloaka, więc ich identyfikatory się zgadzają.
 - Zmiana, np. `UserChange`, wysyła tylko ustawione pola, a Keycloak zachowuje pozostałe.
+
+## Realmy i grupy
+
+`client.realms` wypisuje i tworzy realmy, a realm czyta i zmienia swoje ustawienia (`Realm`, `RealmChange`, czasy w sekundach), zdarzenia i zdarzenia admina przez `EventQuery` i `AdminEventQuery`, to, jakie zdarzenia zapisuje, grupy domyślne i klucze, oraz kończy wszystkie swoje sesje. Grupy tworzą drzewo: `create` zakłada grupę najwyższego poziomu, `createChild` podgrupę, `move` przenosi grupę pod inną, a `byPath` znajduje grupę po ścieżce, np. `/staff/pickers`. Członkowie dziedziczą role swoich grup:
+
+<CodeBlock language="scala" title="DepotSetup.scala">{DepotSetup}</CodeBlock>
+
+`users.manage`, `groups.manage` i `roles.manage` włączają i wyłączają szczegółowe uprawnienia administracyjne.
 
 ## Błędy
 

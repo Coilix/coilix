@@ -6,6 +6,7 @@ import cats.effect.Ref
 import cats.effect.std.Mutex
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.EitherIO
 import io.circe.HCursor
 import io.circe.jawn
 import org.http4s.Method
@@ -49,7 +50,7 @@ case class RefreshingAdminTokens(
 
   private val operation: AdminOperation = AdminOperation(AdminMethod.Post, "/realms/{realm}/protocol/openid-connect/token")
 
-  override def current: EitherT[IO, KeycloakError, String] =
+  override def current: EitherIO[KeycloakError, String] =
     EitherT(usable.flatMap {
       case Some(token) => IO.pure(Right(token.access))
       case None        => mutex.lock.surround(renewed.value)
@@ -61,13 +62,13 @@ case class RefreshingAdminTokens(
   private def usable: IO[Option[AdminToken]] =
     (IO.monotonic, state.get).mapN((now, kept) => kept.filter(_.usableAt(now)))
 
-  private def renewed: EitherT[IO, KeycloakError, String] =
+  private def renewed: EitherIO[KeycloakError, String] =
     EitherT.liftF(usable).flatMap {
       case Some(token) => EitherT.rightT(token.access)
       case None        => obtained.semiflatTap(token => state.set(Some(token))).map(_.access)
     }
 
-  private def obtained: EitherT[IO, KeycloakError, AdminToken] =
+  private def obtained: EitherIO[KeycloakError, AdminToken] =
     EitherT.liftF((IO.monotonic, state.get).tupled).flatMap { (now, kept) =>
       kept.flatMap(_.refreshableAt(now)) match {
         case Some(refresh) => requested(grant.refreshForm(refresh)).recoverWith { case _: KeycloakError.SignInRefused => signedIn }
@@ -75,10 +76,10 @@ case class RefreshingAdminTokens(
       }
     }
 
-  private def signedIn: EitherT[IO, KeycloakError, AdminToken] =
+  private def signedIn: EitherIO[KeycloakError, AdminToken] =
     EitherT.liftF(logF.debug(s"Signing in Keycloak admin client $client")).flatMap(_ => requested(grant.tokenForm))
 
-  private def requested(form: List[(String, String)]): EitherT[IO, KeycloakError, AdminToken] =
+  private def requested(form: List[(String, String)]): EitherIO[KeycloakError, AdminToken] =
     EitherT(
       http
         .run(Request[IO](Method.POST, endpoint).withEntity(UrlForm(form*)))

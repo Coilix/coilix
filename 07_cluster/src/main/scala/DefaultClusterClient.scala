@@ -5,6 +5,7 @@ import cats.effect.IO
 import cats.effect.std.Supervisor
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.EitherIO
 import scala.concurrent.duration.FiniteDuration
 
 /**
@@ -36,7 +37,7 @@ case class DefaultClusterClient(
     endpoint: ClusterEndpoint[Req, Res],
     request:  Req,
     timeout:  FiniteDuration
-  ): EitherT[IO, ClusterError, Res] =
+  ): EitherIO[ClusterError, Res] =
     EitherT(
       replyOf(member, endpoint, request)
         .map(responseOf(member, endpoint, _))
@@ -53,7 +54,7 @@ case class DefaultClusterClient(
   override def tell[Req](member: Member, endpoint: ClusterEndpoint[Req, Unit], request: Req): IO[Unit] =
     supervisor.supervise(ask(member, endpoint, request).leftSemiflatMap(error => logF.warn(error.message)).value).void
 
-  override def askCoordinator[Req, Res](endpoint: ClusterEndpoint[Req, Res], request: Req): EitherT[IO, ClusterError, Res] =
+  override def askCoordinator[Req, Res](endpoint: ClusterEndpoint[Req, Res], request: Req): EitherIO[ClusterError, Res] =
     EitherT.liftF(cluster.coordinator).flatMap(ask(_, endpoint, request))
 
   private def replyOf[Req, Res](member: Member, endpoint: ClusterEndpoint[Req, Res], request: Req): IO[ClusterReply] =

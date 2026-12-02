@@ -5,13 +5,18 @@ import cats.effect.IO
 import cats.effect.Resource
 import cats.syntax.all.*
 import dasniko.testcontainers.keycloak.KeycloakContainer
+import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
 import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.EventsConfig
+import dev.coilix.keycloak.admin.model.NewGroup
 import dev.coilix.keycloak.admin.model.NewRole
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
+import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.UserChange
 import munit.CatsEffectSuite
+import org.keycloak.admin.client.Keycloak
 import org.keycloak.representations.idm.ClientRepresentation
 import org.keycloak.representations.idm.RealmRepresentation
 import org.testcontainers.DockerClientFactory
@@ -33,7 +38,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
 
   override def munitFixtures: Seq[munit.AnyFixture[?]] = List(keycloak)
 
-  private def withShop[A](use: RealmApi => EitherT[IO, KeycloakError, A]): IO[Either[KeycloakError, A]] = {
+  private def withShop[A](use: RealmApi => EitherIO[KeycloakError, A]): IO[Either[KeycloakError, A]] = {
     assume(keycloak().isDefined, "Docker is not available")
     val container = keycloak().fold(throw IllegalStateException("Docker is not available"))(identity)
     val settings  = AdminClientSettings(
@@ -44,6 +49,113 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
     KeycloakAdminClients.resource(KeycloakAdminSettings(Map("main" -> settings))).use(clients =>
       use(clients.client("main").realm("shop")).value
     )
+  }
+
+  private def container: KeycloakContainer = keycloak().fold(throw IllegalStateException("Docker is not available"))(identity)
+
+  private def signIn(username: String, password: String): EitherIO[KeycloakError, String] =
+    EitherIO.liftF(
+      Resource
+        .fromAutoCloseable(IO.blocking(Keycloak.getInstance(container.getAuthServerUrl, "shop", username, password, "shop-ui")))
+        .use(client => IO.blocking(client.tokenManager.getAccessTokenString))
+    )
+
+  test("creates a realm with settings, reads its keys, records its events and deletes it") {
+    withShop { shop =>
+      val depot = shop.client.realm("depot")
+      for {
+        _       <- shop.client.realms.create(
+                     "depot",
+                     RealmChange(displayName = Some("Depot"), accessTokenLifespan = Some(600), registrationAllowed = Some(true))
+                   )
+        listed  <- shop.client.realms.list()
+        created <- depot.get
+        _       <- depot.update(RealmChange(displayName = Some("Main depot"), bruteForceProtected = Some(true)))
+        changed <- depot.get
+        keys    <- depot.keys
+        _       <- depot.updateEventsConfig(EventsConfig(
+                     eventsEnabled      = true,
+                     eventsListeners    = List("jboss-logging"),
+                     enabledEventTypes  = List("LOGIN"),
+                     adminEventsEnabled = true
+                   ))
+        events  <- depot.eventsConfig
+        _       <- depot.delete
+        gone    <- EitherIO.liftF(depot.get.value)
+      } yield {
+        assert(listed.exists(_.realm == "depot"), listed.map(_.realm).toString)
+        assertEquals(
+          (created.displayName, created.accessTokenLifespan, created.registrationAllowed, created.enabled),
+          (Some("Depot"), Some(600), Some(true), Some(true))
+        )
+        assertEquals(
+          (changed.displayName, changed.bruteForceProtected, changed.accessTokenLifespan),
+          (Some("Main depot"), Some(true), Some(600))
+        )
+        assert(keys.active.contains("RS256") && keys.keys.exists(key => keys.active.get("RS256").contains(key.kid)), keys.toString)
+        assertEquals((events.eventsEnabled, events.enabledEventTypes, events.adminEventsEnabled), (true, List("LOGIN"), true))
+        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+      }
+    }
+  }
+
+  test("builds a tree of groups, moves a group, and gives members the roles of their group") {
+    withShop { shop =>
+      val groups = shop.groups
+      for {
+        staff     <- groups.create(NewGroup("staff", Some("All staff"), Map("plant" -> List("7"))))
+        parts     <- groups.createChild(staff, NewGroup("parts"))
+        temp      <- groups.create(NewGroup("temp"))
+        _         <- groups.move(temp, staff)
+        byPath    <- groups.byPath("/staff/parts")
+        children  <- groups.children(staff)
+        found     <- groups.list(GroupQuery(search = Some("staff")))
+        _         <- shop.roles.create(NewRole("stocker"))
+        stocker   <- shop.roles.get("stocker")
+        _         <- groups.roles(parts).grantRealm(List(stocker))
+        id        <- shop.users.create(NewUser("hank"))
+        _         <- shop.users.joinGroup(id, parts)
+        members   <- groups.members(parts)
+        effective <- shop.users.roles(id).effectiveRealmRoles()
+        _         <- shop.addDefaultGroup(staff)
+        defaults  <- shop.defaultGroups
+        _         <- shop.removeDefaultGroup(staff)
+        _         <- shop.users.delete(id)
+        _         <- groups.delete(staff)
+        gone      <- EitherIO.liftF(groups.get(parts).value)
+      } yield {
+        assertEquals(byPath.id, parts)
+        assertEquals(children.map(_.name).sorted, List("parts", "temp"))
+        assertEquals(found.headOption.map(group => (group.name, group.attributes)), Some(("staff", Map("plant" -> List("7")))))
+        assertEquals(members.map(_.username), List("hank"))
+        assert(effective.exists(_.name == "stocker"), effective.toString)
+        assertEquals(defaults.map(_.path), List(Some("/staff")))
+        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+      }
+    }
+  }
+
+  test("finds a sign-in among the user events and a created user among the admin events") {
+    withShop { shop =>
+      for {
+        _      <-
+          shop.updateEventsConfig(EventsConfig(eventsEnabled = true, enabledEventTypes = List("LOGIN"), adminEventsEnabled = true))
+        id     <- shop.users.create(NewUser(
+                    "ivy",
+                    firstName   = Some("Ivy"),
+                    lastName    = Some("Stone"),
+                    email       = Some("ivy@example.com"),
+                    credentials = List(PasswordCredential(Secret("Secret-123")))
+                  ))
+        _      <- signIn("ivy", "Secret-123")
+        logins <- shop.events(EventQuery(types = List("LOGIN"), user = Some(id.value)))
+        admin  <- shop.adminEvents(AdminEventQuery(operationTypes = List("CREATE"), resourceTypes = List("USER")))
+        _      <- shop.users.delete(id)
+      } yield {
+        assertEquals(logins.map(event => (event.`type`, event.userId, event.clientId)), List(("LOGIN", Some(id), Some("shop-ui"))))
+        assert(admin.exists(_.resourcePath.contains(s"users/${id.value}")), admin.toString)
+      }
+    }
   }
 
   test("creates, finds, changes, counts and deletes a user") {
@@ -155,9 +267,13 @@ object KeycloakAdminContainerTest {
     val orders = ClientRepresentation()
     orders.setClientId("orders")
     orders.setPublicClient(false)
+    val ui     = ClientRepresentation()
+    ui.setClientId("shop-ui")
+    ui.setPublicClient(true)
+    ui.setDirectAccessGrantsEnabled(true)
     realm.setRealm("shop")
     realm.setEnabled(true)
-    realm.setClients(List(orders).asJava)
+    realm.setClients(List(orders, ui).asJava)
     realm
   }
 }

@@ -1,7 +1,7 @@
 package dev.coilix.events
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.common.TypeInfo
 
 /**
@@ -29,6 +29,6 @@ object Events {
    * Publishes `event` like [[dev.coilix.events.EventPublisher.tryPublish]], returning a closed context as a
    * [[dev.coilix.events.PublishError]]. The effect fails with the error of the first synchronous listener that fails.
    */
-  def tryPublish[E: TypeInfo](event: E)(using publisher: EventPublisher): EitherT[IO, PublishError, Unit] =
+  def tryPublish[E: TypeInfo](event: E)(using publisher: EventPublisher): EitherIO[PublishError, Unit] =
     publisher.tryPublish(event)
 }

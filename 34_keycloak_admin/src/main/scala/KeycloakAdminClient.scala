@@ -1,7 +1,6 @@
 package dev.coilix.keycloak.admin
 
-import cats.data.EitherT
-import cats.effect.IO
+import dev.coilix.common.EitherIO
 
 /**
  * A client of the Admin REST API of one Keycloak, signed in as one client. [[realm]] gives the services of any realm the
@@ -18,7 +17,10 @@ trait KeycloakAdminClient {
   def name: String
 
   /** Sends `request` with a valid access token and reads its answer; a `401` is sent once more with a new token. */
-  def send[A](request: AdminRequest[A]): EitherT[IO, KeycloakError, A]
+  def send[A](request: AdminRequest[A]): EitherIO[KeycloakError, A]
+
+  /** The realms the signed-in client may see. */
+  def realms: RealmsApi = RealmsApi(this)
 
   /** The services of the realm `realm`. */
   def realm(realm: String): RealmApi = RealmApi(this, realm)

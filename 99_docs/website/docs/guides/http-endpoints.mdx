@@ -44,7 +44,7 @@ The trait does not compile when a parameter has no source or no decoder, a path 
 | `IO[A]` | `200` with the value as the body |
 | `IO[Unit]` | `204` |
 | `IO[Response[A]]` | the status, headers and body of the `Response` |
-| `EitherT[IO, E, Response[A]]` | the response, or the error `E` as a problem |
+| `EitherIO[E, Response[A]]` | the response, or the error `E` as a problem |
 
 The body is written by a given `BodyWriter`, which exists for text and bytes; with the `web-circe` module, types with a JSON handle are written as JSON (see [JSON](json.mdx)).
 

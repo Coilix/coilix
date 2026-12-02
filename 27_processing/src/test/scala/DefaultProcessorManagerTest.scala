@@ -1,8 +1,8 @@
 package dev.coilix.processing
 
-import cats.data.EitherT
 import cats.effect.IO
 import cats.syntax.all.*
+import dev.coilix.common.EitherIO
 import dev.coilix.config.ConfigurationException
 import dev.coilix.context.BeanCreationException
 import dev.coilix.context.NoSuchBeanException
@@ -23,7 +23,7 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
   private def running(id: ProcessorId, manager: ProcessorManager): IO[Boolean] =
     awaited(manager.status(id).io.map(_.all(WorkerState.Running)))
 
-  extension [A](operation: EitherT[IO, ProcessorError, A]) {
+  extension [A](operation: EitherIO[ProcessorError, A]) {
     private def io: IO[A] = ProcessorError.raised(operation)
   }
 

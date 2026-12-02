@@ -83,6 +83,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0076](0076-cache-module.md) | Moduł cache w rdzeniu | proponowana |
 | [0077](0077-keycloak-tokens.md) | Moduł keycloak: lokalna walidacja tokenów i plan przeniesienia Admin API | proponowana |
 | [0078](0078-keycloak-admin-client.md) | Klient Admin API Keycloaka (`keycloak-admin`) | proponowana |
+| [0079](0079-keycloak-groups-realms-either-io.md) | Grupy i realmy w kliencie Admin API oraz alias `EitherIO` | proponowana |
 
 ## Nowa decyzja
 

@@ -1,8 +1,8 @@
 package com.example
 package web
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.security.Public
 import dev.coilix.web.Body
 import dev.coilix.web.Get
@@ -20,7 +20,7 @@ trait OrderApi derives HttpEndpoints {
   def list(@Query customer: Option[String]): IO[String]
 
   @Get("/{id}")
-  def find(@Path id: String): EitherT[IO, OrderError, Response[String]]
+  def find(@Path id: String): EitherIO[OrderError, Response[String]]
 
   @Post("")
   def place(@Body item: String): IO[Response[String]]

@@ -6,6 +6,7 @@ import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.CoilixException
+import dev.coilix.common.EitherIO
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -59,7 +60,7 @@ case class DefaultApplicationContextBuilder(
     definitions: List[BeanDefinition],
     singletons:  List[RegisteredBean],
     interpreter: Option[EffectInterpreter]
-  ): EitherT[IO, ContextError, ConfigurableApplicationContext] =
+  ): EitherIO[ContextError, ConfigurableApplicationContext] =
     EitherT.liftF(IO(AtomicReference(Option.empty[(BeanRegistry, IO[Unit])]))).flatMap { beans =>
       val context = DefaultApplicationContext(registryOf(beans), destroyer, releaseOf(beans))
       EitherT(IO.blocking(planner.plan(definitions, contextBean(context) :: singletons)))
@@ -77,7 +78,7 @@ case class DefaultApplicationContextBuilder(
   private def executed(
     plan:        ContextPlan,
     interpreter: Option[EffectInterpreter]
-  ): EitherT[IO, ContextError, (BeanRegistry, IO[Unit])] = {
+  ): EitherIO[ContextError, (BeanRegistry, IO[Unit])] = {
     val completion = RegistryCompletion()
     execute(plan, interpreter, completion).semiflatTap((registry, _) => IO(completion.complete(registry)))
   }
@@ -89,7 +90,7 @@ case class DefaultApplicationContextBuilder(
     plan:        ContextPlan,
     interpreter: Option[EffectInterpreter],
     completion:  RegistryCompletion
-  ): EitherT[IO, ContextError, (BeanRegistry, IO[Unit])] = {
+  ): EitherIO[ContextError, (BeanRegistry, IO[Unit])] = {
     val effects             = interpreter.filter(_ => plan.effectful.nonEmpty)
     val (direct, effectful) = plan.levels.span(_.forall(!_.isEffectful))
     EitherT.cond[IO](plan.effectful.isEmpty || effects.nonEmpty, (), ContextError.EffectfulBeans(plan.effectful)) *>
@@ -106,7 +107,7 @@ case class DefaultApplicationContextBuilder(
     definitions.foldLeft(provided(plan, completion))(created)
   }
 
-  private def reported[A](creation: IO[A]): EitherT[IO, ContextError, A] =
+  private def reported[A](creation: IO[A]): EitherIO[ContextError, A] =
     EitherT(creation.attemptNarrow[CoilixException]).leftMap(ContextError.CreationFailed(_))
 
   private def provided(plan: ContextPlan, completion: RegistryCompletion): BeanRegistry =
@@ -114,7 +115,7 @@ case class DefaultApplicationContextBuilder(
 
   private def interpreted(levels: List[List[BeanDefinition]], registry: BeanRegistry)(
     interpreter: EffectInterpreter
-  ): EitherT[IO, ContextError, (BeanRegistry, IO[Unit])] =
+  ): EitherIO[ContextError, (BeanRegistry, IO[Unit])] =
     reported(
       IO.defer(interpreter.interpret(levels, registry, instantiator, destroyer).allocated)
         .onError(_ => IO.blocking(destroyer.destroy(registry.beans)))

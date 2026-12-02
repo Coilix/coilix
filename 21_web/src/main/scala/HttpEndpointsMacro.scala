@@ -1,7 +1,7 @@
 package dev.coilix.web
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.common.TypeInfo
 import dev.coilix.common.validation.Validator
 import dev.coilix.security.AccessContext
@@ -205,21 +205,21 @@ private[web] object HttpEndpointsMacro {
   ): Expr[R => IO[HttpResponse]] = {
     import quotes.reflect.*
     val responder: Expr[?] = Type.of[R] match {
-      case '[EitherT[IO, e, Response[a]]] =>
-        '{ (result: EitherT[IO, e, Response[a]]) =>
+      case '[EitherIO[e, Response[a]]] =>
+        '{ (result: EitherIO[e, Response[a]]) =>
           EndpointSupport.either[e, a]($call, result, ${ handlingOf[e](plan, call) })(using
             ${ need[BodyWriter[a]](plan, "the response") }
           )
         }
-      case '[IO[Response[a]]]             =>
+      case '[IO[Response[a]]]          =>
         '{ (result: IO[Response[a]]) =>
           EndpointSupport.response[a]($call, result)(using ${ need[BodyWriter[a]](plan, "the response") })
         }
-      case '[IO[Unit]]                    => '{ (result: IO[Unit]) => EndpointSupport.unit($call, result) }
-      case '[IO[a]]                       =>
+      case '[IO[Unit]]                 => '{ (result: IO[Unit]) => EndpointSupport.unit($call, result) }
+      case '[IO[a]]                    =>
         '{ (result: IO[a]) => EndpointSupport.value[a]($call, result)(using ${ need[BodyWriter[a]](plan, "the response") }) }
-      case _                              =>
-        report.errorAndAbort(s"${plan.where} must return EitherT[IO, E, Response[A]], IO[Response[A]], IO[A] or IO[Unit]")
+      case _                           =>
+        report.errorAndAbort(s"${plan.where} must return EitherIO[E, Response[A]], IO[Response[A]], IO[A] or IO[Unit]")
     }
     responder.asExprOf[R => IO[HttpResponse]]
   }

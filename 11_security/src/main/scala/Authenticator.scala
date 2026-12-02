@@ -1,7 +1,6 @@
 package dev.coilix.security
 
-import cats.data.EitherT
-import cats.effect.IO
+import dev.coilix.common.EitherIO
 
 /**
  * Finds out who presents the credentials of a request. The modules that serve requests, such as `web`, call it, and an
@@ -11,5 +10,5 @@ import cats.effect.IO
 trait Authenticator {
 
   /** The principal of the credentials, or why there is none. */
-  def authenticate(credentials: Credentials): EitherT[IO, AuthenticationError, Principal]
+  def authenticate(credentials: Credentials): EitherIO[AuthenticationError, Principal]
 }

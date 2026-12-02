@@ -1,5 +1,6 @@
 package dev.coilix.web
 
+import dev.coilix.common.EitherIO
 import munit.FunSuite
 
 final class HttpEndpointsCompileTest extends FunSuite {
@@ -54,7 +55,7 @@ final class HttpEndpointsCompileTest extends FunSuite {
       import cats.effect.IO
       @HttpApi("/plates")
       trait PlateApi derives HttpEndpoints {
-        @Get("") def list(): EitherT[IO, String, Response[String]]
+        @Get("") def list(): EitherIO[String, Response[String]]
       }
       """
     )
@@ -80,6 +81,6 @@ final class HttpEndpointsCompileTest extends FunSuite {
       """
     )
     assert(missing.contains("Parameter limit of PlateApi.list needs @Path, @Query, @Header, @Body or @Context"), missing)
-    assert(plain.contains("PlateApi.list must return EitherT[IO, E, Response[A]], IO[Response[A]], IO[A] or IO[Unit]"), plain)
+    assert(plain.contains("PlateApi.list must return EitherIO[E, Response[A]], IO[Response[A]], IO[A] or IO[Unit]"), plain)
   }
 }

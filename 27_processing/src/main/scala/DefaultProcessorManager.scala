@@ -8,6 +8,7 @@ import cats.effect.std.Supervisor
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.cluster.ReplicaIdentity
+import dev.coilix.common.EitherIO
 import dev.coilix.common.ResourceIO
 import dev.coilix.context.ApplicationContext
 import dev.coilix.context.CollectedComponents
@@ -49,35 +50,35 @@ case class DefaultProcessorManager(
   override def topology: ProcessingTopology =
     ProcessingTopology(identity.self, identity.replicaCount, managed.map(topologyOf))
 
-  override def status(id: ProcessorId): EitherT[IO, ProcessorError, ProcessorStatus] =
+  override def status(id: ProcessorId): EitherIO[ProcessorError, ProcessorStatus] =
     processorOf(id).semiflatMap(processor => runs.get.flatMap(current => statusOf(processor, current)))
 
-  override def start(id: ProcessorId): EitherT[IO, ProcessorError, Unit] =
+  override def start(id: ProcessorId): EitherIO[ProcessorError, Unit] =
     processorOf(id).semiflatMap(startShards)
 
-  override def stop(id: ProcessorId): EitherT[IO, ProcessorError, StopResult] = stop(id, settings.shutdownTimeout)
+  override def stop(id: ProcessorId): EitherIO[ProcessorError, StopResult] = stop(id, settings.shutdownTimeout)
 
-  override def stop(id: ProcessorId, timeout: FiniteDuration): EitherT[IO, ProcessorError, StopResult] =
+  override def stop(id: ProcessorId, timeout: FiniteDuration): EitherIO[ProcessorError, StopResult] =
     processorOf(id).semiflatMap(processor =>
       control.call(stopShards(keysOf(processor), ReleaseReason.Stopped, timeout).map(resultOf(id, _)))
     )
 
-  override def restart(id: ProcessorId): EitherT[IO, ProcessorError, Unit] =
+  override def restart(id: ProcessorId): EitherIO[ProcessorError, Unit] =
     processorOf(id).semiflatMap(processor =>
       control.call(keysOf(processor).traverse_(handle(_, WorkerEvent.RestartRequested)))
     )
 
-  override def restart(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit] =
+  override def restart(id: ProcessorId, shard: Int): EitherIO[ProcessorError, Unit] =
     processorOf(id).subflatMap(ownedKey(_, shard)).semiflatMap(key => control.call(handle(key, WorkerEvent.RestartRequested)))
 
-  override def pause(id: ProcessorId): EitherT[IO, ProcessorError, Unit] = onEveryShard(id, WorkerEvent.PauseRequested)
+  override def pause(id: ProcessorId): EitherIO[ProcessorError, Unit] = onEveryShard(id, WorkerEvent.PauseRequested)
 
-  override def pause(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit] =
+  override def pause(id: ProcessorId, shard: Int): EitherIO[ProcessorError, Unit] =
     onShard(id, shard, WorkerEvent.PauseRequested)
 
-  override def resume(id: ProcessorId): EitherT[IO, ProcessorError, Unit] = onEveryShard(id, WorkerEvent.ResumeRequested)
+  override def resume(id: ProcessorId): EitherIO[ProcessorError, Unit] = onEveryShard(id, WorkerEvent.ResumeRequested)
 
-  override def resume(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit] =
+  override def resume(id: ProcessorId, shard: Int): EitherIO[ProcessorError, Unit] =
     onShard(id, shard, WorkerEvent.ResumeRequested)
 
   override def health: IO[ProcessingHealth] =
@@ -106,13 +107,13 @@ case class DefaultProcessorManager(
       s"Shards ${result.abandoned.mkString(", ")} of processor ${result.id.name} did not stop within ${settings.shutdownTimeout}"
     )
 
-  private def onEveryShard(id: ProcessorId, event: WorkerEvent): EitherT[IO, ProcessorError, Unit] =
+  private def onEveryShard(id: ProcessorId, event: WorkerEvent): EitherIO[ProcessorError, Unit] =
     processorOf(id).semiflatMap(processor => control.call(keysOf(processor).traverse_(handle(_, event))))
 
-  private def onShard(id: ProcessorId, shard: Int, event: WorkerEvent): EitherT[IO, ProcessorError, Unit] =
+  private def onShard(id: ProcessorId, shard: Int, event: WorkerEvent): EitherIO[ProcessorError, Unit] =
     processorOf(id).subflatMap(ownedKey(_, shard)).semiflatMap(key => control.call(handle(key, event)))
 
-  private def processorOf(id: ProcessorId): EitherT[IO, ProcessorError, ManagedProcessor] =
+  private def processorOf(id: ProcessorId): EitherIO[ProcessorError, ManagedProcessor] =
     EitherT.fromOption[IO](byId.get(id), ProcessorError.NoSuchProcessor(id))
 
   private def startShards(processor: ManagedProcessor): IO[Unit] =

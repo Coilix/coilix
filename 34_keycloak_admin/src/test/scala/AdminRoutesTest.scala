@@ -1,11 +1,13 @@
 package dev.coilix.keycloak.admin
 
-import cats.data.EitherT
-import cats.effect.IO
 import cats.syntax.all.*
+import dev.coilix.common.EitherIO
 import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.FederatedIdentity
+import dev.coilix.keycloak.admin.model.GroupChange
 import dev.coilix.keycloak.admin.model.GroupId
+import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleChange
 import dev.coilix.keycloak.admin.model.RoleId
@@ -22,7 +24,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
 
   private final case class Route(
     name:     String,
-    call: RealmApi => EitherT[IO, KeycloakError, ?],
+    call: RealmApi => EitherIO[KeycloakError, ?],
     expected: (String, String, String, String, Option[String]),
     answer:   String = "[]"
   )
@@ -32,6 +34,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
   private val clerk = Role(RoleId("r1"), "clerk")
   private val role  = """{"id":"r1","name":"clerk"}"""
   private val json  = Some("application/json")
+  private val group = """{"id":"g1","name":"staff"}"""
   private val roles = """[{"id":"r1","name":"clerk","composite":false,"clientRole":false,"attributes":{}}]"""
 
   private val routes: List[Route] = List(
@@ -205,14 +208,137 @@ final class AdminRoutesTest extends CatsEffectSuite {
       "remove composites by id",
       _.rolesById.removeComposites(RoleId("r2"), List(clerk)),
       ("DELETE", "/admin/realms/shop/roles-by-id/r2/composites", "", roles, json)
-    )
+    ),
+    Route(
+      "search top groups by name and attributes",
+      _.groups.list(
+        GroupQuery(search = Some("staff"), attributes = Map("plant" -> "7"), populateHierarchy = Some(false)),
+        Page.of(0, 10)
+      ),
+      ("GET", "/admin/realms/shop/groups", "search=staff&q=plant%3A7&populateHierarchy=false&first=0&max=10", "", None)
+    ),
+    Route(
+      "count top groups",
+      _.groups.count(Some("st"), top = true),
+      ("GET", "/admin/realms/shop/groups/count", "search=st&top=true", "", None),
+      """{"count":2}"""
+    ),
+    Route("read a group", _.groups.get(GroupId("g1")), ("GET", "/admin/realms/shop/groups/g1", "", "", None), group),
+    Route(
+      "read a group by its path",
+      _.groups.byPath("/staff/parts desk"),
+      ("GET", "/admin/realms/shop/group-by-path/staff/parts%20desk", "", "", None),
+      group
+    ),
+    Route(
+      "change a group",
+      _.groups.update(GroupId("g1"), GroupChange(description = Some("Front desk"))),
+      ("PUT", "/admin/realms/shop/groups/g1", "", """{"description":"Front desk"}""", json)
+    ),
+    Route("delete a group", _.groups.delete(GroupId("g1")), ("DELETE", "/admin/realms/shop/groups/g1", "", "", None)),
+    Route(
+      "read the subgroups",
+      _.groups.children(GroupId("g1"), GroupQuery(subGroupsCount = Some(true))),
+      ("GET", "/admin/realms/shop/groups/g1/children", "subGroupsCount=true", "", None)
+    ),
+    Route(
+      "move a group under another",
+      _.groups.move(GroupId("g2"), GroupId("g1")),
+      ("POST", "/admin/realms/shop/groups/g1/children", "", """{"id":"g2"}""", json)
+    ),
+    Route(
+      "read the members",
+      _.groups.members(GroupId("g1"), Page.of(0, 50)),
+      ("GET", "/admin/realms/shop/groups/g1/members", "briefRepresentation=true&first=0&max=50", "", None)
+    ),
+    Route(
+      "grant realm roles to a group",
+      _.groups.roles(GroupId("g1")).grantRealm(List(clerk)),
+      ("POST", "/admin/realms/shop/groups/g1/role-mappings/realm", "", roles, json)
+    ),
+    Route(
+      "read the management permissions of a group",
+      _.groups.managementPermissions(GroupId("g1")),
+      ("GET", "/admin/realms/shop/groups/g1/management/permissions", "", "", None),
+      """{"enabled":false}"""
+    ),
+    Route(
+      "enable the management permissions of a group",
+      _.groups.manage(GroupId("g1"), enabled = true),
+      ("PUT", "/admin/realms/shop/groups/g1/management/permissions", "", """{"enabled":true,"scopePermissions":{}}""", json),
+      """{"enabled":true}"""
+    ),
+    Route(
+      "enable the management permissions of the users",
+      _.users.manage(enabled = true),
+      ("PUT", "/admin/realms/shop/users-management-permissions", "", """{"enabled":true,"scopePermissions":{}}""", json),
+      """{"enabled":true}"""
+    ),
+    Route(
+      "read the management permissions of the users",
+      _.users.managementPermissions,
+      ("GET", "/admin/realms/shop/users-management-permissions", "", "", None),
+      """{"enabled":false}"""
+    ),
+    Route(
+      "read the management permissions of a role",
+      _.roles.managementPermissions("clerk"),
+      ("GET", "/admin/realms/shop/roles/clerk/management/permissions", "", "", None),
+      """{"enabled":false}"""
+    ),
+    Route(
+      "enable the management permissions of a role",
+      _.roles.manage("clerk", enabled = false),
+      ("PUT", "/admin/realms/shop/roles/clerk/management/permissions", "", """{"enabled":false,"scopePermissions":{}}""", json),
+      """{"enabled":false}"""
+    ),
+    Route("read the realm", _.get, ("GET", "/admin/realms/shop", "", "", None), """{"realm":"shop"}"""),
+    Route(
+      "change the realm",
+      _.update(RealmChange(registrationAllowed = Some(true), accessTokenLifespan = Some(300))),
+      ("PUT", "/admin/realms/shop", "", """{"accessTokenLifespan":300,"registrationAllowed":true}""", json)
+    ),
+    Route("delete the realm", _.delete, ("DELETE", "/admin/realms/shop", "", "", None)),
+    Route(
+      "read user events by types and days",
+      _.events(EventQuery(types = List("LOGIN", "LOGIN_ERROR"), dateFrom = Some("2026-12-01")), Page.of(0, 100)),
+      ("GET", "/admin/realms/shop/events", "type=LOGIN&type=LOGIN_ERROR&dateFrom=2026-12-01&first=0&max=100", "", None)
+    ),
+    Route("clear the user events", _.clearEvents, ("DELETE", "/admin/realms/shop/events", "", "", None)),
+    Route(
+      "read admin events by operation and resource",
+      _.adminEvents(AdminEventQuery(operationTypes = List("CREATE"), resourceTypes = List("USER"), resourcePath = Some("users/*"))),
+      ("GET", "/admin/realms/shop/admin-events", "operationTypes=CREATE&resourceTypes=USER&resourcePath=users/%2A", "", None)
+    ),
+    Route("clear the admin events", _.clearAdminEvents, ("DELETE", "/admin/realms/shop/admin-events", "", "", None)),
+    Route("read the events config", _.eventsConfig, ("GET", "/admin/realms/shop/events/config", "", "", None), "{}"),
+    Route(
+      "set the events config",
+      _.updateEventsConfig(EventsConfig(eventsEnabled = true, eventsListeners = List("jboss-logging"))),
+      (
+        "PUT",
+        "/admin/realms/shop/events/config",
+        "",
+        """{"eventsEnabled":true,"eventsListeners":["jboss-logging"],"enabledEventTypes":[],"adminEventsEnabled":false,"adminEventsDetailsEnabled":false}""",
+        json
+      )
+    ),
+    Route("read the default groups", _.defaultGroups, ("GET", "/admin/realms/shop/default-groups", "", "", None)),
+    Route("add a default group", _.addDefaultGroup(GroupId("g1")), ("PUT", "/admin/realms/shop/default-groups/g1", "", "", None)),
+    Route(
+      "remove a default group",
+      _.removeDefaultGroup(GroupId("g1")),
+      ("DELETE", "/admin/realms/shop/default-groups/g1", "", "", None)
+    ),
+    Route("read the keys", _.keys, ("GET", "/admin/realms/shop/keys", "", "", None), "{}"),
+    Route("log out all sessions", _.logoutAll, ("POST", "/admin/realms/shop/logout-all", "", "", None), "{}")
   )
 
   routes.foreach { route =>
     test(s"${route.name}: ${route.expected._1} ${route.expected._2}") {
       FakeKeycloak.of {
-        case call if call.method == "GET" => FakeKeycloak.json(Status.Ok, route.answer)
-        case _                            => FakeKeycloak.noContent
+        case call if call.method == "GET" || route.answer != "[]" => FakeKeycloak.json(Status.Ok, route.answer)
+        case _                                                    => FakeKeycloak.noContent
       }.flatMap(keycloak => keycloak.admin.flatMap(admin => route.call(admin.realm("shop")).value).product(keycloak.adminRequests))
         .map { (result, recorded) =>
           assert(result.isRight, result.toString)

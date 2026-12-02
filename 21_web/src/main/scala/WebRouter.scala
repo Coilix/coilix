@@ -3,6 +3,7 @@ package dev.coilix.web
 import cats.data.EitherT
 import cats.effect.IO
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.EitherIO
 import dev.coilix.security.AccessContext
 import dev.coilix.security.AccessDecision
 import dev.coilix.security.AccessPolicy
@@ -86,7 +87,7 @@ case class WebRouter(
       if (bytes.length > settings.maxBodySize) IO.pure(tooLarge.response(context.requestId)) else answer(bytes)
     }
 
-  private def authenticated(request: HttpRequest): EitherT[IO, AuthenticationError, Option[Principal]] =
+  private def authenticated(request: HttpRequest): EitherIO[AuthenticationError, Option[Principal]] =
     request.header("authorization") match {
       case None                                                   => EitherT.rightT(None)
       case Some(value) if value.toLowerCase.startsWith("bearer ") =>

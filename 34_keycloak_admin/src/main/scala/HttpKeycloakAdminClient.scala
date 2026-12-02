@@ -4,6 +4,7 @@ import cats.data.EitherT
 import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.EitherIO
 import io.circe.Printer
 import org.http4s.AuthScheme
 import org.http4s.Credentials
@@ -37,7 +38,7 @@ import org.http4s.headers.`Content-Type`
 @Slf4s
 case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], tokens: AdminTokens) extends KeycloakAdminClient {
 
-  override def send[A](request: AdminRequest[A]): EitherT[IO, KeycloakError, A] =
+  override def send[A](request: AdminRequest[A]): EitherIO[KeycloakError, A] =
     for {
       uri    <- EitherT.fromEither[IO](addressOf(request))
       answer <- authorized(request, uri)
@@ -54,7 +55,7 @@ case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], to
         ))
     }
 
-  private def authorized(request: AdminRequest[?], uri: Uri): EitherT[IO, KeycloakError, AdminReply] =
+  private def authorized(request: AdminRequest[?], uri: Uri): EitherIO[KeycloakError, AdminReply] =
     tokens.current.flatMap(token => exchanged(request, uri, token).map(token -> _)).flatMap {
       case (token, answer) if answer.status == 401 =>
         EitherT.liftF(tokens.reject(token) *>
@@ -63,7 +64,7 @@ case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], to
       case (_, answer)                             => EitherT.rightT(answer)
     }
 
-  private def exchanged(request: AdminRequest[?], uri: Uri, token: String): EitherT[IO, KeycloakError, AdminReply] =
+  private def exchanged(request: AdminRequest[?], uri: Uri, token: String): EitherIO[KeycloakError, AdminReply] =
     EitherT(
       http
         .run(httpRequest(request, uri, token))

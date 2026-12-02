@@ -8,6 +8,7 @@ import cats.effect.Ref
 import cats.effect.std.Supervisor
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.EitherIO
 import dev.coilix.common.GenericType
 import dev.coilix.common.ResourceIO
 import dev.coilix.common.TypeInfo
@@ -69,7 +70,7 @@ case class DefaultEventBus(
 
   private val cancelGrace = 1.second
 
-  override def tryPublish[E: TypeInfo](event: E): EitherT[IO, PublishError, Unit] =
+  override def tryPublish[E: TypeInfo](event: E): EitherIO[PublishError, Unit] =
     EitherT(IO(Objects.requireNonNull(boxed(event), "event")).flatMap(value =>
       published(value, typeOf(value, TypeInfo[E].genericType))
     ))

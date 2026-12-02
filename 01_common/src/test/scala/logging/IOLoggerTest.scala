@@ -67,9 +67,9 @@ final class IOLoggerTest extends CatsEffectSuite {
     val recording  = RecordingLogger(allLevels)
     val logger     = IOLogger(recording)
     val inEither   = for {
-      _ <- logger[[A] =>> EitherT[IO, String, A]].info("in EitherT")
+      _ <- logger[[A] =>> EitherIO[String, A]].info("in EitherT")
       _ <- EitherT.leftT[IO, Unit]("stopped")
-      _ <- logger[[A] =>> EitherT[IO, String, A]].info("never logged")
+      _ <- logger[[A] =>> EitherIO[String, A]].info("never logged")
     } yield ()
     val inResource = logger[[A] =>> Resource[IO, A]].debug("in Resource", IllegalStateException("noted"))
     for {

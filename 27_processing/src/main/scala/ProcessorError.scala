@@ -1,8 +1,8 @@
 package dev.coilix.processing
 
-import cats.data.EitherT
 import cats.effect.IO
 import dev.coilix.common.CoilixException
+import dev.coilix.common.EitherIO
 
 /**
  * A predictable reason why an operation of the [[dev.coilix.processing.ProcessorManager]] cannot be done, returned as the left
@@ -48,6 +48,6 @@ enum ProcessorError {
 object ProcessorError {
 
   /** The value of `operation`, failing the effect with the [[dev.coilix.processing.ProcessorError.exception]] of an error. */
-  def raised[A](operation: EitherT[IO, ProcessorError, A]): IO[A] =
+  def raised[A](operation: EitherIO[ProcessorError, A]): IO[A] =
     operation.foldF(error => IO.raiseError(error.exception), IO.pure)
 }

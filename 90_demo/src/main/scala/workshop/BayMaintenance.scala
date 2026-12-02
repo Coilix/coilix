@@ -1,8 +1,7 @@
 package dev.coilix.demo
 package workshop
 
-import cats.data.EitherT
-import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.processing.ProcessingHealth
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
@@ -18,9 +17,9 @@ import dev.coilix.processing.ProcessorManager
 case class BayMaintenance(processors: ProcessorManager) {
 
   /** Pauses the check-in and returns the health of the processors meanwhile. */
-  def closeBays: EitherT[IO, ProcessorError, ProcessingHealth] =
+  def closeBays: EitherIO[ProcessorError, ProcessingHealth] =
     processors.pause(WorkshopProcessor.VehicleCheckIn).semiflatMap(_ => processors.health)
 
   /** Resumes the check-in. */
-  def openBays: EitherT[IO, ProcessorError, Unit] = processors.resume(WorkshopProcessor.VehicleCheckIn)
+  def openBays: EitherIO[ProcessorError, Unit] = processors.resume(WorkshopProcessor.VehicleCheckIn)
 }

@@ -301,6 +301,18 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  test("lists the team of mechanics from their Keycloak group") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      NorthsideKeycloak(calls).clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO(bean[StaffAccounts].team(WorkshopRole.Mechanic).value)
+      }
+    }.assertEquals(Right(List("anna", "piotr")))
+  }
+
   coilixTest("uploads the fleet to the registry of the manufacturer in one batch") {
     for {
       uploaded <- awaitedStatus(bean[ProcessorManager], WorkshopProcessor.FleetRegistryUpload)(_.all(WorkerState.Completed))

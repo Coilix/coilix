@@ -20,7 +20,7 @@ import org.slf4j.Logger
  *
  * The message is built only when the effect runs and the level is enabled, so a debug message costs nothing while debug is off.
  *
- * The same calls in another effect with `Sync`, such as `ResourceIO[*]`, `EitherT[IO, E, *]` or the `F` of polymorphic code,
+ * The same calls in another effect with `Sync`, such as `ResourceIO[*]`, `EitherIO[E, *]` or the `F` of polymorphic code,
  * come from `logF[F]`, a [[dev.coilix.common.logging.LoggerF]]:
  *
  * ```scala
