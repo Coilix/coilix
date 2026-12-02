@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Krok 4 COILIX-00042 przenosi z biblioteki `pawelwojcik7/keycloak` klientów, zakresy klientów i mappery protokołów. W bibliotece mapowania zakresów (`scope-mappings`) i mappery protokołów były osobnymi serwisami dla klienta i dla zakresu, choć Admin API ma dla nich te same operacje.
+Krok 4 COILIX-00042 dodaje klientów, zakresy klientów i mappery protokołów. Admin API ma te same operacje mapowań zakresów (`scope-mappings`) i mapperów protokołów dla klienta i dla zakresu klienta, różni je tylko ścieżka.
 
 ## Decyzja
 

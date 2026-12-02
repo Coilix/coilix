@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-ADR 0077 postanowił przenieść do Coilix pełne Admin API biblioteki `pawelwojcik7/keycloak` (`org.optimus:keycloak` 1.9.1) i ją wycofać. Biblioteka stoi na pekko-http i metodach generycznych w `F[_]`, trzyma realm w konfiguracji klienta (jeden klient zarządza jednym realmem), ma błędy z surowym ciałem odpowiedzi po redakcji, loguje rzeczywiste ścieżki (z nazwami użytkowników) i modele, które rozjechały się z API: `User.id` jako `UUID` (użytkownicy federacji mają inne identyfikatory), `requiredActions` jako zamknięty enum, `access` jako obiekt, brak `userProfileMetadata`. Opiekun poprosił o klienta ładniejszego, z lepszymi błędami i routingiem, z modelami sprawdzonymi z dokumentacją najnowszego Keycloaka.
+ADR 0077 postanowił dać aplikacjom pełny klient Admin API Keycloaka w Coilix. Klient ma obsługiwać wiele realmów jednym połączeniem (realm w wywołaniu, nie w konfiguracji klienta), zwracać błędy bez surowego ciała odpowiedzi, logować szablon operacji zamiast rzeczywistej ścieżki (z nazwami użytkowników) i mieć modele zgodne z API: identyfikatory użytkowników jako tekst (użytkownicy federacji nie mają UUID), `requiredActions` jako otwarta lista, `access` jako mapa, `userProfileMetadata`. Modele sprawdzamy z dokumentacją najnowszego Keycloaka.
 
 ## Decyzja
 

@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Klient Keycloaka z `authorizationServicesEnabled` jest serwerem zasobów: ma zasoby, zakresy, polityki i uprawnienia (`/clients/{client-uuid}/authz/resource-server`). Biblioteka `pawelwojcik7/keycloak` tego obszaru nie miała. Specyfikacja OpenAPI Keycloaka 26.8.2 opisuje polityki tylko ogólnie (`POST /policy` z ciałem `string`, `AbstractPolicyRepresentation`), a pola reguły zależą od typu polityki i leżą obok pól wspólnych. Sprawdzenie na Keycloaku 26.8.2 pokazało też, że:
+Klient Keycloaka z `authorizationServicesEnabled` jest serwerem zasobów: ma zasoby, zakresy, polityki i uprawnienia (`/clients/{client-uuid}/authz/resource-server`). Specyfikacja OpenAPI Keycloaka 26.8.2 opisuje polityki tylko ogólnie (`POST /policy` z ciałem `string`, `AbstractPolicyRepresentation`), a pola reguły zależą od typu polityki i leżą obok pól wspólnych. Sprawdzenie na Keycloaku 26.8.2 pokazało też, że:
 
 - endpointy typowane (`/policy/{type}`, `/policy/{type}/{id}`, `/permission/{type}/{id}`) przyjmują i zwracają pola swojego typu, a tworzenie zwraca `201` z całą polityką (z id), a nie `Location`,
 - odczyt typowany polityki zagregowanej i uprawnienia pomija polityki, zasoby i zakresy, które trzeba czytać z `associatedPolicies`, `resources` i `scopes`,

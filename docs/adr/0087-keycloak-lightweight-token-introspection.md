@@ -24,4 +24,4 @@ Klient Keycloaka z opcją *Always use lightweight access token* dostaje tokeny b
 ## Konsekwencje
 
 - `KeycloakTokenVerifier` ma nowy parametr `introspector`, a `KeycloakRealm` i `KeycloakRealmSettings` nowe pola; moduł nie był jeszcze wydany.
-- Krok 5 COILIX-00042 jest skończony; dalej przewodnik migracji z biblioteki, przejście bulldozera i archiwizacja biblioteki (krok 6).
+- Krok 5 COILIX-00042 jest skończony, a z nim cały task.
