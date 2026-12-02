@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Organizacje Keycloaka (`/admin/realms/{realm}/organizations`, realm z `organizationsEnabled`) grupują użytkowników firm klientów: mają domeny, atrybuty, członków zarządzanych i niezarządzanych, zaproszenia e-mail, powiązanych dostawców tożsamości i od Keycloaka 26 własne drzewo grup z mapowaniami ról. Biblioteka `pawelwojcik7/keycloak` tego obszaru nie miała. Sprawdzenie na Keycloaku 26.8.2 pokazało, że:
+Organizacje Keycloaka (`/admin/realms/{realm}/organizations`, realm z `organizationsEnabled`) grupują użytkowników firm klientów: mają domeny, atrybuty, członków zarządzanych i niezarządzanych, zaproszenia e-mail, powiązanych dostawców tożsamości i od Keycloaka 26 własne drzewo grup z mapowaniami ról. Sprawdzenie na Keycloaku 26.8.2 pokazało, że:
 
 - zaproszenia (`members/invite-user`, `members/invite-existing-user`) przyjmują ciało `application/x-www-form-urlencoded`, a bez ustawień SMTP realmu kończą się `500`,
 - dodanie członka i dostawcy tożsamości przyjmuje sam identyfikator jako tekst JSON, a zmiana typu członkostwa samą nazwę typu,

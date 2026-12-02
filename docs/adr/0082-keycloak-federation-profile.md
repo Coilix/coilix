@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Druga część kroku 5 pokrywa federację użytkowników (LDAP), profil użytkownika, wykrywanie ataków i informacje o serwerze. Część tych endpointów (`/admin/serverinfo`, `user-storage/{id}/sync`, `testLDAPConnection`, `ldap-server-capabilities`, `user-storage/{id}/name`) nie występuje w specyfikacji OpenAPI Keycloaka 26.8.2, choć używa ich konsola admina i miała je biblioteka `pawelwojcik7/keycloak`.
+Druga część kroku 5 pokrywa federację użytkowników (LDAP), profil użytkownika, wykrywanie ataków i informacje o serwerze. Część tych endpointów (`/admin/serverinfo`, `user-storage/{id}/sync`, `testLDAPConnection`, `ldap-server-capabilities`, `user-storage/{id}/name`) nie występuje w specyfikacji OpenAPI Keycloaka 26.8.2, choć używa ich konsola admina.
 
 ## Decyzja
 

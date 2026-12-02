@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Opiekun postanowił pokryć całe Admin API Keycloaka, także obszary, których biblioteka `pawelwojcik7/keycloak` nie miała, z dokumentacją OpenAPI Keycloaka jako źródłem prawdy. Pierwsza część kroku 5 to logowanie: dostawcy tożsamości, przepływy uwierzytelniania i wymagane akcje.
+Opiekun postanowił pokryć całe Admin API Keycloaka, z dokumentacją OpenAPI Keycloaka jako źródłem prawdy. Pierwsza część kroku 5 to logowanie: dostawcy tożsamości, przepływy uwierzytelniania i wymagane akcje.
 
 ## Decyzja
 
