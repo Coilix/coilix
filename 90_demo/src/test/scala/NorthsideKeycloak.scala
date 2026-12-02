@@ -1,0 +1,44 @@
+package dev.coilix.demo
+
+import cats.effect.IO
+import cats.effect.Ref
+import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.admin.AdminClientSettings
+import dev.coilix.keycloak.admin.HttpKeycloakAdminClient
+import dev.coilix.keycloak.admin.KeycloakAdminClients
+import dev.coilix.keycloak.admin.RefreshingAdminTokens
+import org.http4s.HttpApp
+import org.http4s.Request
+import org.http4s.Response
+import org.http4s.Status
+import org.http4s.Uri
+import org.http4s.client.Client
+import org.http4s.headers.Location
+
+/** A Keycloak in memory that answers the calls of the staff onboarding and records them. */
+final case class NorthsideKeycloak(calls: Ref[IO, List[String]]) {
+
+  private val base = Uri.unsafeFromString("http://login.northside.test")
+
+  def clients: IO[KeycloakAdminClients] = {
+    val http     = Client.fromHttpApp(HttpApp[IO](answer))
+    val settings = AdminClientSettings(base.renderString, clientId = "workshop-admin", clientSecret = Some(Secret("demo")))
+    IO.fromEither(settings.grant.left.map(IllegalArgumentException(_)))
+      .flatMap(RefreshingAdminTokens.of("northside", base, settings, _, http))
+      .map(tokens => KeycloakAdminClients(Map("northside" -> HttpKeycloakAdminClient("northside", base, http, tokens))))
+  }
+
+  private def answer(request: Request[IO]): IO[Response[IO]] = {
+    val path = request.uri.path.renderString
+    calls.update(_ :+ s"${request.method.name} $path") *>
+      (path match {
+        case p if p.endsWith("/token")                => text("""{"access_token":"t1","expires_in":300}""")
+        case "/admin/realms/northside/users"          =>
+          IO.pure(Response[IO](Status.Created).putHeaders(Location(base / "admin" / "realms" / "northside" / "users" / "u-42")))
+        case "/admin/realms/northside/roles/mechanic" => text("""{"id":"r-mech","name":"mechanic"}""")
+        case _                                        => IO.pure(Response[IO](Status.NoContent))
+      })
+  }
+
+  private def text(body: String): IO[Response[IO]] = IO.pure(Response[IO](Status.Ok).withEntity(body))
+}

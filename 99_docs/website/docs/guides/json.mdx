@@ -42,7 +42,7 @@ The handle works for the type and also for its `Option`, `List`, `Vector`, `Set`
 
 ## How types are written
 
-- A case class is an object of its fields. A missing `Option` field reads as `None`, and any other missing field fails with its path, such as `.delivery.address`.
+- A case class is an object of its fields. A missing field with a default value reads as its default, a missing `Option` field as `None`, and any other missing field fails with its path, such as `.delivery.address`.
 - A [value type](value-types.mdx) is written as its inner value. Its constructor runs when it is read, so its checks reject invalid values with their message:
 
 <CodeBlock language="scala" title="ParcelId.scala">{ParcelId}</CodeBlock>

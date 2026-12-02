@@ -1,6 +1,7 @@
 package dev.coilix.demo
 
 import cats.effect.IO
+import cats.effect.Ref
 import cats.effect.unsafe.IORuntime
 import cats.syntax.all.*
 import dev.coilix.cache.Cache
@@ -33,13 +34,17 @@ import dev.coilix.demo.workshop.RecallBoard
 import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
 import dev.coilix.demo.workshop.ServiceDesk
+import dev.coilix.demo.workshop.StaffAccounts
 import dev.coilix.demo.workshop.TroubleshootingDesk
 import dev.coilix.demo.workshop.WarrantyClaim
 import dev.coilix.demo.workshop.WarrantyDesk
 import dev.coilix.demo.workshop.WorkshopProcessor
+import dev.coilix.demo.workshop.WorkshopRole
 import dev.coilix.diagnostics.Health
 import dev.coilix.diagnostics.HealthStatus
 import dev.coilix.keycloak.KeycloakTestRealm
+import dev.coilix.keycloak.admin.KeycloakAdminClients
+import dev.coilix.keycloak.admin.model.UserId
 import dev.coilix.logging.LogLevel
 import dev.coilix.logging.LogLevels
 import dev.coilix.processing.ErrorClass
@@ -268,6 +273,31 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         assertEquals(invalid.status, Status.BadRequest)
         assert(invalid.body.contains("at .customer"), invalid.body)
       }
+    }
+  }
+
+  test("opens the Keycloak account of a new mechanic through the Admin API") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      val keycloak = NorthsideKeycloak(calls)
+      keycloak.clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO(bean[StaffAccounts].hire("ola", "ola@northside.example", WorkshopRole.Mechanic).value)
+      }.product(calls.get)
+    }.map { (hired, recorded) =>
+      assertEquals(hired, Right(UserId("u-42")))
+      assertEquals(
+        recorded,
+        List(
+          "POST /realms/master/protocol/openid-connect/token",
+          "POST /admin/realms/northside/users",
+          "GET /admin/realms/northside/roles/mechanic",
+          "POST /admin/realms/northside/users/u-42/role-mappings/realm",
+          "PUT /admin/realms/northside/users/u-42/execute-actions-email"
+        )
+      )
     }
   }
 

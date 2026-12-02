@@ -42,7 +42,7 @@ Uchwyt działa dla typu, a także dla jego `Option`, `List`, `Vector`, `Set`, `S
 
 ## Jak zapisują się typy
 
-- Case class to obiekt jej pól. Brakujące pole `Option` czyta się jako `None`, a każde inne brakujące pole kończy się błędem z jego ścieżką, np. `.delivery.address`.
+- Case class to obiekt jej pól. Brakujące pole z wartością domyślną czyta się jako tę wartość, brakujące pole `Option` jako `None`, a każde inne brakujące pole kończy się błędem z jego ścieżką, np. `.delivery.address`.
 - [Typ wartości](value-types.mdx) zapisuje się jako jego wewnętrzna wartość. Przy odczycie działa jego konstruktor, więc jego kontrole odrzucają złe wartości ze swoim komunikatem:
 
 <CodeBlock language="scala" title="ParcelId.scala">{ParcelId}</CodeBlock>

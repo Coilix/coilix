@@ -36,7 +36,7 @@
 | `com.github.ben-manes.caffeine:caffeine` | 3.3.1 | Apache-2.0 | `cache` | tak |
 | `org.jspecify:jspecify`, `com.google.errorprone:error_prone_annotations` (przez caffeine) | 1.0.1, 2.50.0 | Apache-2.0 | `cache` | tak |
 | `io.circe:circe-core_3`, `circe-numbers_3` | 0.14.17 | Apache-2.0 | `json` | tak |
-| `io.circe:circe-jawn_3` | 0.14.17 | Apache-2.0 | `web-circe` | tak |
+| `io.circe:circe-jawn_3` | 0.14.17 | Apache-2.0 | `web-circe`, `keycloak-admin` | tak |
 | `org.typelevel:jawn-parser_3` (przez circe-jawn) | 1.8.0 | MIT | `web-circe` | tak |
 | `com.github.fd4s:fs2-kafka_3` | 3.9.1 | Apache-2.0 | `kafka` | tak |
 | `org.apache.kafka:kafka-clients` (przez fs2-kafka) | 3.9.1 | Apache-2.0 | `kafka` | tak |

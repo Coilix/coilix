@@ -1,0 +1,163 @@
+package dev.coilix.keycloak.admin
+
+import cats.data.EitherT
+import cats.effect.IO
+import cats.effect.Resource
+import cats.syntax.all.*
+import dasniko.testcontainers.keycloak.KeycloakContainer
+import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.NewRole
+import dev.coilix.keycloak.admin.model.NewUser
+import dev.coilix.keycloak.admin.model.PasswordCredential
+import dev.coilix.keycloak.admin.model.UserChange
+import munit.CatsEffectSuite
+import org.keycloak.representations.idm.ClientRepresentation
+import org.keycloak.representations.idm.RealmRepresentation
+import org.testcontainers.DockerClientFactory
+import scala.concurrent.duration.Duration
+import scala.concurrent.duration.DurationInt
+import scala.jdk.CollectionConverters.*
+
+final class KeycloakAdminContainerTest extends CatsEffectSuite {
+
+  override def munitIOTimeout: Duration = 5.minutes
+
+  private val keycloak = ResourceSuiteLocalFixture(
+    "keycloak",
+    Resource.eval(IO.blocking(DockerClientFactory.instance.isDockerAvailable)).flatMap { available =>
+      if (available) Resource.make(IO.blocking(KeycloakAdminContainerTest.started()))(c => IO.blocking(c.stop())).map(Some(_))
+      else Resource.pure(None)
+    }
+  )
+
+  override def munitFixtures: Seq[munit.AnyFixture[?]] = List(keycloak)
+
+  private def withShop[A](use: RealmApi => EitherT[IO, KeycloakError, A]): IO[Either[KeycloakError, A]] = {
+    assume(keycloak().isDefined, "Docker is not available")
+    val container = keycloak().fold(throw IllegalStateException("Docker is not available"))(identity)
+    val settings  = AdminClientSettings(
+      container.getAuthServerUrl,
+      username = Some(container.getAdminUsername),
+      password = Some(Secret(container.getAdminPassword))
+    )
+    KeycloakAdminClients.resource(KeycloakAdminSettings(Map("main" -> settings))).use(clients =>
+      use(clients.client("main").realm("shop")).value
+    )
+  }
+
+  test("creates, finds, changes, counts and deletes a user") {
+    withShop { shop =>
+      val users = shop.users
+      for {
+        id      <- users.create(NewUser(
+                     "ann",
+                     email       = Some("ann@example.com"),
+                     firstName   = Some("Ann"),
+                     lastName    = Some("Clerk"),
+                     credentials = List(PasswordCredential(Secret("Secret-123")))
+                   ))
+        found   <- users.find("ann")
+        _       <- users.update(id, UserChange(firstName = Some("Anna")))
+        changed <- users.get(id, profileMetadata = true)
+        count   <- users.count(UserQuery(search = Some("ann")))
+        creds   <- users.credentials(id)
+        _       <- users.delete(id)
+        gone    <- EitherT.liftF(users.get(id).value)
+      } yield {
+        assertEquals(found.map(_.id), Some(id))
+        assertEquals((changed.firstName, changed.email, changed.enabled), (Some("Anna"), Some("ann@example.com"), true))
+        assert(changed.userProfileMetadata.exists(_.attributes.exists(_.name == "email")), changed.toString)
+        assertEquals(count, 1)
+        assertEquals(creds.map(_.`type`), List("password"))
+        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+      }
+    }
+  }
+
+  test("reports a taken user name as a conflict and a refused e-mail with its field") {
+    withShop { shop =>
+      for {
+        id        <- shop.users.create(NewUser("bob", email = Some("bob@example.com")))
+        duplicate <- EitherT.liftF(shop.users.create(NewUser("bob")).value)
+        invalid   <- EitherT.liftF(shop.users.create(NewUser("carl", email = Some("not-an-email"))).value)
+        _         <- shop.users.delete(id)
+      } yield {
+        assertEquals(duplicate.left.map(_.code), Left("keycloak.conflict"))
+        invalid match {
+          case Left(KeycloakError.Invalid(_, problem)) =>
+            assert(problem.fields.exists(_.field == "email") || problem.message.isDefined, problem.toString)
+          case other                                   => fail(s"Expected Invalid, got $other")
+        }
+      }
+    }
+  }
+
+  test("grants a composite realm role and a client role, and reads the effective roles") {
+    withShop { shop =>
+      val orders =
+        ClientUuid(KeycloakAdminContainerTest.ordersUuid(keycloak().fold(throw IllegalStateException("no Keycloak"))(identity)))
+      for {
+        _         <- shop.roles.create(NewRole("clerk", Some("Serves customers")))
+        _         <- shop.roles.create(NewRole("manager"))
+        clerk     <- shop.roles.get("clerk")
+        _         <- shop.roles.addComposites("manager", List(clerk))
+        manager   <- shop.roles.get("manager")
+        _         <- shop.clientRoles(orders).create(NewRole("refund"))
+        refund    <- shop.clientRoles(orders).get("refund")
+        id        <- shop.users.create(NewUser("dora"))
+        _         <- shop.users.roles(id).grantRealm(List(manager))
+        _         <- shop.users.roles(id).grantClient(orders, List(refund))
+        effective <- shop.users.roles(id).effectiveRealmRoles()
+        mappings  <- shop.users.roles(id).all
+        holders   <- shop.roles.users("manager")
+        byId      <- shop.rolesById.get(clerk.id)
+        _         <- shop.users.delete(id)
+      } yield {
+        assert(manager.composite, manager.toString)
+        assert(effective.map(_.name).toSet.contains("clerk"), effective.toString)
+        assertEquals(mappings.realmMappings.map(_.name).filter(Set("manager", "clerk")), List("manager"))
+        assertEquals(mappings.clientMappings.get("orders").map(_.mappings.map(_.name)), Some(List("refund")))
+        assertEquals(holders.map(_.username), List("dora"))
+        assertEquals(byId.name, "clerk")
+      }
+    }
+  }
+
+  test("streams all users of a realm page by page") {
+    withShop { shop =>
+      for {
+        ids    <- List("erin", "fred", "gina").traverse(name => shop.users.create(NewUser(name)))
+        listed <-
+          EitherT.liftF(shop.users.stream(UserQuery(briefRepresentation = Some(true)), pageSize = 2).map(_.username).compile.toList)
+        _      <- ids.traverse(shop.users.delete)
+      } yield assertEquals(listed.filter(Set("erin", "fred", "gina")).sorted, List("erin", "fred", "gina"))
+    }
+  }
+}
+
+object KeycloakAdminContainerTest {
+
+  val image: String = "quay.io/keycloak/keycloak:26.8.2"
+
+  def started(): KeycloakContainer = {
+    val container = KeycloakContainer(image)
+    container.start()
+    container.getKeycloakAdminClient.realms.create(shop)
+    container
+  }
+
+  def ordersUuid(container: KeycloakContainer): String =
+    container.getKeycloakAdminClient.realm("shop").clients.findByClientId("orders").asScala.map(_.getId).headOption.getOrElse("")
+
+  private def shop: RealmRepresentation = {
+    val realm  = RealmRepresentation()
+    val orders = ClientRepresentation()
+    orders.setClientId("orders")
+    orders.setPublicClient(false)
+    realm.setRealm("shop")
+    realm.setEnabled(true)
+    realm.setClients(List(orders).asJava)
+    realm
+  }
+}

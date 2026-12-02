@@ -1,5 +1,6 @@
 package dev.coilix.json
 
+import io.circe.ACursor
 import io.circe.Decoder
 import io.circe.DecodingFailure
 import io.circe.Encoder
@@ -172,12 +173,28 @@ private[json] object JsonMacro {
   )(using Quotes): Expr[Either[DecodingFailure, T]] =
     plan.tpe match {
       case '[f] =>
-        '{
-          ${ decoder.asExprOf[Decoder[f]] }
-            .tryDecode($cursor.downField(${ Expr(name) }))
-            .flatMap((value: f) => ${ fieldsOf[T](remaining, 'value :: values, cursor) })
+        val read = defaultOf[T](values.length).fold('{ (field: ACursor) => ${ decoder.asExprOf[Decoder[f]] }.tryDecode(field) }) {
+          default =>
+            '{ (field: ACursor) =>
+              if (field.failed) Right[DecodingFailure, f](${ default.asExprOf[f] })
+              else ${ decoder.asExprOf[Decoder[f]] }.tryDecode(field)
+            }
         }
+        '{ $read($cursor.downField(${ Expr(name) })).flatMap((value: f) => ${ fieldsOf[T](remaining, 'value :: values, cursor) }) }
     }
+
+  private def defaultOf[T: Type](index: Int)(using quotes: Quotes): Option[Expr[Any]] = {
+    import quotes.reflect.*
+    val tpe       = TypeRepr.of[T]
+    val companion = tpe.typeSymbol.companionModule
+    companion.declaredMethod(s"$$lessinit$$greater$$default$$${index + 1}").headOption.map { method =>
+      val selected = Ref(companion).select(method)
+      (tpe match {
+        case AppliedType(_, types) => selected.appliedToTypes(types)
+        case _                     => selected
+      }).asExpr
+    }
+  }
 
   private def choiceEncoder[T: Type](cases: List[(String, JsonPlan)], self: Expr[Any])(using Quotes): Expr[Encoder[T]] =
     bound[Encoder[T]](cases.map((_, plan) => encoderOfAny(plan, self)), Nil) { encoders =>
