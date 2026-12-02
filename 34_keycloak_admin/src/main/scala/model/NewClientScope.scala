@@ -7,7 +7,7 @@ import dev.coilix.json.EncoderObject
 case class NewClientScope(
   name:            String,
   description:     Option[String]       = None,
-  protocol:        String               = "openid-connect",
+  protocol:        Protocol             = Protocol.OpenIdConnect,
   attributes:      Map[String, String]  = Map.empty,
   protocolMappers: List[ProtocolMapper] = Nil
 ) derives EncoderObject

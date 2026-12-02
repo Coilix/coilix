@@ -48,16 +48,29 @@ class KafkaModuleTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
-  test("binds the security protocol written in kebab case") {
+  test("binds the security protocol in kebab case, Kafka names in any letter case and a store type of a provider") {
     val jaas = "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"plant\" password=\"secret\";"
     setup
       .withProperties(
-        "coilix.kafka.clients.telemetry.auth.security-protocol" -> "sasl-plaintext",
-        "coilix.kafka.clients.telemetry.auth.sasl-mechanism"    -> "PLAIN",
-        "coilix.kafka.clients.telemetry.auth.sasl-jaas-config"  -> jaas
+        "coilix.kafka.clients.telemetry.auth.security-protocol"   -> "sasl-plaintext",
+        "coilix.kafka.clients.telemetry.auth.sasl-mechanism"      -> "plain",
+        "coilix.kafka.clients.telemetry.auth.sasl-jaas-config"    -> jaas,
+        "coilix.kafka.clients.telemetry.auth.ssl-truststore-type" -> "BCFKS",
+        "coilix.kafka.clients.telemetry.producer.acks"            -> "1"
       )
       .useIO {
-        IO(assertEquals(bean[KafkaSettings].clients("telemetry").auth.securityProtocol, SecurityProtocol.SaslPlaintext))
+        IO {
+          val telemetry = bean[KafkaSettings].clients("telemetry")
+          assertEquals(
+            (
+              telemetry.auth.securityProtocol,
+              telemetry.auth.saslMechanism,
+              telemetry.auth.sslTruststoreType,
+              telemetry.producer.acks
+            ),
+            (SecurityProtocol.SaslPlaintext, Some(SaslMechanism.Plain), Some(StoreType.Other("BCFKS")), Some(Acks.Leader))
+          )
+        }
       }
   }
 

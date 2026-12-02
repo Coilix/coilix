@@ -7,6 +7,7 @@ sidebar_position: 2
 
 import CodeBlock from '@theme/CodeBlock';
 import Port from '!!raw-loader!@examples/scala/Port.scala';
+import PaymentMethod from '!!raw-loader!@examples/scala/PaymentMethod.scala';
 import ShopMode from '!!raw-loader!@examples/scala/ShopMode.scala';
 import ShopSettings from '!!raw-loader!@examples/scala/ShopSettings.scala';
 import ShopYaml from '!!raw-loader!@examples/resources/guides/value-types/application.yaml';
@@ -31,7 +32,15 @@ Annotate a Scala 3 `enum` with `@Enumerated`. The configuration names a case by 
 
 <CodeBlock language="scala" title="ShopMode.scala">{ShopMode}</CodeBlock>
 
-The cases of the enum cannot have parameters.
+The cases of the enum cannot have parameters, except one case marked with `@EnumOther`.
+
+## Accept names you do not know yet
+
+When the list of names belongs to another system, which can add names in a newer version or through extensions, mark one case with `@EnumOther`. It has one `String` parameter and receives every name that no other case has, so a new name does not stop the application. Coilix writes it back unchanged, in the configuration and in JSON.
+
+<CodeBlock language="scala" title="PaymentMethod.scala">{PaymentMethod}</CodeBlock>
+
+With `payment-methods: [card, gift-card]` the settings hold `Card` and `Other("gift-card")`. A typo also becomes `Other`, so keep the enum closed when the list is fixed. `EnumResolver.nameOf` and `EnumResolver.valueOf` turn a case into its name and back, for example for a query parameter.
 
 ## Keep secrets out of logs
 

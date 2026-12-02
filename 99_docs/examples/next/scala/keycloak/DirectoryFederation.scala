@@ -7,6 +7,7 @@ import dev.coilix.keycloak.admin.KeycloakAdminClient
 import dev.coilix.keycloak.admin.KeycloakError
 import dev.coilix.keycloak.admin.model.Component
 import dev.coilix.keycloak.admin.model.LdapConnectionTest
+import dev.coilix.keycloak.admin.model.LdapTestAction
 import dev.coilix.keycloak.admin.model.ProfileAttribute
 import dev.coilix.keycloak.admin.model.ProfilePermissions
 import dev.coilix.keycloak.admin.model.SynchronizationResult
@@ -21,7 +22,7 @@ final class DirectoryFederation(client: KeycloakAdminClient) {
 
   def connect(bindDn: String, password: Secret): EitherIO[KeycloakError, SynchronizationResult] =
     for {
-      _       <- staff.userStorage.testLdap(LdapConnectionTest("testAuthentication", url, Some(bindDn), Some(password)))
+      _       <- staff.userStorage.testLdap(LdapConnectionTest(LdapTestAction.Authentication, url, Some(bindDn), Some(password)))
       profile <- staff.userProfile.config
       _       <- staff.userProfile.update(profile.copy(attributes = profile.attributes :+ plant))
       id      <- staff.components.create(federation(bindDn, password))

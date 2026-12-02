@@ -55,7 +55,7 @@ case class WebPipeline(settings: WebSettings, filters: List[HttpFilter], router:
       request,
       HttpResponse(Status.NoContent).withHeaders(
         Map(
-          "Access-Control-Allow-Methods" -> settings.corsMethods.mkString(", "),
+          "Access-Control-Allow-Methods" -> settings.corsMethods.map(_.name).mkString(", "),
           "Access-Control-Allow-Headers" -> settings.corsHeaders.mkString(", ")
         )
       )

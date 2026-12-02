@@ -38,7 +38,7 @@ case class User(
   serviceAccountClientId:     Option[String]              = None,
   credentials:                List[Credential]            = Nil,
   disableableCredentialTypes: List[String]                = Nil,
-  requiredActions:            List[String]                = Nil,
+  requiredActions:            List[RequiredActionAlias]   = Nil,
   federatedIdentities:        List[FederatedIdentity]     = Nil,
   realmRoles:                 List[String]                = Nil,
   clientRoles:                Map[String, List[String]]   = Map.empty,

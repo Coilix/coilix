@@ -24,7 +24,7 @@ case class PolicySummary(
   id:               Option[String]      = None,
   name:             String,
   description:      Option[String]      = None,
-  `type`:           String,
+  `type`:           PolicyType,
   logic:            PolicyLogic         = PolicyLogic.Positive,
   decisionStrategy: DecisionStrategy    = DecisionStrategy.Unanimous,
   owner:            Option[String]      = None,

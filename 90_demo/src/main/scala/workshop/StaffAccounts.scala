@@ -15,6 +15,7 @@ import dev.coilix.keycloak.admin.model.DecisionEffect
 import dev.coilix.keycloak.admin.model.EvaluatedResource
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PolicyEvaluation
+import dev.coilix.keycloak.admin.model.RequiredActionAlias
 import dev.coilix.keycloak.admin.model.UserId
 import dev.coilix.keycloak.admin.model.Workflow
 import dev.coilix.keycloak.admin.model.WorkflowId
@@ -136,10 +137,10 @@ case class StaffAccounts(clients: KeycloakAdminClients) {
 object StaffAccounts {
 
   /** Set a password and verify the e-mail. */
-  val FirstSignIn: List[String] = List("UPDATE_PASSWORD", "VERIFY_EMAIL")
+  val FirstSignIn: List[RequiredActionAlias] = List(RequiredActionAlias.UpdatePassword, RequiredActionAlias.VerifyEmail)
 
   /** The required action that sets up a one-time password. */
-  val ConfigureOtp: String = "CONFIGURE_TOTP"
+  val ConfigureOtp: RequiredActionAlias = RequiredActionAlias.ConfigureTotp
 
   /** The client of the workshop board. */
   val Board: String = "workshop-board"

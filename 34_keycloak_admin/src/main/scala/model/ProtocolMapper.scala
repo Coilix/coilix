@@ -17,7 +17,7 @@ import dev.coilix.json.JsonObject
 case class ProtocolMapper(
   id:             Option[String]      = None,
   name:           String,
-  protocol:       String              = "openid-connect",
+  protocol:       Protocol            = Protocol.OpenIdConnect,
   protocolMapper: String,
   config:         Map[String, String] = Map.empty
 ) derives JsonObject

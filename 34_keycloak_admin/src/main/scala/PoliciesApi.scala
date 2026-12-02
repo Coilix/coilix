@@ -4,6 +4,7 @@ import cats.data.EitherT
 import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.common.EitherIO
+import dev.coilix.config.enums.EnumResolver
 import dev.coilix.keycloak.admin.model.AuthorizationResource
 import dev.coilix.keycloak.admin.model.AuthorizationScope
 import dev.coilix.keycloak.admin.model.Policy
@@ -51,7 +52,7 @@ case class PoliciesApi(client: KeycloakAdminClient, server: AdminPath, kind: Str
    * policy and of a permission, so they are read with their own calls.
    */
   def get(id: String): EitherIO[KeycloakError, Policy] =
-    summary(id).flatMap(found => typed(found.`type`, id)).flatMap(completed(id, _))
+    summary(id).flatMap(found => typed(EnumResolver.nameOf(found.`type`), id)).flatMap(completed(id, _))
 
   /** The policy `id` as lists show it. */
   def summary(id: String): EitherIO[KeycloakError, PolicySummary] =

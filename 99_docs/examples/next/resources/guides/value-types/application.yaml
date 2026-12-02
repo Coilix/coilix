@@ -5,3 +5,7 @@ shop:
   backup-ports:
     - 8081
     - 8082
+  payment-methods:
+    - card
+    - blik
+    - gift-card

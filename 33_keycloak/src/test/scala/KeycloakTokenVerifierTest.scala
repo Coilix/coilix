@@ -23,7 +23,7 @@ final class KeycloakTokenVerifierTest extends CatsEffectSuite {
     realm:         KeycloakTestRealm,
     token:         String,
     audience:      Option[String]                        = None,
-    algorithms:    Set[String]                           = Set("RS256"),
+    algorithms:    Set[JwsAlgorithm]                     = Set(JwsAlgorithm.Rs256),
     introspection: Option[KeycloakIntrospectionSettings] = None,
     introspector:  TokenIntrospector                     = TokenIntrospector.unavailable
   ): IO[(Either[AuthenticationError, VerifiedToken], Int)] =
@@ -145,7 +145,7 @@ final class KeycloakTokenVerifierTest extends CatsEffectSuite {
   }
 
   shop.test("refuses a token signed with an algorithm that is not allowed") { shop =>
-    shop.token("user-1", "ann").flatMap(verified(shop, _, algorithms = Set("ES256"))).map(_._1).assertEquals(
+    shop.token("user-1", "ann").flatMap(verified(shop, _, algorithms = Set(JwsAlgorithm.Es256))).map(_._1).assertEquals(
       invalid("the algorithm RS256 is not allowed")
     )
   }

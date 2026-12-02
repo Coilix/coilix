@@ -12,16 +12,23 @@ package enums
  *   the cases in the order of declaration
  * @param ignoreCase
  *   whether a name matches regardless of letter case
+ * @param other
+ *   the case with [[dev.coilix.annotation.EnumOther]] that takes every other name, if the enum is open
  */
-case class EnumDefinition(enumType: Class[?], cases: List[EnumCase], ignoreCase: Boolean = false) {
+case class EnumDefinition(
+  enumType:   Class[?],
+  cases:      List[EnumCase],
+  ignoreCase: Boolean               = false,
+  other:      Option[EnumOtherCase] = None
+) {
 
   /** The names of the cases, without aliases. */
   def names: List[String] =
     cases.map(_.name)
 
-  /** The case with the name or alias `name`. */
+  /** The case with the name or alias `name`, or the other case of an open enum with `name`. */
   def find(name: String): Option[AnyRef] =
-    cases.find(_.allNames.exists(matches(name))).map(_.value)
+    cases.find(_.allNames.exists(matches(name))).map(_.value).orElse(other.map(_.create(name)))
 
   /**
    * The case with the name or alias `name`.
@@ -42,6 +49,7 @@ case class EnumDefinition(enumType: Class[?], cases: List[EnumCase], ignoreCase:
     cases
       .find(_.value == value)
       .map(_.name)
+      .orElse(other.flatMap(_.nameOf(value)))
       .getOrElse(throw IllegalArgumentException(s"$value is not a case of ${enumType.getName}"))
 
   private def matches(name: String)(candidate: String): Boolean =

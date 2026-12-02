@@ -13,7 +13,7 @@ case class ClientScope(
   id:              ClientScopeId,
   name:            String,
   description:     Option[String]       = None,
-  protocol:        Option[String]       = None,
+  protocol:        Option[Protocol]     = None,
   attributes:      Map[String, String]  = Map.empty,
   protocolMappers: List[ProtocolMapper] = Nil
 ) derives DecoderObject

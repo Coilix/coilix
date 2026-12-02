@@ -1,28 +1,32 @@
 package dev.coilix.web
 
-/** The method of an HTTP request. */
+import dev.coilix.annotation.EnumName
+import dev.coilix.annotation.Enumerated
+
+/** The method of an HTTP request, named in the configuration as in HTTP, such as `GET`, regardless of letter case. */
+@Enumerated(ignoreCase = true)
 enum HttpMethod {
 
   /** Reads a resource. */
-  case Get
+  @EnumName("GET") case Get
 
   /** Creates a resource or runs an action. */
-  case Post
+  @EnumName("POST") case Post
 
   /** Replaces a resource. */
-  case Put
+  @EnumName("PUT") case Put
 
   /** Changes part of a resource. */
-  case Patch
+  @EnumName("PATCH") case Patch
 
   /** Removes a resource. */
-  case Delete
+  @EnumName("DELETE") case Delete
 
   /** Asks which methods a resource allows, such as a CORS preflight. */
-  case Options
+  @EnumName("OPTIONS") case Options
 
   /** Reads the headers of a resource without its body. */
-  case Head
+  @EnumName("HEAD") case Head
 
   /** The name of the method in HTTP, such as `GET`. */
   def name: String = toString.toUpperCase

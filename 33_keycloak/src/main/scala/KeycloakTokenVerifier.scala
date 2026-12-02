@@ -26,14 +26,14 @@ import scala.jdk.CollectionConverters.*
  * @param keys
  *   the keys of the realms
  * @param algorithms
- *   the allowed signature algorithms, such as `RS256`
+ *   the allowed signature algorithms
  * @param clockSkew
  *   how far the clocks may differ
  */
 case class KeycloakTokenVerifier(
   realms:       List[KeycloakRealm],
   keys:         RealmKeys,
-  algorithms:   Set[String],
+  algorithms:   Set[JwsAlgorithm],
   clockSkew:    FiniteDuration,
   introspector: TokenIntrospector
 ) extends TokenVerifier {
@@ -74,7 +74,7 @@ case class KeycloakTokenVerifier(
 
   private def keyIdOf(jwt: SignedJWT): Either[AuthenticationError, String] = {
     val algorithm = jwt.getHeader.getAlgorithm.getName
-    if (!algorithms.contains(algorithm)) Left(invalid(s"the algorithm $algorithm is not allowed"))
+    if (!algorithms.exists(_.jwsName == algorithm)) Left(invalid(s"the algorithm $algorithm is not allowed"))
     else Option(jwt.getHeader.getKeyID).toRight(invalid("the token names no key"))
   }
 

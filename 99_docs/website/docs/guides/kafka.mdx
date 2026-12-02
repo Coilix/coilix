@@ -31,7 +31,7 @@ Each entry under `coilix.kafka.clients` is one client, named by its key. Only `b
 
 <CodeBlock language="yaml" title="application.yaml">{KafkaYaml}</CodeBlock>
 
-A client has its own credentials (`auth`, with passwords and the JAAS configuration read as secrets), consumer and producer settings, the batches of commits and the settings of the topics its admin client creates. Kafka properties without a setting of their own go under `consumer.properties`, `producer.properties` or `admin.properties` with their Kafka names. Without `coilix.kafka` the application has no clients.
+A client has its own credentials (`auth`, with passwords and the JAAS configuration read as secrets), consumer and producer settings, the batches of commits and the settings of the topics its admin client creates. `producer.acks` (`all`, `leader` or `none`, also `1` and `0`), `producer.compression` (`none`, `gzip`, `snappy`, `lz4`, `zstd`) and the SASL mechanism and store types of `auth` are checked at startup; a SASL mechanism or store type of a plugin, such as `AWS_MSK_IAM`, is passed to Kafka as it is. Kafka properties without a setting of their own go under `consumer.properties`, `producer.properties` or `admin.properties` with their Kafka names. Without `coilix.kafka` the application has no clients.
 
 ## Declare the topics
 

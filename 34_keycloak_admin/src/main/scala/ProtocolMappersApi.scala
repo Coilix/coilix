@@ -1,6 +1,8 @@
 package dev.coilix.keycloak.admin
 
 import dev.coilix.common.EitherIO
+import dev.coilix.config.enums.EnumResolver
+import dev.coilix.keycloak.admin.model.Protocol
 import dev.coilix.keycloak.admin.model.ProtocolMapper
 
 /**
@@ -20,8 +22,11 @@ case class ProtocolMappersApi(client: KeycloakAdminClient, owner: AdminPath) {
     client.send(AdminRequest.read[List[ProtocolMapper]](AdminMethod.Get, mappers / "models"))
 
   /** The mappers of the protocol `protocol`, such as `openid-connect`. */
-  def ofProtocol(protocol: String): EitherIO[KeycloakError, List[ProtocolMapper]] =
-    client.send(AdminRequest.read[List[ProtocolMapper]](AdminMethod.Get, mappers / "protocol" / ("protocol" -> protocol)))
+  def ofProtocol(protocol: Protocol): EitherIO[KeycloakError, List[ProtocolMapper]] =
+    client.send(AdminRequest.read[List[ProtocolMapper]](
+      AdminMethod.Get,
+      mappers / "protocol" / ("protocol" -> EnumResolver.nameOf(protocol))
+    ))
 
   /** Creates `mapper` and returns its id; `Conflict` when a mapper has the name. */
   def create(mapper: ProtocolMapper): EitherIO[KeycloakError, String] =

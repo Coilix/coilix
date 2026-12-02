@@ -13,7 +13,7 @@ import dev.coilix.json.EncoderObject
  */
 case class NewSubFlow(
   alias:       String,
-  `type`:      String         = "basic-flow",
+  `type`:      FlowType       = FlowType.Basic,
   provider:    Option[String] = None,
   description: Option[String] = None
 ) derives EncoderObject

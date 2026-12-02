@@ -12,7 +12,7 @@ import dev.coilix.json.JsonObject
  *   the group the admin console shows it in, such as `Identity Based`
  */
 case class PolicyProvider(
-  `type`:      String,
+  `type`:      PolicyType,
   name:        Option[String] = None,
   group:       Option[String] = None,
   description: Option[String] = None

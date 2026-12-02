@@ -14,12 +14,12 @@ import io.circe.Json
  */
 case class ConfigProperty(
   name:         String,
-  label:        Option[String] = None,
-  helpText:     Option[String] = None,
-  `type`:       Option[String] = None,
-  defaultValue: Option[Json]   = None,
-  options:      List[String]   = Nil,
-  secret:       Boolean        = false,
-  required:     Boolean        = false,
-  readOnly:     Boolean        = false
+  label:        Option[String]             = None,
+  helpText:     Option[String]             = None,
+  `type`:       Option[ConfigPropertyType] = None,
+  defaultValue: Option[Json]               = None,
+  options:      List[String]               = Nil,
+  secret:       Boolean                    = false,
+  required:     Boolean                    = false,
+  readOnly:     Boolean                    = false
 ) derives DecoderObject

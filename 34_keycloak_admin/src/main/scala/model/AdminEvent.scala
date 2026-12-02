@@ -18,14 +18,14 @@ import dev.coilix.json.DecoderObject
  *   the JSON sent with the change, when the realm keeps the details
  */
 case class AdminEvent(
-  id:             Option[String]      = None,
+  id:             Option[String]            = None,
   time:           Long,
-  realmId:        Option[String]      = None,
-  authDetails:    Option[AuthDetails] = None,
-  operationType:  String,
-  resourceType:   Option[String]      = None,
-  resourcePath:   Option[String]      = None,
-  representation: Option[String]      = None,
-  error:          Option[String]      = None,
-  details:        Map[String, String] = Map.empty
+  realmId:        Option[String]            = None,
+  authDetails:    Option[AuthDetails]       = None,
+  operationType:  OperationType,
+  resourceType:   Option[AdminResourceType] = None,
+  resourcePath:   Option[String]            = None,
+  representation: Option[String]            = None,
+  error:          Option[String]            = None,
+  details:        Map[String, String]       = Map.empty
 ) derives DecoderObject

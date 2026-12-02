@@ -16,7 +16,7 @@ import dev.coilix.json.DecoderObject
 case class Event(
   id:        Option[String]      = None,
   time:      Long,
-  `type`:    String,
+  `type`:    EventType,
   realmId:   Option[String]      = None,
   clientId:  Option[String]      = None,
   userId:    Option[UserId]      = None,

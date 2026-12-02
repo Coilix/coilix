@@ -34,7 +34,7 @@ Each realm whose tokens the application accepts gets an entry under `coilix.keyc
 | `realms.<name>.introspection.client-id`, `client-secret` | none | the confidential client that introspects lightweight access tokens of the realm |
 | `realms.<name>.introspection.uri` | `<issuer>/protocol/openid-connect/token/introspect` | the introspection endpoint |
 | `clock-skew` | `30s` | how far the clocks may differ when `exp` and `nbf` are checked |
-| `algorithms` | `[RS256]` | the signature algorithms a token may use |
+| `algorithms` | `[RS256]` | the signature algorithms a token may use: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512` or `EdDSA` |
 | `keys-refresh-interval` | `10s` | the shortest time between two reloads of the keys caused by an unknown key id |
 | `request-timeout` | `10s` | how long a request for the keys may take |
 

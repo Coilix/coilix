@@ -1,6 +1,7 @@
 package dev.coilix.web
 
 import dev.coilix.config.Environment
+import dev.coilix.config.enums.EnumResolver
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
@@ -51,23 +52,23 @@ import scala.concurrent.duration.FiniteDuration
  *   endpoints that are not served, as `VehicleApi` for a trait or `VehicleApi.remove` for a method
  */
 case class WebSettings(
-  enabled:           Boolean        = true,
-  host:              String         = "0.0.0.0",
-  port:              Int            = 8080,
-  managementEnabled: Boolean        = true,
-  managementHost:    String         = "0.0.0.0",
-  managementPort:    Int            = 8081,
-  shutdownTimeout:   FiniteDuration = 30.seconds,
-  drainDelay:        FiniteDuration = 0.seconds,
-  maxBodySize:       Int            = 1024 * 1024,
-  includeDetails:    Boolean        = false,
-  corsOrigins:       Set[String]    = Set.empty,
-  corsMethods:       List[String]   = List("GET", "POST", "PUT", "PATCH", "DELETE"),
-  corsHeaders:       List[String]   = List("Authorization", "Content-Type", "Accept-Language"),
-  accessLog:         Boolean        = true,
-  accessLogHeaders:  Boolean        = false,
-  maskedHeaders:     Set[String]    = Set.empty,
-  disabledEndpoints: Set[String]    = Set.empty
+  enabled:           Boolean          = true,
+  host:              String           = "0.0.0.0",
+  port:              Int              = 8080,
+  managementEnabled: Boolean          = true,
+  managementHost:    String           = "0.0.0.0",
+  managementPort:    Int              = 8081,
+  shutdownTimeout:   FiniteDuration   = 30.seconds,
+  drainDelay:        FiniteDuration   = 0.seconds,
+  maxBodySize:       Int              = 1024 * 1024,
+  includeDetails:    Boolean          = false,
+  corsOrigins:       Set[String]      = Set.empty,
+  corsMethods:       List[HttpMethod] = List(HttpMethod.Get, HttpMethod.Post, HttpMethod.Put, HttpMethod.Patch, HttpMethod.Delete),
+  corsHeaders:       List[String]     = List("Authorization", "Content-Type", "Accept-Language"),
+  accessLog:         Boolean          = true,
+  accessLogHeaders:  Boolean          = false,
+  maskedHeaders:     Set[String]      = Set.empty,
+  disabledEndpoints: Set[String]      = Set.empty
 ) {
 
   /** Whether the endpoint is disabled by its trait or by its method. */
@@ -102,7 +103,7 @@ object WebSettings {
       maxBodySize       = value("max-body-size", defaults.maxBodySize),
       includeDetails    = value("errors.include-details", defaults.includeDetails),
       corsOrigins       = list("cors.allowed-origins").fold(defaults.corsOrigins)(_.toSet),
-      corsMethods       = list("cors.allowed-methods").getOrElse(defaults.corsMethods),
+      corsMethods       = list("cors.allowed-methods").fold(defaults.corsMethods)(_.map(EnumResolver.valueOf[HttpMethod])),
       corsHeaders       = list("cors.allowed-headers").getOrElse(defaults.corsHeaders),
       accessLog         = value("access-log.enabled", defaults.accessLog),
       accessLogHeaders  = value("access-log.headers", defaults.accessLogHeaders),

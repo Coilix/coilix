@@ -18,7 +18,7 @@ import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCom
 import RealmUpkeep from '!!raw-loader!@examples/scala/keycloak/RealmUpkeep.scala';
 import DormantAccounts from '!!raw-loader!@examples/scala/keycloak/DormantAccounts.scala';
 
-This page shows how an application manages Keycloak through its [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), for example to open accounts of new staff. The `keycloak-admin` module signs in as a client, keeps its access token fresh and gives each call a typed result. The models follow the Admin API of Keycloak 26.
+This page shows how an application manages Keycloak through its [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), for example to open accounts of new staff. The `keycloak-admin` module signs in as a client, keeps its access token fresh and gives each call a typed result. The models follow the Admin API of Keycloak 26. Fields with a known set of values, such as required actions, event types, protocols or the requirement of an execution, are enums. They are open: a value from a newer Keycloak or from an extension, such as a custom required action, is read as `Other` and sent back unchanged.
 
 ## Add the module
 
