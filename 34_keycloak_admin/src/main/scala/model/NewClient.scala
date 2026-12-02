@@ -1,7 +1,7 @@
 package dev.coilix.keycloak.admin
 package model
 
-import dev.coilix.json.EncoderObject
+import dev.coilix.json.JsonObject
 
 /**
  * A client to create (`ClientRepresentation` of `POST /clients`). Fields left empty get the defaults of Keycloak; a
@@ -41,4 +41,4 @@ case class NewClient(
   protocolMappers:                    Option[List[ProtocolMapper]] = None,
   defaultClientScopes:                Option[List[String]]         = None,
   optionalClientScopes:               Option[List[String]]         = None
-) derives EncoderObject
+) derives JsonObject

@@ -15,6 +15,7 @@ import CorporateSignIn from '!!raw-loader!@examples/scala/keycloak/CorporateSign
 import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/DirectoryFederation.scala';
 import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
 import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCompanies.scala';
+import RealmUpkeep from '!!raw-loader!@examples/scala/keycloak/RealmUpkeep.scala';
 
 Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
 
@@ -92,6 +93,12 @@ Klient z `authorizationServicesEnabled` jest serwerem zasobów, a `realm.clients
 `realm.organizations` zarządza organizacjami realmu z `organizationsEnabled`, np. firmami klientów. Organizacja ma domeny internetowe i atrybuty; jej członkowie to istniejący użytkownicy, zarządzani przez organizację (`Managed`) i usuwani razem z nią albo niezarządzani (`Unmanaged`). `members(id).invite` wysyła link osobie bez konta, a `inviteExisting` użytkownikowi realmu, oba przez ustawienia e-mail realmu, a `invitations(id)` listuje zaproszenia, wysyła je ponownie i wycofuje. `identityProviders(id)` łączy dostawców tożsamości realmu, których użytkownicy dołączają do organizacji, a `groups(id)` prowadzi drzewo grup oddzielne od grup realmu, z członkami i rolami:
 
 <CodeBlock language="scala" title="CustomerCompanies.scala">{CustomerCompanies}</CodeBlock>
+
+## Utrzymanie realmu i klucze
+
+`realm.localization` ustawia dla języka teksty stron logowania i konta ponad tekstami motywu, a `realm.clientPolicies` zastępuje profile klientów i polityki klientów, które je stosują, np. PKCE dla każdego klienta publicznego. `partialExport` zwraca grupy, role i klientów realmu jako JSON, a `partialImport` dodaje z takiego JSON-a użytkowników, grupy, role, klientów i dostawców tożsamości, a o istniejących decyduje `ImportPolicy`. `realm.users` czyta i cofa zgody, czyta sesje offline, ustawia kolejność i wyłącza dane logowania oraz podszywa się pod użytkownika; `deleteSession` kończy jedną sesję, a `clientSessionStats` liczy je dla każdego klienta. `realm.clients` pobiera i wgrywa magazyny kluczy (`KeyStoreSettings`, `KeyUpload` wysyłany jako formularz multipart), daje przykładowe tokeny ID, odpowiedzi userinfo i SAML, role, które zakres klienta wpuszcza do tokenów, konfigurację adaptera i zarejestrowane węzły:
+
+<CodeBlock language="scala" title="RealmUpkeep.scala">{RealmUpkeep}</CodeBlock>
 
 ## Błędy
 

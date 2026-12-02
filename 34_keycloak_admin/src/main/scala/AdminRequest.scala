@@ -9,6 +9,7 @@ import io.circe.ParsingFailure
 import io.circe.jawn
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import scodec.bits.ByteVector
 
 /**
  * One Admin API call: the method, the path, the query, the body and how a successful answer is read. The services build them;
@@ -62,6 +63,10 @@ case class AdminRequest[A](
   /** This request with the form fields that have a value as its body. */
   def withForm(fields: (String, Option[String])*): AdminRequest[A] =
     copy(body = Some(AdminBody.Form(fields.toList.collect { case (name, Some(value)) => name -> value })))
+
+  /** This request with the form fields that have a value and `files` as its multipart body. */
+  def withMultipart(files: List[AdminFile], fields: (String, Option[String])*): AdminRequest[A] =
+    copy(body = Some(AdminBody.Multipart(fields.toList.collect { case (name, Some(value)) => name -> value }, files)))
 }
 
 /** Builders of [[dev.coilix.keycloak.admin.AdminRequest]] by what the answer holds. */
@@ -74,6 +79,10 @@ object AdminRequest {
   /** A call whose answer is plain text, such as an exported descriptor. */
   def text(method: AdminMethod, path: AdminPath): AdminRequest[String] =
     AdminRequest(method, path, Nil, None, (_, reply) => Right(reply.body))
+
+  /** A call whose answer is binary, such as a key store. */
+  def bytes(method: AdminMethod, path: AdminPath): AdminRequest[ByteVector] =
+    AdminRequest(method, path, Nil, None, (_, reply) => Right(reply.content))
 
   /** A call whose answer has no content that matters. */
   def run(method: AdminMethod, path: AdminPath): AdminRequest[Unit] =

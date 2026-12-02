@@ -1,8 +1,10 @@
 package dev.coilix.keycloak.admin
 
 import dev.coilix.common.EitherIO
+import dev.coilix.keycloak.admin.model.ClientCertificate
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
+import dev.coilix.keycloak.admin.model.KeyUpload
 import dev.coilix.keycloak.admin.model.ManagementPermissions
 import dev.coilix.keycloak.admin.model.MapperType
 import io.circe.Json
@@ -42,6 +44,14 @@ case class IdentityProvidersApi(client: KeycloakAdminClient, realm: AdminPath) {
 
   /** Deletes the provider `alias` with its mappers and the links of users to it. */
   def delete(alias: String): EitherIO[KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Delete, provider(alias)))
+
+  /** Reads the certificate or public key of `upload`, such as the signing certificate of a SAML provider, without storing it. */
+  def uploadCertificate(upload: KeyUpload): EitherIO[KeycloakError, ClientCertificate] =
+    client.send(
+      AdminRequest
+        .read[ClientCertificate](AdminMethod.Post, root / "upload-certificate")
+        .withMultipart(List(AdminFile("file", "upload", upload.content)), upload.fields*)
+    )
 
   /**
    * Reads the settings of a provider from its discovery document or metadata, such as `fromUrl` of an OpenID Connect server, for

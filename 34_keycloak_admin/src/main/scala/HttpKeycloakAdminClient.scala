@@ -2,9 +2,12 @@ package dev.coilix.keycloak.admin
 
 import cats.data.EitherT
 import cats.effect.IO
+import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.EitherIO
+import fs2.Chunk
+import fs2.Stream
 import io.circe.Printer
 import org.http4s.AuthScheme
 import org.http4s.Credentials
@@ -20,6 +23,9 @@ import org.http4s.client.Client
 import org.http4s.headers.Authorization
 import org.http4s.headers.Location
 import org.http4s.headers.`Content-Type`
+import org.http4s.multipart.Multiparts
+import org.http4s.multipart.Part
+import scodec.bits.ByteVector
 
 /**
  * The default [[dev.coilix.keycloak.admin.KeycloakAdminClient]] on an http4s client: builds the address from the segments of
@@ -67,26 +73,41 @@ case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], to
 
   private def exchanged(request: AdminRequest[?], uri: Uri, token: String): EitherIO[KeycloakError, AdminReply] =
     EitherT(
-      http
-        .run(httpRequest(request, uri, token))
-        .use(response => response.bodyText.compile.string.map(AdminReply(response.status.code, location(response), _)))
+      httpRequest(request, uri, token)
+        .flatMap(http.run)
+        .use(response => response.body.compile.to(ByteVector).map(AdminReply(response.status.code, location(response), _)))
         .timed
         .flatTap((took, answer) => logF.debug(s"${request.operation} answered ${answer.status} in ${took.toMillis} ms"))
         .map(_._2)
         .attempt
     ).leftMap(failure => KeycloakError.Unreachable(request.operation, RefreshingAdminTokens.reason(failure)))
 
-  private def httpRequest(request: AdminRequest[?], uri: Uri, token: String): Request[IO] = {
+  private def httpRequest(request: AdminRequest[?], uri: Uri, token: String): Resource[IO, Request[IO]] = {
     val sent =
       Request[IO](methodOf(request.method), uri, headers = Headers(Authorization(Credentials.Token(AuthScheme.Bearer, token))))
     request.body match {
-      case Some(AdminBody.Document(json)) =>
-        sent.withEntity(HttpKeycloakAdminClient.printer.print(json)).withContentType(`Content-Type`(MediaType.application.json))
-      case Some(AdminBody.Text(text))     => sent.withEntity(text).withContentType(`Content-Type`(MediaType.text.plain))
-      case Some(AdminBody.Form(fields))   => sent.withEntity(UrlForm(fields*))
-      case None                           => sent
+      case Some(AdminBody.Document(json))           =>
+        Resource.pure(sent.withEntity(HttpKeycloakAdminClient.printer.print(json)).withContentType(`Content-Type`(
+          MediaType.application.json
+        )))
+      case Some(AdminBody.Text(text))               =>
+        Resource.pure(sent.withEntity(text).withContentType(`Content-Type`(MediaType.text.plain)))
+      case Some(AdminBody.Form(fields))             => Resource.pure(sent.withEntity(UrlForm(fields*)))
+      case Some(AdminBody.Multipart(fields, files)) => Resource.eval(multipart(sent, fields, files))
+      case None                                     => Resource.pure(sent)
     }
   }
+
+  private def multipart(sent: Request[IO], fields: List[(String, String)], files: List[AdminFile]): IO[Request[IO]] = {
+    val parts = fields.map((name, value) => Part.formData[IO](name, value)) ++ files.map(filePart)
+    Multiparts.forSync[IO].flatMap(_.multipart(parts.toVector)).map(body =>
+      sent.withEntity(body).withHeaders(sent.headers ++
+        body.headers)
+    )
+  }
+
+  private def filePart(file: AdminFile): Part[IO] =
+    Part.fileData[IO](file.field, file.name, Stream.chunk(Chunk.byteVector(file.content)))
 
   private def readOf[A](request: AdminRequest[A], answer: AdminReply): Either[KeycloakError, A] =
     if (answer.status >= 200 && answer.status < 300) request.read(request.operation, answer)

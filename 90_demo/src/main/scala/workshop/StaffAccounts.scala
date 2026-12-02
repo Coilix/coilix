@@ -1,6 +1,7 @@
 package dev.coilix.demo
 package workshop
 
+import cats.syntax.all.*
 import dev.coilix.annotation.Service
 import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
@@ -20,7 +21,7 @@ import dev.coilix.keycloak.admin.model.UserId
  * Opens the Keycloak accounts of new staff in the realm `northside` through the Admin API client `northside`: creates the user,
  * grants the realm role of the workshop and e-mails the link that sets the password and verifies the e-mail; lists the team of a role from
  * its group; rotates the secret of the board client; requires a one-time password from new staff, unlocks
- * locked accounts and asks the authorization services of the board what staff may do with job cards.
+ * locked accounts, ends the sessions of an account, translates the sign-in page and asks the authorization services of the board what staff may do with job cards.
  *
  * @param clients
  *   the Admin API clients of the application
@@ -45,6 +46,18 @@ case class StaffAccounts(clients: KeycloakAdminClients) {
       case Some(user) => northside.attackDetection.clear(user.id).map(_ => true)
       case None       => EitherIO.right(false)
     }
+
+  /** Ends every session of the account `username`, for example when a phone with the board is lost; how many it ended. */
+  def signOut(username: String): EitherIO[KeycloakError, Int] =
+    northside.users.find(username).flatMap {
+      case Some(user) =>
+        northside.users.sessions(user.id).flatMap(_.traverse(session => northside.deleteSession(session.id))).map(_.size)
+      case None       => EitherIO.right(0)
+    }
+
+  /** Sets the texts of the sign-in page in `locale`, such as its title, over those of the theme. */
+  def translateSignIn(locale: String, texts: Map[String, String]): EitherIO[KeycloakError, Unit] =
+    northside.localization.addTexts(locale, texts)
 
   /** Makes every new account of the realm set up a one-time password at its first sign-in. */
   def requireOtp: EitherIO[KeycloakError, Unit] =

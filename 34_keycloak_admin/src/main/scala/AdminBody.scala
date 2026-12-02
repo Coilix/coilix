@@ -13,4 +13,7 @@ enum AdminBody {
 
   /** Form fields, sent as `application/x-www-form-urlencoded`, such as an invitation to an organization. */
   case Form(fields: List[(String, String)])
+
+  /** Form fields and files, sent as `multipart/form-data`, such as a key store to upload. */
+  case Multipart(fields: List[(String, String)], files: List[AdminFile])
 }
