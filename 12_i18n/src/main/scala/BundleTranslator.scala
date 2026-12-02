@@ -2,6 +2,9 @@ package dev.coilix.i18n
 
 import cats.effect.IO
 import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Placeholders
+import dev.coilix.common.i18n.PluralCategory
+import dev.coilix.common.i18n.PluralRule
 import java.util.Locale
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
@@ -23,7 +26,7 @@ case class BundleTranslator(defaultLocale: Locale, locales: List[Locale], bundle
     val count = message.arguments.get("count").flatMap(_.trim.toLongOption)
     fallbacks(locale)
       .collectFirst(Function.unlift(candidate => textIn(candidate, message.key, count)))
-      .fold(message.default)(MessageTemplate.render(_, message.arguments))
+      .fold(message.default)(Placeholders.render(_, message.arguments))
   }
 
   override def localeOf(acceptLanguage: String): Locale =

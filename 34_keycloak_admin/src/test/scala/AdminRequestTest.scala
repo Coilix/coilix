@@ -28,7 +28,7 @@ final class AdminRequestTest extends FunSuite {
     assertEquals(request.read(request.operation, reply("", Some("http://kc/admin/realms/shop/users/abc/"))), Right("abc"))
     assertEquals(
       request.read(request.operation, reply("", Some("http://kc/admin/realms/shop/users/"))).left.map(_.code),
-      Left("keycloak.created-without-id")
+      Left("coilix.keycloak.created.without.id")
     )
   }
 

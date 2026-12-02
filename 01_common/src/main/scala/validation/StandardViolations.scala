@@ -1,8 +1,10 @@
 package dev.coilix.common
 package validation
 
+import dev.coilix.common.i18n.MessageCatalog
+
 /** Violations reported by the collection validators in [[dev.coilix.common.validation.Validator]]. */
-object StandardViolations {
+object StandardViolations extends MessageCatalog("coilix.validation") {
 
   /** Reported when an element of a collection breaks its validator. */
   val collectionInvalidElements: Violation =

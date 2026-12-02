@@ -1,5 +1,7 @@
 package dev.coilix.i18n
 
+import dev.coilix.common.i18n.PluralCategory
+
 /**
  * The translated texts of one language, by key, as read from its message files.
  *
@@ -24,6 +26,10 @@ case class MessageBundle(texts: Map[String, String] = Map.empty) {
 
   /** The texts of both bundles, with those of `other` replacing the ones of the same key. */
   def ++(other: MessageBundle): MessageBundle = MessageBundle(texts ++ other.texts)
+
+  /** The texts of `key`: its plain entry and each of its plural forms. */
+  def forms(key: String): List[String] =
+    texts.collect { case (entry, text) if entry == key || entry.startsWith(s"$key[") => text }.toList
 
   /** The keys of the texts, plural forms reduced to their key. */
   def keys: Set[String] = texts.keySet.map(key => key.takeWhile(_ != '['))

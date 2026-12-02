@@ -195,7 +195,7 @@ lazy val config = slf4sModule("config", "04_config", "dev.coilix.config")
   .settings(coreGroup)
   .settings(
     description := "Configuration loading, binding and component overrides for Coilix",
-    libraryDependencies ++= Seq(Dependencies.typesafeConfig, Dependencies.snakeyamlEngine)
+    libraryDependencies ++= Seq(Dependencies.typesafeConfig, Dependencies.snakeyamlEngine, Dependencies.munitCatsEffect % Test)
   )
 
 lazy val context = slf4sModule("context", "05_context", "dev.coilix.context")
@@ -585,4 +585,19 @@ addCommandAlias(
 addCommandAlias(
   "testCoverage",
   "; clean ; coverage ; testFull ; coverageAggregate ; coverageOff"
+)
+
+// Writes the message files of the modules and the demo from their message catalogs (MessageFilesGenerator).
+addCommandAlias(
+  "generateMessages",
+  " ; common/runMain dev.coilix.common.i18n.MessageFilesGenerator 01_common/src/main/resources coilix/messages pl" +
+    " ; config/runMain dev.coilix.common.i18n.MessageFilesGenerator 04_config/src/main/resources coilix/messages pl" +
+    " ; context/runMain dev.coilix.common.i18n.MessageFilesGenerator 05_context/src/main/resources coilix/messages pl" +
+    " ; cluster/runMain dev.coilix.common.i18n.MessageFilesGenerator 07_cluster/src/main/resources coilix/messages pl" +
+    " ; events/runMain dev.coilix.common.i18n.MessageFilesGenerator 08_events/src/main/resources coilix/messages pl" +
+    " ; security/runMain dev.coilix.common.i18n.MessageFilesGenerator 11_security/src/main/resources coilix/messages pl" +
+    " ; boot/runMain dev.coilix.common.i18n.MessageFilesGenerator 15_boot/src/main/resources coilix/messages pl" +
+    " ; processing/runMain dev.coilix.common.i18n.MessageFilesGenerator 27_processing/src/main/resources coilix/messages pl" +
+    " ; keycloak-admin/runMain dev.coilix.common.i18n.MessageFilesGenerator 34_keycloak_admin/src/main/resources coilix/messages pl" +
+    " ; demo/runMain dev.coilix.common.i18n.MessageFilesGenerator 90_demo/src/main/resources messages pl en"
 )

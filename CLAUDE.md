@@ -19,7 +19,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 
 | Katalog | Projekt sbt | Pakiet | Język | Zawartość |
 |---|---|---|---|---|
-| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065) |
+| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065), walidacja, `Message` i katalogi komunikatów z generatorem i kontrolą plików tłumaczeń (ADR 0088, 0089) |
 | `02_annotations` | `annotations` | `dev.coilix.annotation` | Java | adnotacje runtime |
 | `03_slf4s_plugin` | `slf4s-plugin` | `dev.coilix.slf4s` | Scala | plugin kompilatora `@Slf4s` (pola `log` i `logF`) |
 | `04_config` | `config` | `dev.coilix.config` | Scala | ładowanie konfiguracji i nadpisywanie komponentów |
@@ -116,6 +116,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 - Nowa zależność musi mieć licencję zgodną z Apache-2.0 (lista w `docs/legal/dependency-licenses.md`). GPL i AGPL są zakazane. Sprawdza to `sbt checkLicenses`.
 - Nie kopiuje się kodu, dokumentacji, komunikatów ani testów ze Springa i innych frameworków, także w parafrazie. Nazwy adnotacji i pojęć mogą odpowiadać Springowi, teksty piszemy od nowa.
 - Z prywatnych projektów opiekuna wolno przenosić koncepcje, algorytmy i podział na komponenty, ale nie kod 1:1. Przeniesiony kod dostaje formę Coilix: własne nazwy typów, metod, parametrów i kluczy configu, formatowanie i zasady z tego pliku (klamry, bez `var` i `null`, jeden typ na plik, Scaladoc po angielsku) i model efektów Coilix (ADR 0042, 0043): framework i komponenty na `IO`, `Resource` i fs2, kontener synchroniczny. Testy pisze się od nowa. Commity, PR-y, ADR-y, taski, przewodniki, changelog i Scaladoc nie wspominają, z jakiego projektu pochodzi funkcja ani że jest przenoszona: opisują ją samodzielnie (co robi i dlaczego).
+- Komunikat widoczny dla ludzi (błąd typowany, naruszenie, tekst odpowiedzi) definiuje się w katalogu modułu (`object XMessages extends MessageCatalog("coilix.<moduł>")`) jako `MessageText`, `MessageTemplate`, `Violation` albo `ViolationTemplate`, a nie jako tekst w `match` (ADR 0089). Katalog jest wymieniony w `src/main/resources/META-INF/coilix/message-catalogs`, moduł ma test `MessageFilesCheck` dla polskiego, a po zmianie komunikatów uruchamia się `sbt generateMessages` i tłumaczy puste linie w `coilix/messages_pl.properties`.
 - Słowa „Spring” nie używa się w nazwach typów, pakietów, modułów, artefaktów, kluczy configu ani tytułów dokumentacji. W opisach tylko opisowo („API modeled on Spring”), bez sugerowania powiązania z Broadcom (`docs/legal/spring-similarity.md`).
 
 ## Dokumentacja

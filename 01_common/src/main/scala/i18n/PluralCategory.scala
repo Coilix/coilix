@@ -1,4 +1,5 @@
-package dev.coilix.i18n
+package dev.coilix.common
+package i18n
 
 /**
  * A plural form of a language, as named by the Unicode CLDR. A message file gives a form as a suffix of the key, such as

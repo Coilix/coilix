@@ -1,5 +1,6 @@
 package dev.coilix.i18n
 
+import dev.coilix.common.i18n.PluralCategory
 import munit.FunSuite
 
 final class MessageBundleTest extends FunSuite {

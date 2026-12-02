@@ -1,7 +1,10 @@
 package dev.coilix.security
 
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
+
 /** Why the [[dev.coilix.security.Authenticator]] did not find a principal. */
-enum AuthenticationError {
+enum AuthenticationError extends Translatable {
 
   /** The request has no credentials. */
   case MissingCredentials
@@ -22,11 +25,14 @@ enum AuthenticationError {
    */
   case Unavailable(reason: String)
 
-  /** The description of the error for logs. */
-  def message: String =
+  /** The message of this error from [[dev.coilix.security.SecurityMessages]]; its English text is the [[message]]. */
+  override def text: Message =
     this match {
-      case MissingCredentials         => "The request has no credentials"
-      case InvalidCredentials(reason) => s"The credentials are not valid: $reason"
-      case Unavailable(reason)        => s"The credentials could not be checked: $reason"
+      case MissingCredentials => SecurityMessages.missingCredentials.message
+      case error: InvalidCredentials => SecurityMessages.invalidCredentials(error)
+      case error: Unavailable        => SecurityMessages.unavailable(error)
     }
+
+  /** The description of this error: the English text of its message. */
+  def message: String = text.default
 }

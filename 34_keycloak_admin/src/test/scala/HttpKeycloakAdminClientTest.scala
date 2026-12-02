@@ -66,7 +66,7 @@ final class HttpKeycloakAdminClientTest extends CatsEffectSuite {
       case call if call.path.endsWith("/count") => FakeKeycloak.json(Status.Unauthorized, """{"error":"HTTP 401 Unauthorized"}""")
     }
       .flatMap(_.admin.flatMap(_.send(countUsers).value))
-      .map(result => assertEquals(result.left.map(_.code), Left("keycloak.unauthorized")))
+      .map(result => assertEquals(result.left.map(_.code), Left("coilix.keycloak.unauthorized")))
   }
 
   test("turns each status that is not a success into its error, with the explanation of Keycloak") {
@@ -83,14 +83,14 @@ final class HttpKeycloakAdminClientTest extends CatsEffectSuite {
       )
     ).map { results =>
       assertEquals(
-        results.map(_.left.map(error => (error.code, error.arguments("reason")))),
+        results.map(_.left.map(error => (error.code, error.arguments("problem")))),
         List(
-          Left("keycloak.invalid"           -> "no luck"),
-          Left("keycloak.forbidden"         -> "no luck"),
-          Left("keycloak.not-found"         -> "no luck"),
-          Left("keycloak.conflict"          -> "no luck"),
-          Left("keycloak.server-failure"    -> "no luck"),
-          Left("keycloak.unexpected-status" -> "no luck")
+          Left("coilix.keycloak.invalid"           -> "no luck"),
+          Left("coilix.keycloak.forbidden"         -> "no luck"),
+          Left("coilix.keycloak.not.found"         -> "no luck"),
+          Left("coilix.keycloak.conflict"          -> "no luck"),
+          Left("coilix.keycloak.server.failure"    -> "no luck"),
+          Left("coilix.keycloak.unexpected.status" -> "no luck")
         )
       )
       assertEquals(results.map(_.left.exists(_.retryable)), List(false, false, false, false, true, false))
@@ -104,13 +104,13 @@ final class HttpKeycloakAdminClientTest extends CatsEffectSuite {
     IO.fromEither(settings.grant.leftMap(IllegalArgumentException(_)))
       .flatMap(RefreshingAdminTokens.of("main", base, settings, _, broken))
       .flatMap(tokens => HttpKeycloakAdminClient("main", base, broken, tokens).send(countUsers).value)
-      .map(result => assertEquals(result.left.map(_.code), Left("keycloak.unreachable")))
+      .map(result => assertEquals(result.left.map(_.code), Left("coilix.keycloak.unreachable")))
   }
 
   test("reports a successful answer of the wrong shape with the path of the field") {
     FakeKeycloak.of { case call if call.path.endsWith("/count") => FakeKeycloak.json(Status.Ok, """{"count":"seven"}""") }
       .flatMap(_.admin.flatMap(_.send(countUsers).value))
-      .map(result => assertEquals(result.left.map(_.code), Left("keycloak.unreadable")))
+      .map(result => assertEquals(result.left.map(_.code), Left("coilix.keycloak.unreadable")))
   }
 
   test("reads the id of a created resource from Location and reports a missing one") {
@@ -125,7 +125,7 @@ final class HttpKeycloakAdminClientTest extends CatsEffectSuite {
       ).tupled
     }.map { (created, missing) =>
       assertEquals(created, Right(model.UserId("f:ldap:42")))
-      assertEquals(missing.left.map(_.code), Left("keycloak.created-without-id"))
+      assertEquals(missing.left.map(_.code), Left("coilix.keycloak.created.without.id"))
     }
   }
 

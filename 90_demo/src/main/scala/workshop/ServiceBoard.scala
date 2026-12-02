@@ -6,7 +6,6 @@ import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.annotation.Controller
 import dev.coilix.common.EitherIO
-import dev.coilix.common.i18n.Message
 import dev.coilix.i18n.Translator
 import dev.coilix.security.Principal
 import dev.coilix.web.Response
@@ -24,10 +23,12 @@ case class ServiceBoard(ledger: ServiceJobLedger, translator: Translator) extend
     ledger.open.map(open => s"Open jobs for ${staff.name}:\n${open.mkString("\n")}")
 
   override def openJobCount(language: Option[String]): IO[String] =
-    ledger.open.map { open =>
-      val count = Message("service-board.open-jobs", s"${open.size} open jobs", Map("count" -> open.size.toString))
-      translator.translate(count, language.fold(translator.defaultLocale)(translator.localeOf))
-    }
+    ledger.open.map(open =>
+      translator.translate(
+        WorkshopMessages.openJobs(JobCount(open.size)),
+        language.fold(translator.defaultLocale)(translator.localeOf)
+      )
+    )
 
   override def close(job: String): EitherIO[ServiceJobError, Response[Nothing]] =
     EitherT(ledger.close(job)).as(Response.noContent)

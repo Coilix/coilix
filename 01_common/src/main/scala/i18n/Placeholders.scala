@@ -1,4 +1,5 @@
-package dev.coilix.i18n
+package dev.coilix.common
+package i18n
 
 import scala.util.matching.Regex
 
@@ -7,10 +8,10 @@ import scala.util.matching.Regex
  * value stays as it is, so a missing argument shows in the text instead of failing.
  *
  * ```scala
- * MessageTemplate.render("{count} jobs wait for {plate}", Map("count" -> "3", "plate" -> "KR 1234"))  // 3 jobs wait for KR 1234
+ * Placeholders.render("{count} jobs wait for {plate}", Map("count" -> "3", "plate" -> "KR 1234"))  // 3 jobs wait for KR 1234
  * ```
  */
-object MessageTemplate {
+object Placeholders {
 
   private val placeholder: Regex = """\{([^{}]+)\}""".r
 
@@ -20,4 +21,8 @@ object MessageTemplate {
       template,
       found => Regex.quoteReplacement(arguments.getOrElse(found.group(1).trim, found.matched))
     )
+
+  /** The names of the placeholders of `template`, such as `count` and `plate`. */
+  def names(template: String): Set[String] =
+    placeholder.findAllMatchIn(template).map(_.group(1).trim).toSet
 }

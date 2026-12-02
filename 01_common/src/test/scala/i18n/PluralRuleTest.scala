@@ -1,4 +1,5 @@
-package dev.coilix.i18n
+package dev.coilix.common
+package i18n
 
 import java.util.Locale
 import munit.FunSuite

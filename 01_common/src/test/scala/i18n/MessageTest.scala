@@ -12,10 +12,10 @@ final class MessageTest extends FunSuite {
     assertEquals(message.arguments, Map("count" -> "3", "board" -> "north"))
   }
 
-  test("a violation becomes a message with its code as the key and numbered arguments") {
+  test("a violation becomes a message with its code as the key and its arguments") {
     assertEquals(
       StandardViolations.listTooLong(2).text,
-      Message("list.too.long", "List must have at most 2 elements", Map("0" -> "2"))
+      Message("coilix.validation.list.too.long", "List must have at most 2 elements", Map("0" -> "2"))
     )
   }
 }

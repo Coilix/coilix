@@ -111,14 +111,14 @@ A client with `authorizationServicesEnabled` is a resource server, and `realm.cl
 
 | Case | When | Code |
 |---|---|---|
-| `Unreachable` | no answer: connection failure or timeout | `keycloak.unreachable` |
-| `Rejected` | the client refused to send, such as for a `..` path value | `keycloak.rejected` |
-| `SignInRefused` | the token endpoint refused the client | `keycloak.sign-in-refused` |
-| `Unauthorized`, `Forbidden` | `401` after one retry, `403` | `keycloak.unauthorized`, `keycloak.forbidden` |
-| `NotFound`, `Conflict`, `Invalid` | `404`, `409`, `400` with the refused fields | `keycloak.not-found`, `keycloak.conflict`, `keycloak.invalid` |
-| `ServerFailure`, `UnexpectedStatus` | `5xx`, another status | `keycloak.server-failure`, `keycloak.unexpected-status` |
-| `Unreadable` | a successful answer of the wrong shape | `keycloak.unreadable` |
-| `CreatedWithoutId` | a created resource without a readable id | `keycloak.created-without-id` |
+| `Unreachable` | no answer: connection failure or timeout | `coilix.keycloak.unreachable` |
+| `Rejected` | the client refused to send, such as for a `..` path value | `coilix.keycloak.rejected` |
+| `SignInRefused` | the token endpoint refused the client | `coilix.keycloak.sign.in.refused` |
+| `Unauthorized`, `Forbidden` | `401` after one retry, `403` | `coilix.keycloak.unauthorized`, `coilix.keycloak.forbidden` |
+| `NotFound`, `Conflict`, `Invalid` | `404`, `409`, `400` with the refused fields | `coilix.keycloak.not.found`, `coilix.keycloak.conflict`, `coilix.keycloak.invalid` |
+| `ServerFailure`, `UnexpectedStatus` | `5xx`, another status | `coilix.keycloak.server.failure`, `coilix.keycloak.unexpected.status` |
+| `Unreadable` | a successful answer of the wrong shape | `coilix.keycloak.unreadable` |
+| `CreatedWithoutId` | a created resource without a readable id | `coilix.keycloak.created.without.id` |
 
 Each error has a `code` and `arguments` for translation and names the operation by its template, such as `GET /admin/realms/{realm}/users/{user-id}`, so neither errors nor logs repeat a user name or an e-mail. What Keycloak said comes as a `KeycloakProblem` with its message and refused fields; the raw body is never kept, and the form and answer of the token endpoint never reach an error or a log. `retryable` is true for `Unreachable` and `ServerFailure`, and `exception` raises the error when the caller decides to fail.
 

@@ -1,6 +1,8 @@
 package dev.coilix.processing
 
 import dev.coilix.common.CoilixException
+import dev.coilix.common.i18n.Message
+import dev.coilix.common.i18n.Translatable
 import dev.coilix.config.ConfigurationException
 
 /**
@@ -10,7 +12,7 @@ import dev.coilix.config.ConfigurationException
  * The `processorManager` bean is the top layer of the setup: it fails its creation with the
  * [[dev.coilix.processing.ProcessingSetupError.exception]] of the error, which stops the startup.
  */
-enum ProcessingSetupError {
+enum ProcessingSetupError extends Translatable {
 
   /**
    * A setting of a processor is out of range or unknown.
@@ -88,19 +90,20 @@ enum ProcessingSetupError {
    */
   case SeveralEngines(processor: String, processorClass: Class[?], engines: List[String])
 
-  /** The description of this error. */
-  def message: String =
+  /** The message of this error from [[dev.coilix.processing.ProcessingMessages]]; its English text is the [[message]]. */
+  override def text: Message =
     this match {
-      case InvalidSettings(processor, problem)                         => s"Processor $processor $problem"
-      case UnknownAssignment(name)                                     => unknownAssignment(name)
-      case DuplicateIdentifier(id, classes)                            => s"Processors ${classes.mkString(" and ")} have the same identifier $id"
-      case InvalidDefinition(processor, processorClass, problems)      =>
-        s"${describe(processor, processorClass)} is invalid: ${problems.mkString("; ")}"
-      case InvalidFailureHandling(processor, processorClass, problems) =>
-        invalidFailureHandling(processor, processorClass, problems)
-      case NoEngine(processor, processorClass)                         => s"${describe(processor, processorClass)} has no engine: $noEngineHint"
-      case SeveralEngines(processor, processorClass, engines)          => severalEngines(processor, processorClass, engines)
+      case error: InvalidSettings        => ProcessingMessages.invalidSettings(error)
+      case error: InvalidDefinition      => ProcessingMessages.invalidDefinition(error)
+      case error: InvalidFailureHandling => ProcessingMessages.invalidFailureHandling(error)
+      case error: UnknownAssignment      => ProcessingMessages.unknownAssignment(error)
+      case error: DuplicateIdentifier    => ProcessingMessages.duplicateIdentifier(error)
+      case error: NoEngine               => ProcessingMessages.noEngine(error)
+      case error: SeveralEngines         => ProcessingMessages.severalEngines(error)
     }
+
+  /** The description of this error: the English text of its message. */
+  def message: String = text.default
 
   /**
    * The exception that reports this error to code that throws: a [[dev.coilix.config.ConfigurationException]] for settings
@@ -111,19 +114,4 @@ enum ProcessingSetupError {
       case InvalidSettings(_, _) | UnknownAssignment(_) => ConfigurationException(message)
       case _                                            => InvalidProcessorException(message)
     }
-
-  private def unknownAssignment(name: String): String =
-    s"Unknown shard assignment '$name', expected round-robin, range, all or pinned"
-
-  private def invalidFailureHandling(processor: String, processorClass: Class[?], problems: List[String]): String =
-    s"${describe(processor, processorClass)} has invalid failure handling: ${problems.mkString("; ")}"
-
-  private def severalEngines(processor: String, processorClass: Class[?], engines: List[String]): String =
-    s"${describe(processor, processorClass)} has several engines: ${engines.mkString(", ")}"
-
-  private def describe(processor: String, processorClass: Class[?]): String =
-    s"Processor $processor (${processorClass.getName})"
-
-  private def noEngineHint: String =
-    "extend IOProcessor, or add the module that runs its style of processors"
 }
