@@ -112,6 +112,13 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
   def deleteCredential(id: UserId, credentialId: String): EitherT[IO, KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Delete, user(id) / "credentials" / ("credentialId" -> credentialId)))
 
+  /** Sets the label of the credential `credentialId` of the user `id`, such as the name of a security key. */
+  def labelCredential(id: UserId, credentialId: String, label: String): EitherT[IO, KeycloakError, Unit] =
+    client.send(AdminRequest.run(
+      AdminMethod.Put,
+      user(id) / "credentials" / ("credentialId" -> credentialId) / "userLabel"
+    ).withText(label))
+
   /** The accounts at identity providers linked to the user `id`. */
   def federatedIdentities(id: UserId): EitherT[IO, KeycloakError, List[FederatedIdentity]] =
     client.send(AdminRequest.read[List[FederatedIdentity]](AdminMethod.Get, user(id) / "federated-identity"))

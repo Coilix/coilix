@@ -12,8 +12,16 @@ import org.http4s.Uri
 import org.http4s.client.Client
 import org.http4s.headers.Authorization
 import org.http4s.headers.Location
+import org.http4s.headers.`Content-Type`
 
-final case class Recorded(method: String, path: String, query: String, body: String, token: Option[String])
+final case class Recorded(
+  method:      String,
+  path:        String,
+  query:       String,
+  body:        String,
+  token:       Option[String],
+  contentType: Option[String] = None
+)
 
 final case class FakeKeycloak(recorded: Ref[IO, List[Recorded]], issued: Ref[IO, Int], answer: Recorded => IO[Response[IO]]) {
 
@@ -39,7 +47,8 @@ final case class FakeKeycloak(recorded: Ref[IO, List[Recorded]], issued: Ref[IO,
         request.uri.path.renderString,
         request.uri.query.renderString,
         body,
-        request.headers.get[Authorization].map(_.credentials.renderString.stripPrefix("Bearer "))
+        request.headers.get[Authorization].map(_.credentials.renderString.stripPrefix("Bearer ")),
+        request.headers.get[`Content-Type`].map(header => s"${header.mediaType.mainType}/${header.mediaType.subType}")
       )
       recorded.update(call :: _) *> answer(call)
     }

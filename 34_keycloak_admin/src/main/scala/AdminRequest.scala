@@ -71,9 +71,12 @@ object AdminRequest {
   def run(method: AdminMethod, path: AdminPath): AdminRequest[Unit] =
     AdminRequest(method, path, Nil, None, (_, _) => Right(()))
 
-  /** A `POST` that creates a resource, answered with its id from the last segment of `Location`. */
+  /**
+   * A `POST` that creates a resource, answered with its id from the last segment of `Location`; a `Location` without a segment
+   * after the path of the request is `CreatedWithoutId`.
+   */
   def create[I](path: AdminPath, id: String => I): AdminRequest[I] =
-    AdminRequest(AdminMethod.Post, path, Nil, None, (operation, reply) => createdId(operation, reply.location).map(id))
+    AdminRequest(AdminMethod.Post, path, Nil, None, (operation, reply) => createdId(operation, reply.location, path).map(id))
 
   private def decoded[A: Decoder](operation: AdminOperation, body: String): Either[KeycloakError, A] =
     jawn.decode[A](if (body.isBlank) "null" else body).leftMap(failure => KeycloakError.Unreadable(operation, reason(failure)))
@@ -84,10 +87,10 @@ object AdminRequest {
       case _:        ParsingFailure  => "the body is not JSON"
     }
 
-  private def createdId(operation: AdminOperation, location: Option[String]): Either[KeycloakError, String] =
+  private def createdId(operation: AdminOperation, location: Option[String], path: AdminPath): Either[KeycloakError, String] =
     location
       .map(_.stripSuffix("/"))
-      .flatMap(value => Option(value.substring(value.lastIndexOf('/') + 1)).filter(_.nonEmpty))
-      .map(URLDecoder.decode(_, StandardCharsets.UTF_8))
+      .map(value => URLDecoder.decode(value.substring(value.lastIndexOf('/') + 1), StandardCharsets.UTF_8))
+      .filter(id => id.nonEmpty && !path.segments.lastOption.map(_.text).contains(id))
       .toRight(KeycloakError.CreatedWithoutId(operation, location))
 }

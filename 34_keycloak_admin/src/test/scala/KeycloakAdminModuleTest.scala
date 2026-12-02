@@ -48,6 +48,33 @@ final class KeycloakAdminModuleTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  test("stops the start for a client whose url is not an address") {
+    setup(
+      "coilix.keycloak.admin.clients.main.url"           -> "http://bad host",
+      "coilix.keycloak.admin.clients.main.client-secret" -> "s"
+    ).useIO(IO.unit).attempt.map(result =>
+      assert(result.left.exists(rootMessage(_).contains("is not an address")), result.toString)
+    )
+  }
+
+  test("gives the client named default and lists the defined clients when one is missing") {
+    setup(
+      "coilix.keycloak.admin.clients.default.url"           -> "https://login.example.com",
+      "coilix.keycloak.admin.clients.default.client-secret" -> "s",
+      "coilix.keycloak.admin.clients.ops.url"               -> "https://ops.example.com",
+      "coilix.keycloak.admin.clients.ops.client-secret"     -> "s"
+    ).useIO(IO((bean[KeycloakAdminClients].default.name, IO(bean[KeycloakAdminClients].client("main")))).flatMap((name, missing) =>
+      missing.attempt.map(name -> _)
+    ))
+      .map { (name, missing) =>
+        assertEquals(name, "default")
+        assertEquals(
+          missing.left.map(_.getMessage),
+          Left("No Keycloak admin client main in coilix.keycloak.admin.clients; defined: default, ops")
+        )
+      }
+  }
+
   test("names the module keycloak-admin") {
     assertEquals(KeycloakAdminModule().name, "keycloak-admin")
   }
