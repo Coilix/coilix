@@ -42,6 +42,8 @@ Coilix czyta `application.yaml` z classpath, więc plik trafia do `src/main/reso
 
 <CodeBlock language="yaml" title="application.yaml">{ApplicationYaml}</CodeBlock>
 
+Opcje wiersza poleceń, np. `--app.greeting=Hi`, i właściwości systemowe, np. `-Dapp.greeting=Hi`, zastępują wartości z pliku. Ich wartości to tekst, który Coilix czyta według typu ustawienia; przy typie `Option[Int]`, `List[Boolean]` albo innym z prostym typem argumentu liczby oraz `true` i `false` stają się liczbami i wartościami logicznymi tak jak w pliku.
+
 ## Uruchom aplikację
 
 Uruchom aplikację z opcją imienia:

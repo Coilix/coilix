@@ -25,7 +25,13 @@ import scala.util.Try
  *    class,
  *  - an enum annotated with [[dev.coilix.annotation.Enumerated]]: the case with the name given as text,
  *  - a type supported by the [[dev.coilix.config.ScalarReader]]: the scalar value,
- *  - `AnyRef`: the plain value from [[dev.coilix.config.ConfigTree.anyRef]],
+ *  - `AnyRef`: the plain value from [[dev.coilix.config.ConfigTree.anyRef]], with text read as an unquoted HOCON literal: an
+ *    integer as `Int` (or `Long` when it does not fit), a decimal number as `Double`, `true` and `false` as `Boolean`,
+ *    anything else as `String`. The JVM signature of `Option[Int]`, `List[Boolean]` and other types with a primitive type
+ *    argument says `Object`, so their values from system properties, environment variables, arguments and other text
+ *    sources become numbers and booleans as they would in a HOCON file. A small integer becomes an `Int` here too, so a
+ *    setting of type `Long` or `Double` is declared without an `Option` and with a default, or read with
+ *    [[dev.coilix.config.Environment.get]] of that type,
  *  - any other class: a new instance created from the section.
  *
  * To create an instance, the binder uses the only public constructor, or the one annotated with `@Autowired` when there are
@@ -90,9 +96,22 @@ case class ReflectiveConfigBinder(
     else if (enums.isEnum(target)) bindEnum(tree, path, target)
     else if (hasClassKey(tree, path)) configuredClass(tree, path, target).flatMap(construct(tree, path, _))
     else if (scalars.supports(target)) scalars.read(tree, path, target)
-    else if (target == classOf[AnyRef]) tree.anyRef(path)
+    else if (target == classOf[AnyRef]) tree.anyRef(path).map(literal)
     else if (tree.isSection(path)) construct(tree, path, target)
     else Left(ConfigError.UnsupportedTarget(path, target))
+
+  private def literal(value: AnyRef): AnyRef =
+    value match {
+      case text: String if text == "true" || text == "false" => java.lang.Boolean.valueOf(text)
+      case text: String if integer.matches(text)             =>
+        text.toIntOption.map(Integer.valueOf).orElse(text.toLongOption.map(java.lang.Long.valueOf)).getOrElse(text)
+      case text: String if decimal.matches(text)             => text.toDoubleOption.map(java.lang.Double.valueOf).getOrElse(text)
+      case other => other
+    }
+
+  private val integer = "-?[0-9]+".r
+
+  private val decimal = "-?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?".r
 
   private def bindValueType(tree: ConfigTree, path: String, target: Class[?]): Bound[AnyRef] =
     for {
