@@ -13,6 +13,12 @@ import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.AuthorizationResource
 import dev.coilix.keycloak.admin.model.AuthorizationScope
 import dev.coilix.keycloak.admin.model.ClientChange
+import dev.coilix.keycloak.admin.model.ClientPolicies
+import dev.coilix.keycloak.admin.model.ClientPolicy
+import dev.coilix.keycloak.admin.model.ClientPolicyCondition
+import dev.coilix.keycloak.admin.model.ClientPolicyExecutor
+import dev.coilix.keycloak.admin.model.ClientProfile
+import dev.coilix.keycloak.admin.model.ClientProfiles
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.Component
 import dev.coilix.keycloak.admin.model.DecisionEffect
@@ -21,7 +27,12 @@ import dev.coilix.keycloak.admin.model.EvaluatedResource
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
+import dev.coilix.keycloak.admin.model.ImportAction
+import dev.coilix.keycloak.admin.model.ImportPolicy
 import dev.coilix.keycloak.admin.model.InvitationStatus
+import dev.coilix.keycloak.admin.model.KeyStoreFormat
+import dev.coilix.keycloak.admin.model.KeyStoreSettings
+import dev.coilix.keycloak.admin.model.KeyUpload
 import dev.coilix.keycloak.admin.model.LdapConnectionTest
 import dev.coilix.keycloak.admin.model.MembershipType
 import dev.coilix.keycloak.admin.model.NewClient
@@ -49,6 +60,7 @@ import dev.coilix.keycloak.admin.model.RequiredActionConfig
 import dev.coilix.keycloak.admin.model.ResourceServer
 import dev.coilix.keycloak.admin.model.UserChange
 import dev.coilix.keycloak.admin.model.UserId
+import io.circe.Json
 import munit.CatsEffectSuite
 import org.keycloak.OAuth2Constants
 import org.keycloak.admin.client.Keycloak
@@ -60,6 +72,7 @@ import org.testcontainers.Testcontainers
 import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 import scala.jdk.CollectionConverters.*
+import scodec.bits.ByteVector
 
 final class KeycloakAdminContainerTest extends CatsEffectSuite {
 
@@ -735,6 +748,150 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         assertEquals(left, Nil)
         assert(toCarl.nonEmpty, "no invitation e-mail to Carl")
         assertEquals(taken.left.map(_.code), Left("keycloak.conflict"))
+      }
+    }
+  }
+
+  test("overrides a text of the sign-in page for a locale, and enforces PKCE on public clients with a client policy") {
+    withShop { shop =>
+      val localization = shop.localization
+      val policies     = shop.clientPolicies
+      val profile      =
+        ClientProfile("strict", executors = List(ClientPolicyExecutor("pkce-enforcer", Map("auto-configure" -> Json.True))))
+      val policy       = ClientPolicy(
+        "public-pkce",
+        conditions = List(ClientPolicyCondition("client-access-type", Map("type" -> Json.arr(Json.fromString("public"))))),
+        profiles   = List("strict")
+      )
+      for {
+        _        <- localization.addTexts("pl", Map("loginTitle" -> "Zaloguj się", "doLogIn" -> "Wejdź"))
+        _        <- localization.setText("pl", "doLogIn", "Zaloguj")
+        changed  <- localization.text("pl", "doLogIn")
+        _        <- localization.deleteText("pl", "loginTitle")
+        texts    <- localization.texts("pl")
+        locales  <- localization.locales
+        _        <- localization.deleteLocale("pl")
+        missing  <- EitherIO.liftF(localization.text("pl", "doLogIn").value)
+        _        <- policies.updateProfiles(ClientProfiles(List(profile)))
+        _        <- policies.updatePolicies(ClientPolicies(List(policy)))
+        profiles <- policies.profiles(includeGlobal = true)
+        read     <- policies.policies()
+        _        <- policies.updatePolicies(ClientPolicies())
+        _        <- policies.updateProfiles(ClientProfiles())
+      } yield {
+        assertEquals(changed, "Zaloguj")
+        assertEquals(texts, Map("doLogIn" -> "Zaloguj"))
+        assertEquals(locales, List("pl"))
+        assertEquals(missing.left.map(_.code), Left("keycloak.not-found"))
+        assertEquals(profiles.profiles.map(_.name), List("strict"))
+        assert(profiles.globalProfiles.exists(_.name == "fapi-1-baseline"), "no global profiles")
+        assertEquals(read.policies.map(found => (found.name, found.profiles)), List(("public-pkce", List("strict"))))
+      }
+    }
+  }
+
+  test("imports users and groups into a realm, skipping or refusing those that exist, and exports its groups") {
+    withShop { shop =>
+      val content = Json.obj(
+        "users"  -> Json.arr(Json.obj("username" -> Json.fromString("imported.user"), "enabled" -> Json.True)),
+        "groups" -> Json.arr(Json.obj("name" -> Json.fromString("imported"), "path" -> Json.fromString("/imported")))
+      )
+      for {
+        added    <- shop.partialImport(content, ImportPolicy.Skip)
+        skipped  <- shop.partialImport(content, ImportPolicy.Skip)
+        refused  <- EitherIO.liftF(shop.partialImport(content, ImportPolicy.Fail).value)
+        exported <- shop.partialExport(groupsAndRoles = true)
+        found    <- shop.users.find("imported.user")
+        group    <- shop.groups.byPath("imported")
+        _        <- found.fold(EitherIO.right[KeycloakError, Unit](()))(user => shop.users.delete(user.id))
+        _        <- shop.groups.delete(group.id)
+      } yield {
+        assertEquals((added.added, added.skipped), (2, 0))
+        assertEquals(added.results.map(_.action).toSet, Set(ImportAction.Added))
+        assertEquals((skipped.added, skipped.skipped), (0, 2))
+        assertEquals(refused.left.map(_.code), Left("keycloak.conflict"))
+        assert(exported.hcursor.downField("groups").values.exists(_.nonEmpty), "no groups in the export")
+      }
+    }
+  }
+
+  test("reads the sessions of a signed-in user by client, ends one, and changes the order and types of its credentials") {
+    withShop { shop =>
+      val users = shop.users
+      for {
+        id          <- users.create(NewUser(
+                         "lena",
+                         firstName   = Some("Lena"),
+                         lastName    = Some("Hart"),
+                         email       = Some("lena@example.com"),
+                         credentials = List(PasswordCredential(Secret("Secret-123")))
+                       ))
+        _           <- signIn("lena", "Secret-123")
+        stats       <- shop.clientSessionStats
+        sessions    <- users.sessions(id)
+        session     <-
+          EitherIO.fromOption(sessions.headOption, KeycloakError.Rejected(AdminOperation(AdminMethod.Get, "sessions"), "none"))
+        _           <- shop.deleteSession(session.id)
+        left        <- users.sessions(id)
+        credentials <- users.credentials(id)
+        _           <- users.moveCredentialToFirst(id, credentials.head.id)
+        consents    <- users.consents(id)
+        groups      <- users.groupCount(id)
+        unmanaged   <- users.unmanagedAttributes(id)
+        storage     <- users.storageCredentialTypes(id)
+        registrars  <- shop.credentialRegistrators
+        converted   <- shop.convertClientDescription(
+                         """{"client_name":"Tool","redirect_uris":["https://tool.example/callback"]}"""
+                       )
+        _           <- users.delete(id)
+      } yield {
+        assertEquals(stats.find(_.clientId == "shop-ui").map(_.active), Some(1L))
+        assertEquals(left, Nil)
+        assertEquals((consents, groups, unmanaged, storage), (Nil, 0L, Map.empty[String, List[String]], Nil))
+        assert(registrars.contains("CONFIGURE_TOTP"), s"no TOTP registrator in $registrars")
+        assertEquals(converted.redirectUris, Some(List("https://tool.example/callback")))
+      }
+    }
+  }
+
+  private def aliases(store: ByteVector, password: String): List[String] = {
+    val keys = java.security.KeyStore.getInstance("PKCS12")
+    keys.load(java.io.ByteArrayInputStream(store.toArray), password.toCharArray)
+    keys.aliases.asScala.toList
+  }
+
+  test("generates a key store of a client, uploads it back, and reads its adapter configuration, nodes and token scope") {
+    withShop { shop =>
+      val clients  = shop.clients
+      val settings = KeyStoreSettings(KeyStoreFormat.Pkcs12, "keys", Secret("Store-123"), Secret("Store-123"))
+      for {
+        id        <- clients.create(NewClient("keys", publicClient = Some(false), serviceAccountsEnabled = Some(true)))
+        generated <- clients.generateKeyStore(id, "jwt.credential", settings)
+        uploaded  <-
+          clients.uploadKey(
+            id,
+            "jwt.credential",
+            KeyUpload(KeyStoreFormat.Pkcs12, generated, Some("keys"), Some(Secret("Store-123")), Some(Secret("Store-123")))
+          )
+        stored    <- clients.certificate(id, "jwt.credential")
+        again     <- clients.downloadKeyStore(id, "jwt.credential", settings)
+        adapter   <- clients.installation(id, "keycloak-oidc-keycloak-json")
+        _         <- clients.registerNode(id, "10.0.0.5")
+        nodes     <- clients.get(id)
+        _         <- clients.unregisterNode(id, "10.0.0.5")
+        tested    <- clients.testNodes(id)
+        granted   <- clients.grantedRoles(id, "shop")
+        withToken <- clients.regenerateRegistrationToken(id)
+        _         <- clients.delete(id)
+      } yield {
+        assertEquals(aliases(generated, "Store-123"), List("keys"))
+        assertEquals(uploaded.certificate, stored.certificate)
+        assertEquals(aliases(again, "Store-123"), List("keys"))
+        assert(adapter.contains("\"resource\" : \"keys\""), adapter)
+        assertEquals(nodes.registeredNodes.map(_.keySet), Some(Set("10.0.0.5")))
+        assertEquals(tested.failedRequests, Nil)
+        assert(granted.exists(_.name == "offline_access"), s"no offline_access in $granted")
+        assert(withToken.registrationAccessToken.isDefined, "no registration access token")
       }
     }
   }

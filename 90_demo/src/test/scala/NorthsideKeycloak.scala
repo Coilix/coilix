@@ -37,6 +37,7 @@ final case class NorthsideKeycloak(calls: Ref[IO, List[String]]) {
           text("""[{"id":"u-42","username":"ola"}]""")
         case "/admin/realms/northside/users"                                                                          =>
           IO.pure(Response[IO](Status.Created).putHeaders(Location(base / "admin" / "realms" / "northside" / "users" / "u-42")))
+        case "/admin/realms/northside/users/u-42/sessions"                                                            => text("""[{"id":"s1","username":"ola","userId":"u-42"}]""")
         case "/admin/realms/northside/roles/mechanic"                                                                 => text("""{"id":"r-mech","name":"mechanic"}""")
         case "/admin/realms/northside/group-by-path/staff/mechanic"                                                   =>
           text("""{"id":"g-mech","name":"mechanic","path":"/staff/mechanic"}""")

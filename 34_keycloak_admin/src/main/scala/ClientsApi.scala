@@ -9,14 +9,18 @@ import dev.coilix.keycloak.admin.model.ClientScopeId
 import dev.coilix.keycloak.admin.model.ClientSecret
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.InitialAccessToken
+import dev.coilix.keycloak.admin.model.KeyStoreSettings
+import dev.coilix.keycloak.admin.model.KeyUpload
 import dev.coilix.keycloak.admin.model.LogoutResult
 import dev.coilix.keycloak.admin.model.ManagementPermissions
 import dev.coilix.keycloak.admin.model.MapperEvaluation
 import dev.coilix.keycloak.admin.model.NewClient
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
+import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.User
 import dev.coilix.keycloak.admin.model.UserSession
 import io.circe.Json
+import scodec.bits.ByteVector
 
 /**
  * The clients of a realm (`/admin/realms/{realm}/clients`). Clients are addressed by their internal id; `find` gives it for a
@@ -80,6 +84,29 @@ case class ClientsApi(client: KeycloakAdminClient, realm: AdminPath) {
   /** Generates a new key pair for the client `id` under `attribute` and returns it with its private key. */
   def generateCertificate(id: ClientUuid, attribute: String): EitherIO[KeycloakError, ClientCertificate] =
     client.send(AdminRequest.read[ClientCertificate](AdminMethod.Post, certificatePath(id, attribute) / "generate"))
+
+  /** The key of the client `id` under `attribute` packed into a key store as `settings` describe. */
+  def downloadKeyStore(id: ClientUuid, attribute: String, settings: KeyStoreSettings): EitherIO[KeycloakError, ByteVector] =
+    client.send(AdminRequest.bytes(AdminMethod.Post, certificatePath(id, attribute) / "download").withJson(settings))
+
+  /** Generates a new key pair for the client `id` under `attribute` and returns it packed into a key store. */
+  def generateKeyStore(id: ClientUuid, attribute: String, settings: KeyStoreSettings): EitherIO[KeycloakError, ByteVector] =
+    client.send(AdminRequest.bytes(AdminMethod.Post, certificatePath(id, attribute) / "generate-and-download").withJson(settings))
+
+  /** Stores the key pair or certificate of `upload` for the client `id` under `attribute`, with a private key when it has one. */
+  def uploadKey(id: ClientUuid, attribute: String, upload: KeyUpload): EitherIO[KeycloakError, ClientCertificate] =
+    client.send(AdminRequest.read[ClientCertificate](AdminMethod.Post, certificatePath(id, attribute) / "upload").withMultipart(
+      List(AdminFile("file", "upload", upload.content)),
+      upload.fields*
+    ))
+
+  /** Stores only the certificate or public key of `upload` for the client `id` under `attribute`. */
+  def uploadCertificate(id: ClientUuid, attribute: String, upload: KeyUpload): EitherIO[KeycloakError, ClientCertificate] =
+    client.send(
+      AdminRequest
+        .read[ClientCertificate](AdminMethod.Post, certificatePath(id, attribute) / "upload-certificate")
+        .withMultipart(List(AdminFile("file", "upload", upload.content)), upload.fields*)
+    )
 
   /** The client scopes always in the tokens of the client `id`. */
   def defaultScopes(id: ClientUuid): EitherIO[KeycloakError, List[ClientScope]] =
@@ -154,6 +181,71 @@ case class ClientsApi(client: KeycloakAdminClient, realm: AdminPath) {
         .withQuery("userId" -> Some(userId), "scope" -> Some(scope), "audience" -> audience)
     )
 
+  /** The claims of an ID token the client `id` would get for the user `userId` with the scopes `scope`. */
+  def exampleIdToken(
+    id:       ClientUuid,
+    userId:   String,
+    scope:    String         = "openid",
+    audience: Option[String] = None
+  ): EitherIO[KeycloakError, Json] =
+    client.send(
+      AdminRequest
+        .read[Json](AdminMethod.Get, evaluation(id) / "generate-example-id-token")
+        .withQuery("userId" -> Some(userId), "scope" -> Some(scope), "audience" -> audience)
+    )
+
+  /** The claims the userinfo endpoint would return to the client `id` for the user `userId` with the scopes `scope`. */
+  def exampleUserInfo(id: ClientUuid, userId: String, scope: String = "openid"): EitherIO[KeycloakError, Json] =
+    client.send(
+      AdminRequest
+        .read[Json](AdminMethod.Get, evaluation(id) / "generate-example-userinfo")
+        .withQuery("userId" -> Some(userId), "scope" -> Some(scope))
+    )
+
+  /** The SAML response, as XML, the SAML client `id` would get for the user `userId`. */
+  def exampleSamlResponse(
+    id:       ClientUuid,
+    userId:   String,
+    scope:    String         = "openid",
+    audience: Option[String] = None
+  ): EitherIO[KeycloakError, String] =
+    client.send(
+      AdminRequest
+        .read[String](AdminMethod.Get, evaluation(id) / "generate-example-saml-response")
+        .withQuery("userId" -> Some(userId), "scope" -> Some(scope), "audience" -> audience)
+    )
+
+  /**
+   * The roles of `container`, the name of the realm or the id of a client, that the scope of the client `id` lets into its
+   * tokens.
+   */
+  def grantedRoles(id: ClientUuid, container: String): EitherIO[KeycloakError, List[Role]] =
+    client.send(AdminRequest.read[List[Role]](AdminMethod.Get, roleScope(id, container) / "granted"))
+
+  /** The roles of `container` that the scope of the client `id` keeps out of its tokens. */
+  def notGrantedRoles(id: ClientUuid, container: String): EitherIO[KeycloakError, List[Role]] =
+    client.send(AdminRequest.read[List[Role]](AdminMethod.Get, roleScope(id, container) / "not-granted"))
+
+  /** The adapter configuration of the client `id` in the format of `provider`, such as `keycloak-oidc-keycloak-json`. */
+  def installation(id: ClientUuid, provider: String): EitherIO[KeycloakError, String] =
+    client.send(AdminRequest.text(AdminMethod.Get, path(id) / "installation" / "providers" / ("providerId" -> provider)))
+
+  /** Registers `node`, the host of an application node, with the client `id`, so Keycloak sends it logouts and revocations. */
+  def registerNode(id: ClientUuid, node: String): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Post, path(id) / "nodes").withJson(Map("node" -> node)))
+
+  /** Removes `node` from the registered nodes of the client `id`. */
+  def unregisterNode(id: ClientUuid, node: String): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Delete, path(id) / "nodes" / ("node" -> node)))
+
+  /** Asks each registered node of the client `id` whether it answers. */
+  def testNodes(id: ClientUuid): EitherIO[KeycloakError, LogoutResult] =
+    client.send(AdminRequest.read[LogoutResult](AdminMethod.Get, path(id) / "test-nodes-available"))
+
+  /** Issues a new registration access token for the client `id` and returns the client with it. */
+  def regenerateRegistrationToken(id: ClientUuid): EitherIO[KeycloakError, Client] =
+    client.send(AdminRequest.read[Client](AdminMethod.Post, path(id) / "registration-access-token"))
+
   /** Whether fine-grained admin permissions manage the client `id`. */
   def managementPermissions(id: ClientUuid): EitherIO[KeycloakError, ManagementPermissions] =
     client.send(AdminRequest.read[ManagementPermissions](AdminMethod.Get, path(id) / "management" / "permissions"))
@@ -187,6 +279,9 @@ case class ClientsApi(client: KeycloakAdminClient, realm: AdminPath) {
     ("clientScopeId" -> scope.value)
 
   private def evaluation(id: ClientUuid): AdminPath = path(id) / "evaluate-scopes"
+
+  private def roleScope(id: ClientUuid, container: String): AdminPath =
+    evaluation(id) / "scope-mappings" / ("roleContainerId" -> container)
 
   private def countOf(path: AdminPath): EitherIO[KeycloakError, Long] =
     client.send(AdminRequest.read[Map[String, Long]](AdminMethod.Get, path)).map(_.getOrElse("count", 0L))

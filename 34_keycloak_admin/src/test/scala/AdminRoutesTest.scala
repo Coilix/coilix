@@ -8,8 +8,15 @@ import dev.coilix.keycloak.admin.model.AuthenticatorConfig
 import dev.coilix.keycloak.admin.model.AuthorizationResource
 import dev.coilix.keycloak.admin.model.AuthorizationScope
 import dev.coilix.keycloak.admin.model.ClientChange
+import dev.coilix.keycloak.admin.model.ClientPolicies
+import dev.coilix.keycloak.admin.model.ClientPolicy
+import dev.coilix.keycloak.admin.model.ClientPolicyExecutor
+import dev.coilix.keycloak.admin.model.ClientProfile
+import dev.coilix.keycloak.admin.model.ClientProfiles
 import dev.coilix.keycloak.admin.model.ClientScopeChange
 import dev.coilix.keycloak.admin.model.ClientScopeId
+import dev.coilix.keycloak.admin.model.ClientType
+import dev.coilix.keycloak.admin.model.ClientTypes
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.Component
 import dev.coilix.keycloak.admin.model.DecisionStrategy
@@ -21,7 +28,10 @@ import dev.coilix.keycloak.admin.model.GroupChange
 import dev.coilix.keycloak.admin.model.GroupId
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
+import dev.coilix.keycloak.admin.model.ImportPolicy
 import dev.coilix.keycloak.admin.model.InvitationStatus
+import dev.coilix.keycloak.admin.model.KeyStoreFormat
+import dev.coilix.keycloak.admin.model.KeyStoreSettings
 import dev.coilix.keycloak.admin.model.LdapConnectionTest
 import dev.coilix.keycloak.admin.model.MembershipType
 import dev.coilix.keycloak.admin.model.NewGroup
@@ -47,6 +57,7 @@ import dev.coilix.keycloak.admin.model.RoleChange
 import dev.coilix.keycloak.admin.model.RoleId
 import dev.coilix.keycloak.admin.model.UserId
 import dev.coilix.keycloak.admin.model.UserProfileConfig
+import io.circe.Json
 import munit.CatsEffectSuite
 import org.http4s.Status
 import scala.concurrent.duration.DurationInt
@@ -1597,6 +1608,305 @@ final class AdminRoutesTest extends CatsEffectSuite {
       "read the realm roles of an organization group",
       _.organizations.groups(acme).roles(engineering).realmRoles,
       ("GET", "/admin/realms/shop/organizations/acme/groups/g1/role-mappings/realm", "", "", None)
+    ),
+    Route(
+      "move a credential to the top",
+      _.users.moveCredentialToFirst(user, "cr1"),
+      ("POST", "/admin/realms/shop/users/u1/credentials/cr1/moveToFirst", "", "", None)
+    ),
+    Route(
+      "move a credential after another",
+      _.users.moveCredentialAfter(user, "cr2", "cr1"),
+      ("POST", "/admin/realms/shop/users/u1/credentials/cr2/moveAfter/cr1", "", "", None)
+    ),
+    Route(
+      "disable credential types",
+      _.users.disableCredentialTypes(user, List("password")),
+      ("PUT", "/admin/realms/shop/users/u1/disable-credential-types", "", """["password"]""", json)
+    ),
+    Route(
+      "read the credential types of the federation",
+      _.users.storageCredentialTypes(user),
+      ("GET", "/admin/realms/shop/users/u1/configured-user-storage-credential-types", "", "", None)
+    ),
+    Route(
+      "read the consents of a user",
+      _.users.consents(user),
+      ("GET", "/admin/realms/shop/users/u1/consents", "", "", None)
+    ),
+    Route(
+      "revoke a consent",
+      _.users.revokeConsent(user, "shop-ui"),
+      ("DELETE", "/admin/realms/shop/users/u1/consents/shop-ui", "", "", None)
+    ),
+    Route(
+      "read the offline sessions of a user at a client",
+      _.users.offlineSessions(user, c1),
+      ("GET", "/admin/realms/shop/users/u1/offline-sessions/c1", "", "", None)
+    ),
+    Route(
+      "impersonate a user",
+      _.users.impersonate(user),
+      ("POST", "/admin/realms/shop/users/u1/impersonation", "", "", None),
+      """{"redirect":"https://login.example/realms/shop/account","sameRealm":false}"""
+    ),
+    Route(
+      "read the unmanaged attributes of a user",
+      _.users.unmanagedAttributes(user),
+      ("GET", "/admin/realms/shop/users/u1/unmanagedAttributes", "", "", None),
+      "{}"
+    ),
+    Route(
+      "count the groups of a user",
+      _.users.groupCount(user, Some("park")),
+      ("GET", "/admin/realms/shop/users/u1/groups/count", "search=park", "", None),
+      """{"count":2}"""
+    ),
+    Route(
+      "end a session",
+      _.deleteSession("s1"),
+      ("DELETE", "/admin/realms/shop/sessions/s1", "isOffline=false", "", None)
+    ),
+    Route(
+      "end an offline session",
+      _.deleteSession("s1", offline = true),
+      ("DELETE", "/admin/realms/shop/sessions/s1", "isOffline=true", "", None)
+    ),
+    Route(
+      "push the revocation of a realm",
+      _.pushRevocation,
+      ("POST", "/admin/realms/shop/push-revocation", "", "", None),
+      "{}"
+    ),
+    Route(
+      "read the session counts of clients",
+      _.clientSessionStats,
+      ("GET", "/admin/realms/shop/client-session-stats", "", "", None)
+    ),
+    Route(
+      "read the credential registrators",
+      _.credentialRegistrators,
+      ("GET", "/admin/realms/shop/credential-registrators", "", "", None)
+    ),
+    Route(
+      "read the client registration policy types",
+      _.clientRegistrationPolicyProviders,
+      ("GET", "/admin/realms/shop/client-registration-policy/providers", "", "", None)
+    ),
+    Route(
+      "convert a client descriptor",
+      _.convertClientDescription("""{"client_id":"tool"}"""),
+      ("POST", "/admin/realms/shop/client-description-converter", "", """{"client_id":"tool"}""", Some("text/plain")),
+      """{"clientId":"tool"}"""
+    ),
+    Route(
+      "read the client types",
+      _.clientTypes,
+      ("GET", "/admin/realms/shop/client-types", "", "", None),
+      "{}"
+    ),
+    Route(
+      "replace the client types",
+      _.updateClientTypes(ClientTypes(List(ClientType(
+        "kiosk",
+        "default",
+        config = Map("standardFlowEnabled" -> Json.obj("value" -> Json.False))
+      )))),
+      (
+        "PUT",
+        "/admin/realms/shop/client-types",
+        "",
+        """{"client-types":[{"name":"kiosk","provider":"default","config":{"standardFlowEnabled":{"value":false}}}],"global-client-types":[]}""",
+        json
+      )
+    ),
+    Route(
+      "export a part of a realm",
+      _.partialExport(groupsAndRoles = true),
+      ("POST", "/admin/realms/shop/partial-export", "exportClients=false&exportGroupsAndRoles=true", "", None),
+      "{}"
+    ),
+    Route(
+      "import a part of a realm",
+      _.partialImport(
+        Json.obj("groups" -> Json.arr(Json.obj("name" -> Json.fromString("north"), "path" -> Json.fromString("/north")))),
+        ImportPolicy.Skip
+      ),
+      (
+        "POST",
+        "/admin/realms/shop/partialImport",
+        "",
+        """{"groups":[{"name":"north","path":"/north"}],"ifResourceExists":"SKIP"}""",
+        json
+      ),
+      "{}"
+    ),
+    Route(
+      "list the locales with texts",
+      _.localization.locales,
+      ("GET", "/admin/realms/shop/localization", "", "", None)
+    ),
+    Route(
+      "read the texts of a locale",
+      _.localization.texts("pl", fallback = true),
+      ("GET", "/admin/realms/shop/localization/pl", "useRealmDefaultLocaleFallback=true", "", None),
+      "{}"
+    ),
+    Route(
+      "add texts to a locale",
+      _.localization.addTexts("pl", Map("greeting" -> "Witaj")),
+      ("POST", "/admin/realms/shop/localization/pl", "", """{"greeting":"Witaj"}""", json)
+    ),
+    Route(
+      "delete the texts of a locale",
+      _.localization.deleteLocale("pl"),
+      ("DELETE", "/admin/realms/shop/localization/pl", "", "", None)
+    ),
+    Route(
+      "read a text",
+      _.localization.text("pl", "greeting"),
+      ("GET", "/admin/realms/shop/localization/pl/greeting", "", "", None),
+      "Witaj"
+    ),
+    Route(
+      "set a text",
+      _.localization.setText("pl", "greeting", "Witaj"),
+      ("PUT", "/admin/realms/shop/localization/pl/greeting", "", """Witaj""", Some("text/plain"))
+    ),
+    Route(
+      "delete a text",
+      _.localization.deleteText("pl", "greeting"),
+      ("DELETE", "/admin/realms/shop/localization/pl/greeting", "", "", None)
+    ),
+    Route(
+      "read the client policies",
+      _.clientPolicies.policies(includeGlobal = true),
+      ("GET", "/admin/realms/shop/client-policies/policies", "include-global-policies=true", "", None),
+      "{}"
+    ),
+    Route(
+      "replace the client policies",
+      _.clientPolicies.updatePolicies(ClientPolicies(List(ClientPolicy("public-pkce", profiles = List("strict"))))),
+      (
+        "PUT",
+        "/admin/realms/shop/client-policies/policies",
+        "",
+        """{"policies":[{"name":"public-pkce","enabled":true,"conditions":[],"profiles":["strict"]}],"globalPolicies":[]}""",
+        json
+      )
+    ),
+    Route(
+      "read the client profiles",
+      _.clientPolicies.profiles(),
+      ("GET", "/admin/realms/shop/client-policies/profiles", "", "", None),
+      "{}"
+    ),
+    Route(
+      "replace the client profiles",
+      _.clientPolicies.updateProfiles(ClientProfiles(List(ClientProfile(
+        "strict",
+        executors = List(ClientPolicyExecutor("pkce-enforcer", Map("auto-configure" -> Json.True)))
+      )))),
+      (
+        "PUT",
+        "/admin/realms/shop/client-policies/profiles",
+        "",
+        """{"profiles":[{"name":"strict","executors":[{"executor":"pkce-enforcer","configuration":{"auto-configure":true}}]}],"globalProfiles":[]}""",
+        json
+      )
+    ),
+    Route(
+      "download a key store",
+      _.clients.downloadKeyStore(c1, "jwt.credential", KeyStoreSettings(KeyStoreFormat.Pkcs12, "svc", Secret("k"), Secret("s"))),
+      (
+        "POST",
+        "/admin/realms/shop/clients/c1/certificates/jwt.credential/download",
+        "",
+        """{"format":"PKCS12","keyAlias":"svc","keyPassword":"k","storePassword":"s","realmCertificate":false}""",
+        json
+      )
+    ),
+    Route(
+      "generate a key store",
+      _.clients.generateKeyStore(
+        c1,
+        "jwt.credential",
+        KeyStoreSettings(KeyStoreFormat.Jks, "svc", Secret("k"), Secret("s"), keySize = Some(2048))
+      ),
+      (
+        "POST",
+        "/admin/realms/shop/clients/c1/certificates/jwt.credential/generate-and-download",
+        "",
+        """{"format":"JKS","keyAlias":"svc","keyPassword":"k","storePassword":"s","realmCertificate":false,"keySize":2048}""",
+        json
+      )
+    ),
+    Route(
+      "read an example ID token",
+      _.clients.exampleIdToken(c1, "u1"),
+      ("GET", "/admin/realms/shop/clients/c1/evaluate-scopes/generate-example-id-token", "userId=u1&scope=openid", "", None),
+      "{}"
+    ),
+    Route(
+      "read an example userinfo",
+      _.clients.exampleUserInfo(c1, "u1", "openid email"),
+      (
+        "GET",
+        "/admin/realms/shop/clients/c1/evaluate-scopes/generate-example-userinfo",
+        "userId=u1&scope=openid%20email",
+        "",
+        None
+      ),
+      "{}"
+    ),
+    Route(
+      "read an example SAML response",
+      _.clients.exampleSamlResponse(c1, "u1"),
+      ("GET", "/admin/realms/shop/clients/c1/evaluate-scopes/generate-example-saml-response", "userId=u1&scope=openid", "", None),
+      "\"<samlp:Response/>\""
+    ),
+    Route(
+      "read the granted roles of a client scope",
+      _.clients.grantedRoles(c1, "shop"),
+      ("GET", "/admin/realms/shop/clients/c1/evaluate-scopes/scope-mappings/shop/granted", "", "", None)
+    ),
+    Route(
+      "read the roles kept out of a client scope",
+      _.clients.notGrantedRoles(c1, "shop"),
+      ("GET", "/admin/realms/shop/clients/c1/evaluate-scopes/scope-mappings/shop/not-granted", "", "", None)
+    ),
+    Route(
+      "read the adapter configuration",
+      _.clients.installation(c1, "keycloak-oidc-keycloak-json"),
+      ("GET", "/admin/realms/shop/clients/c1/installation/providers/keycloak-oidc-keycloak-json", "", "", None),
+      "{}"
+    ),
+    Route(
+      "register a node",
+      _.clients.registerNode(c1, "10.0.0.5"),
+      ("POST", "/admin/realms/shop/clients/c1/nodes", "", """{"node":"10.0.0.5"}""", json)
+    ),
+    Route(
+      "unregister a node",
+      _.clients.unregisterNode(c1, "10.0.0.5"),
+      ("DELETE", "/admin/realms/shop/clients/c1/nodes/10.0.0.5", "", "", None)
+    ),
+    Route(
+      "test the nodes",
+      _.clients.testNodes(c1),
+      ("GET", "/admin/realms/shop/clients/c1/test-nodes-available", "", "", None),
+      "{}"
+    ),
+    Route(
+      "regenerate a registration access token",
+      _.clients.regenerateRegistrationToken(c1),
+      ("POST", "/admin/realms/shop/clients/c1/registration-access-token", "", "", None),
+      """{"id":"c1","clientId":"orders"}"""
+    ),
+    Route(
+      "e-mail a password reset",
+      _.users.resetPasswordEmail(user, Some("shop-ui")),
+      ("PUT", "/admin/realms/shop/users/u1/reset-password-email", "client_id=shop-ui", "", None)
     )
   )
 

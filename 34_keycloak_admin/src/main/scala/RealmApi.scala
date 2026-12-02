@@ -2,15 +2,23 @@ package dev.coilix.keycloak.admin
 
 import dev.coilix.common.EitherIO
 import dev.coilix.keycloak.admin.model.AdminEvent
+import dev.coilix.keycloak.admin.model.ClientSessionStats
+import dev.coilix.keycloak.admin.model.ClientTypes
 import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.ComponentType
 import dev.coilix.keycloak.admin.model.Event
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.Group
 import dev.coilix.keycloak.admin.model.GroupId
+import dev.coilix.keycloak.admin.model.ImportPolicy
 import dev.coilix.keycloak.admin.model.LogoutResult
+import dev.coilix.keycloak.admin.model.NewClient
+import dev.coilix.keycloak.admin.model.PartialImportResult
 import dev.coilix.keycloak.admin.model.Realm
 import dev.coilix.keycloak.admin.model.RealmChange
 import dev.coilix.keycloak.admin.model.RealmKeys
+import io.circe.Json
+import io.circe.syntax.*
 
 /**
  * The settings and services of one realm (`/admin/realms/{realm}`).
@@ -131,4 +139,67 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   /** Ends all sessions of the realm and tells its clients. */
   def logoutAll: EitherIO[KeycloakError, LogoutResult] =
     client.send(AdminRequest.read[LogoutResult](AdminMethod.Post, path / "logout-all"))
+
+  /** Ends the session `session`, or the offline session with that id when `offline`. */
+  def deleteSession(session: String, offline: Boolean = false): EitherIO[KeycloakError, Unit] =
+    client.send(
+      AdminRequest.run(AdminMethod.Delete, path / "sessions" / ("session" -> session)).withQuery("isOffline" ->
+        Some(offline.toString))
+    )
+
+  /** Pushes the not-before time of the realm to its clients with an admin URL, so they reject older tokens. */
+  def pushRevocation: EitherIO[KeycloakError, LogoutResult] =
+    client.send(AdminRequest.read[LogoutResult](AdminMethod.Post, path / "push-revocation"))
+
+  /** The number of active and offline sessions of each client that has any. */
+  def clientSessionStats: EitherIO[KeycloakError, List[ClientSessionStats]] =
+    client.send(AdminRequest.read[List[ClientSessionStats]](AdminMethod.Get, path / "client-session-stats"))
+
+  /** The required actions that register a credential, such as `CONFIGURE_TOTP`. */
+  def credentialRegistrators: EitherIO[KeycloakError, List[String]] =
+    client.send(AdminRequest.read[List[String]](AdminMethod.Get, path / "credential-registrators"))
+
+  /** The kinds of client registration policies, with their settings. */
+  def clientRegistrationPolicyProviders: EitherIO[KeycloakError, List[ComponentType]] =
+    client.send(AdminRequest.read[List[ComponentType]](AdminMethod.Get, path / "client-registration-policy" / "providers"))
+
+  /** Turns a client descriptor, such as SAML metadata or an OpenID Connect registration document, into a client to create. */
+  def convertClientDescription(description: String): EitherIO[KeycloakError, NewClient] =
+    client.send(AdminRequest.read[NewClient](AdminMethod.Post, path / "client-description-converter").withText(description))
+
+  /** The client types of the realm and of the server; needs the `client-types` feature. */
+  def clientTypes: EitherIO[KeycloakError, ClientTypes] =
+    client.send(AdminRequest.read[ClientTypes](AdminMethod.Get, path / "client-types"))
+
+  /** Replaces the client types of the realm with those of `changed`; needs the `client-types` feature. */
+  def updateClientTypes(changed: ClientTypes): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Put, path / "client-types").withJson(changed.copy(globalClientTypes = Nil)))
+
+  /**
+   * The realm as JSON with its groups and roles and its clients when asked for, secrets masked, as
+   * [[dev.coilix.keycloak.admin.RealmApi.partialImport]] takes it.
+   */
+  def partialExport(clients: Boolean = false, groupsAndRoles: Boolean = false): EitherIO[KeycloakError, Json] =
+    client.send(
+      AdminRequest
+        .read[Json](AdminMethod.Post, path / "partial-export")
+        .withQuery("exportClients" -> Some(clients.toString), "exportGroupsAndRoles" -> Some(groupsAndRoles.toString))
+    )
+
+  /**
+   * Imports the users, groups, roles, clients and identity providers of `content`, a realm export, deciding by `policy` for
+   * those that exist; `Conflict` when `policy` is `Fail` and one exists. Groups need their `path`.
+   */
+  def partialImport(content: Json, policy: ImportPolicy): EitherIO[KeycloakError, PartialImportResult] =
+    client.send(
+      AdminRequest
+        .read[PartialImportResult](AdminMethod.Post, path / "partialImport")
+        .withJson(content.mapObject(_.add("ifResourceExists", policy.asJson)))
+    )
+
+  /** The texts of the realm that override the messages of its themes. */
+  def localization: LocalizationApi = LocalizationApi(client, path)
+
+  /** The client policies and client profiles of the realm. */
+  def clientPolicies: ClientPoliciesApi = ClientPoliciesApi(client, path)
 }
