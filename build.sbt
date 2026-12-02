@@ -356,13 +356,14 @@ lazy val keycloakAdmin = slf4sModule("keycloak-admin", "34_keycloak_admin", "dev
   .dependsOn(keycloak, json, testkit % Test)
   .settings(featureGroup("keycloak"))
   .settings(
-    description              :=
+    description                                  :=
       "Admin REST API of Keycloak for Coilix: named clients with service tokens, typed requests and errors, users and roles of any realm",
     libraryDependencies += Dependencies.circeJawn,
     libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.catsEffectTestkit % Test),
     libraryDependencies ++= Dependencies.keycloakContainer.map(_ % Test),
-    Test / fork              := true,
-    Test / parallelExecution := false
+    libraryDependencies += Dependencies.greenMail % Test,
+    Test / fork                                  := true,
+    Test / parallelExecution                     := false
   )
 
 lazy val webCirce = slf4sModule("web-circe", "32_web_circe", "dev.coilix.web.circe")

@@ -14,6 +14,7 @@ import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClie
 import CorporateSignIn from '!!raw-loader!@examples/scala/keycloak/CorporateSignIn.scala';
 import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/DirectoryFederation.scala';
 import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
+import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCompanies.scala';
 
 This page shows how an application manages Keycloak through its [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), for example to open accounts of new staff. The `keycloak-admin` module signs in as a client, keeps its access token fresh and gives each call a typed result. The models follow the Admin API of Keycloak 26.
 
@@ -85,6 +86,12 @@ The client signs in at the first call. One call renews the token while concurren
 A client with `authorizationServicesEnabled` is a resource server, and `realm.clients.authorization(id)` manages it: its settings (`settings`, `update`), its resources and their scopes, its policies, which decide who is granted, and its permissions, which give resources and scopes to whom their policies grant. A policy is `Policy` with a `PolicyRule` of its type, such as `Role`, `Group`, `Time`, `Regex` or `Aggregate`, and a permission has `ResourcePermission` or `ScopePermission`; a new one may name its roles, policies, resources and scopes, while Keycloak answers with ids. `get` reads a policy with its whole rule, `evaluate` decides for a user as the admin console does, and `exportSettings` with `importSettings` copies everything to another client:
 
 <CodeBlock language="scala" title="InvoiceAccess.scala">{InvoiceAccess}</CodeBlock>
+
+## Organizations
+
+`realm.organizations` manages the organizations of a realm with `organizationsEnabled`, such as customer companies. An organization has internet domains and attributes; its members are existing users, either `Managed` by the organization and deleted with it or `Unmanaged`. `members(id).invite` e-mails a link to a person without an account and `inviteExisting` one to a user, both through the e-mail settings of the realm, and `invitations(id)` lists, resends and withdraws them. `identityProviders(id)` links providers of the realm whose users join the organization, and `groups(id)` keeps a tree of groups apart from the groups of the realm, with members and roles:
+
+<CodeBlock language="scala" title="CustomerCompanies.scala">{CustomerCompanies}</CodeBlock>
 
 ## Errors
 

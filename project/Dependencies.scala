@@ -36,6 +36,9 @@ object Dependencies {
   /** Keycloak in a Testcontainers container, for the integration tests of the keycloak module. */
   val keycloakContainer: Seq[ModuleID] = Seq("com.github.dasniko" % "testcontainers-keycloak" % "4.4.1")
 
+  /** An SMTP server in the test JVM, for the e-mails Keycloak sends in the integration tests of the keycloak-admin module. */
+  val greenMail: ModuleID = "com.icegreen" % "greenmail" % "2.1.16"
+
   /** The Kafka client on fs2 and cats-effect, for the kafka module. */
   val fs2Kafka: ModuleID = "com.github.fd4s" %% "fs2-kafka" % "3.9.1"
 

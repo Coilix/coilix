@@ -23,6 +23,7 @@ import dev.coilix.demo.workshop.FaultLedger
 import dev.coilix.demo.workshop.FaultSummary
 import dev.coilix.demo.workshop.FaultSummaryBoard
 import dev.coilix.demo.workshop.FileJobArchive
+import dev.coilix.demo.workshop.FleetCustomers
 import dev.coilix.demo.workshop.FleetRegistry
 import dev.coilix.demo.workshop.JobArchive
 import dev.coilix.demo.workshop.LiftBoard
@@ -376,6 +377,33 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
           "GET /admin/realms/northside/clients",
           "GET /admin/realms/northside/clients/c-board/authz/resource-server/resource/search",
           "POST /admin/realms/northside/clients/c-board/authz/resource-server/policy/evaluate"
+        )
+      )
+    }
+  }
+
+  test("opens a fleet customer as a Keycloak organization, invites its manager and lists its managers") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      NorthsideKeycloak(calls).clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO {
+            val customers = bean[FleetCustomers]
+            customers.open("Baltic Haulage", "baltic-haulage.example", "fleet@baltic-haulage.example")
+              .flatMap(customers.managers)
+              .value
+          }
+      }.product(calls.get)
+    }.map { (managers, recorded) =>
+      assertEquals(managers, Right(List("marta")))
+      assertEquals(
+        recorded.drop(1),
+        List(
+          "POST /admin/realms/northside/organizations",
+          "POST /admin/realms/northside/organizations/o-baltic/members/invite-user",
+          "GET /admin/realms/northside/organizations/o-baltic/members"
         )
       )
     }

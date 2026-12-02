@@ -52,6 +52,11 @@ final case class NorthsideKeycloak(calls: Ref[IO, List[String]]) {
           text("""{"_id":"res-cards","name":"job-card","scopes":[{"id":"sc-close","name":"close"}]}""")
         case "/admin/realms/northside/clients/c-board/authz/resource-server/policy/evaluate"                          =>
           text("""{"results":[],"entitlements":false,"status":"PERMIT"}""")
+        case "/admin/realms/northside/organizations"                                                                  =>
+          IO.pure(Response[IO](Status.Created).putHeaders(Location(base / "admin" / "realms" / "northside" / "organizations" /
+            "o-baltic")))
+        case "/admin/realms/northside/organizations/o-baltic/members"                                                 =>
+          text("""[{"id":"u-7","username":"marta","membershipType":"MANAGED"}]""")
         case _                                                                                                        => IO.pure(Response[IO](Status.NoContent))
       })
   }

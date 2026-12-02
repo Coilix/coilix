@@ -10,4 +10,7 @@ enum AdminBody {
 
   /** Plain text, such as the label of a credential. */
   case Text(text: String)
+
+  /** Form fields, sent as `application/x-www-form-urlencoded`, such as an invitation to an organization. */
+  case Form(fields: List[(String, String)])
 }
