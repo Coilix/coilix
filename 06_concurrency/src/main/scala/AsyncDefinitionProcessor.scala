@@ -6,6 +6,7 @@ import dev.coilix.common.GenericType
 import dev.coilix.context.BeanDefinition
 import dev.coilix.context.DefinitionProcessor
 import dev.coilix.context.Dependency
+import dev.coilix.context.ProxyTraits
 import java.lang.reflect.Method
 import java.lang.reflect.ParameterizedType
 import scala.runtime.BoxedUnit
@@ -40,14 +41,14 @@ final class AsyncDefinitionProcessor extends DefinitionProcessor {
 
   private def proxied(definition: BeanDefinition, methods: List[Method]): BeanDefinition = {
     methods.foreach(checkResult(definition))
-    val interfaces     = interfacesOf(definition.beanClass)
+    val interfaces     = ProxyTraits.of(definition.beanClass)
     val service        = serviceTrait(definition, methods, interfaces)
     definition.copy(
       beanType     = definition.beanType.asSuper(service).getOrElse(GenericType.of(service)),
       factory      = AsyncProxyFactory(
         definition.factory,
         interfaces,
-        methods.map(method => signature(method) -> async(definition, method)).toMap
+        methods.map(method => ProxyTraits.signature(method) -> async(definition, method)).toMap
       ),
       dependencies = definition.dependencies ++ List(
         Dependency.Required(GenericType.of(classOf[BlockingExecutor])),
@@ -81,27 +82,12 @@ final class AsyncDefinitionProcessor extends DefinitionProcessor {
     }
 
   private def declaringTrait(definition: BeanDefinition, method: Method, interfaces: List[Class[?]]): Class[?] =
-    interfaces.find(declares(_, method)).getOrElse {
+    ProxyTraits.declaring(method, interfaces).getOrElse {
       throw InvalidAsyncMethodException(
         s"${label(definition, method)} is not declared in a trait of the bean. Coilix runs it asynchronously through a proxy " +
           "of a trait, so declare the method in a trait that the bean extends and inject that trait"
       )
     }
-
-  private def declares(interface: Class[?], method: Method): Boolean =
-    interface.getMethods.exists(candidate => signature(candidate) == signature(method))
-
-  private def interfacesOf(beanClass: Class[?]): List[Class[?]] =
-    List
-      .unfold(Option[Class[?]](beanClass))(_.map(current => (current, Option(current.getSuperclass))))
-      .flatMap(current => current.getInterfaces.toList.flatMap(withParents))
-      .distinct
-
-  private def withParents(interface: Class[?]): List[Class[?]] =
-    interface :: interface.getInterfaces.toList.flatMap(withParents)
-
-  private def signature(method: Method): (String, List[Class[?]]) =
-    (method.getName, method.getParameterTypes.toList)
 
   private def label(definition: BeanDefinition, method: Method): String =
     s"@Async method ${method.getName} of bean '${definition.beanName}'"

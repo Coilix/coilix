@@ -251,7 +251,7 @@ lazy val diagnostics = slf4sModule("diagnostics", "09_diagnostics", "dev.coilix.
 
 lazy val cache = slf4sModule("cache", "10_cache", "dev.coilix.cache")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
-  .dependsOn(concurrency)
+  .dependsOn(concurrency, testkit % Test)
   .settings(coreGroup)
   .settings(
     description :=

@@ -63,6 +63,8 @@ coilix:
     recall-answers:
       time-to-live: 1h
       max-size: 1000
+    recall-details:
+      time-to-live: 30m
     keycloak-tokens:
       max-size: 10000
   logging:

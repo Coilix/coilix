@@ -15,10 +15,10 @@ trait ProxiedBean {
 /** Access to the instance behind a [[dev.coilix.context.ProxiedBean]]. */
 object ProxiedBean {
 
-  /** The instance behind `bean` when it is a proxy, otherwise `bean` itself. */
+  /** The instance behind `bean` and every proxy in front of it, otherwise `bean` itself. */
   def unwrap(bean: AnyRef): AnyRef =
     bean match {
-      case proxy: ProxiedBean => proxy.proxiedBean
+      case proxy: ProxiedBean => unwrap(proxy.proxiedBean)
       case other => other
     }
 }

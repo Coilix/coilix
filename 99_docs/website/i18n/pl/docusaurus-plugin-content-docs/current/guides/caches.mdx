@@ -1,7 +1,7 @@
 ---
 id: caches
 title: Cache
-description: Wartości w pamięci w nazwanych cache na IO, które ładują każdy klucz raz, wygasają na zegarze cats-effect i liczą trafienia.
+description: Wartości w pamięci w nazwanych cache na IO, które ładują każdy klucz raz, wygasają na zegarze cats-effect, liczą trafienia i cache’ują metody przez @Cacheable.
 sidebar_position: 20
 ---
 
@@ -11,6 +11,9 @@ import ExchangeRates from '!!raw-loader!@examples/scala/cache/ExchangeRates.scal
 import TokenConfiguration from '!!raw-loader!@examples/scala/cache/TokenConfiguration.scala';
 import CachesYaml from '!!raw-loader!@examples/resources/guides/caches/application.yaml';
 import ExchangeRatesTest from '!!raw-loader!@examples/test/cache/ExchangeRatesTest.scala';
+import PartPrices from '!!raw-loader!@examples/scala/cache/parts/PartPrices.scala';
+import SupplierPartPrices from '!!raw-loader!@examples/scala/cache/parts/SupplierPartPrices.scala';
+import PartPricesTest from '!!raw-loader!@examples/test/cache/parts/PartPricesTest.scala';
 
 Ta strona pokazuje, jak trzymać wartości w pamięci, np. odpowiedzi wolnej usługi. Moduł rdzenia `cache` działa na [Caffeine](https://github.com/ben-manes/caffeine), a każda operacja cache to `IO`.
 
@@ -54,6 +57,24 @@ Równoległe wywołania dla tego samego brakującego klucza ładują raz i wszys
 - `withRemovalListener` uruchamia `IO`, gdy wartość opuszcza cache, z powodem: `Explicit`, `Replaced`, `Expired`, `Size` albo `Collected`. Jego błędy trafiają do logu.
 
 <CodeBlock language="scala" title="TokenConfiguration.scala">{TokenConfiguration}</CodeBlock>
+
+## Cache metod przez adnotacje
+
+`@Cacheable("nazwa")` nad metodą beana zapisuje jej wynik w cache o tej nazwie, a `@CacheEvict` usuwa z niego po udanym wykonaniu metody:
+
+<CodeBlock language="scala" title="PartPrices.scala">{PartPrices}</CodeBlock>
+
+<CodeBlock language="scala" title="SupplierPartPrices.scala">{SupplierPartPrices}</CodeBlock>
+
+- Metoda zwraca `IO[A]` albo `EitherT[IO, E, A]` (`EitherIO[E, A]`). Z `EitherT` zapisywany jest tylko `Right`, więc na `Left` bean odpowiada przy następnym wywołaniu od nowa; `@CacheEvict` usuwa tylko po `Right`.
+- Klucz to lista argumentów wywołania. `key = Array(0)` bierze tylko argumenty z tych pozycji, więc `change(part, price)` usuwa wpis, który zapisuje `price(part)`. `allEntries = true` opróżnia cały cache.
+- Równoległe wywołania z tym samym kluczem wykonują metodę raz, jak `getOrLoad`. Metoda działa dopiero, gdy uruchomi się zwrócony efekt.
+- Cache bierze ustawienia z `coilix.caches.<nazwa>` i otwiera się przy pierwszym użyciu. Bean `namedCaches` (`NamedCaches`) daje te same cache kodowi, np. do odczytu statystyk.
+- Metoda musi być zadeklarowana w traicie beana: Coilix rejestruje bean jako proxy tego traitu, tak jak przy `@Async`, i obie adnotacje działają razem. Wywołanie przez `this` wewnątrz beana nie trafia do cache.
+
+Test adnotacji działa w kontekście:
+
+<CodeBlock language="scala" title="PartPricesTest.scala">{PartPricesTest}</CodeBlock>
 
 ## Test
 
