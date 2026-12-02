@@ -7,6 +7,7 @@ import cats.effect.testkit.TestControl
 import cats.syntax.all.*
 import dev.coilix.cache.Caches
 import dev.coilix.cache.CachesSettings
+import dev.coilix.common.EitherIO
 import dev.coilix.security.AuthenticationError
 import dev.coilix.security.Credentials
 import munit.CatsEffectSuite
@@ -17,7 +18,7 @@ final class KeycloakAuthenticatorTest extends CatsEffectSuite {
   private val issuer = "https://login.example.com/realms/shop"
 
   private final case class CountingVerifier(delegate: TokenVerifier, calls: Ref[IO, Int]) extends TokenVerifier {
-    override def verify(token: String): EitherT[IO, AuthenticationError, VerifiedToken] =
+    override def verify(token: String): EitherIO[AuthenticationError, VerifiedToken] =
       EitherT.liftF(calls.update(_ + 1)).flatMap(_ => delegate.verify(token))
   }
 

@@ -6,14 +6,14 @@ import org.slf4j.Logger
 
 /**
  * An SLF4J logger whose calls are values of the effect `F`, for any `F` with `Sync`: `IO`, `ResourceIO[*]`,
- * `EitherT[IO, E, *]` or the `F` of polymorphic code.
+ * `EitherIO[E, *]` or the `F` of polymorphic code.
  *
  * The `logF` field added by `@Slf4s` gives it as `logF[F]`:
  *
  * ```scala
- * def checked(id: InvoiceId): EitherT[IO, InvoiceError, Invoice] =
+ * def checked(id: InvoiceId): EitherIO[InvoiceError, Invoice] =
  *   for {
- *     _       <- logF[[A] =>> EitherT[IO, InvoiceError, A]].info(s"Checking $id")
+ *     _       <- logF[[A] =>> EitherIO[InvoiceError, A]].info(s"Checking $id")
  *     invoice <- invoices.find(id)
  *   } yield invoice
  * ```

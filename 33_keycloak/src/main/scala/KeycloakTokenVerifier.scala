@@ -9,6 +9,7 @@ import com.nimbusds.jose.jwk.JWK
 import com.nimbusds.jose.jwk.KeyUse
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
+import dev.coilix.common.EitherIO
 import dev.coilix.security.AuthenticationError
 import java.time.Instant
 import scala.concurrent.duration.FiniteDuration
@@ -36,7 +37,7 @@ case class KeycloakTokenVerifier(
   clockSkew:  FiniteDuration
 ) extends TokenVerifier {
 
-  override def verify(token: String): EitherT[IO, AuthenticationError, VerifiedToken] =
+  override def verify(token: String): EitherIO[AuthenticationError, VerifiedToken] =
     for {
       jwt       <- EitherT.fromEither[IO](parsed(token))
       claims    <- EitherT.fromEither[IO](claimsOf(jwt))

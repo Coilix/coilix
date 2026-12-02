@@ -1,7 +1,7 @@
 package dev.coilix.keycloak.admin
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.keycloak.admin.model.ClientUuid
 import dev.coilix.keycloak.admin.model.GroupId
 import dev.coilix.keycloak.admin.model.RoleComposites
@@ -13,7 +13,7 @@ import org.http4s.Status
 /** Reads answers shaped as Keycloak 26 sends them into the models, including fields Keycloak leaves out. */
 final class AdminAnswersTest extends CatsEffectSuite {
 
-  private def answered[A](body: String)(call: RealmApi => EitherT[IO, KeycloakError, A]): IO[Either[KeycloakError, A]] =
+  private def answered[A](body: String)(call: RealmApi => EitherIO[KeycloakError, A]): IO[Either[KeycloakError, A]] =
     FakeKeycloak.of { case _ => FakeKeycloak.json(Status.Ok, body) }.flatMap(_.admin.flatMap(admin =>
       call(admin.realm("shop")).value
     ))
@@ -118,6 +118,89 @@ final class AdminAnswersTest extends CatsEffectSuite {
         Right((true, Some(RoleComposites(List("clerk"), Map("orders" -> List("refund")))), Map("level" -> List("2"))))
       )
     }
+  }
+
+  test("reads the settings of a realm, with its default role and masked e-mail server") {
+    val body =
+      """{"id":"6f1c","realm":"shop","displayName":"Shop","enabled":true,"sslRequired":"external","accessTokenLifespan":300,
+        |"registrationAllowed":false,"bruteForceProtected":true,"bruteForceStrategy":"MULTIPLE","failureFactor":30,
+        |"passwordPolicy":"length(12) and notUsername","defaultRole":{"id":"r0","name":"default-roles-shop","composite":true},
+        |"smtpServer":{"host":"smtp.example.com","password":"**********"},"supportedLocales":["en","pl"],"internationalizationEnabled":true,
+        |"attributes":{"frontendUrl":"https://login.example.com"},"keycloakVersion":"26.8.2","organizationsEnabled":false}""".stripMargin
+    answered(body)(_.get).map { found =>
+      val realm = found.fold(error => fail(error.message), identity)
+      assertEquals(
+        (realm.realm, realm.accessTokenLifespan, realm.bruteForceStrategy, realm.failureFactor),
+        ("shop", Some(300), Some("MULTIPLE"), Some(30))
+      )
+      assertEquals(realm.defaultRole.map(role => (role.name, role.composite)), Some(("default-roles-shop", true)))
+      assertEquals(realm.smtpServer.flatMap(_.get("password")), Some("**********"))
+      assertEquals(
+        (realm.supportedLocales, realm.keycloakVersion, realm.verifyEmail),
+        (Some(List("en", "pl")), Some("26.8.2"), None)
+      )
+    }
+  }
+
+  test("reads realms listed briefly with only their names") {
+    answered("""[{"id":"1","realm":"master","displayName":"Keycloak"},{"id":"2","realm":"shop"}]""")(realm =>
+      realm.client.realms.list()
+    )
+      .map(found =>
+        assertEquals(
+          found.map(_.map(realm => (realm.realm, realm.displayName, realm.enabled))),
+          Right(List(("master", Some("Keycloak"), None), ("shop", None, None)))
+        )
+      )
+  }
+
+  test("reads user events with their error and details") {
+    val body =
+      """[{"id":"e1","time":1767225600000,"type":"LOGIN_ERROR","realmId":"6f1c","clientId":"shop-ui","userId":"u1","ipAddress":"10.0.0.7","error":"invalid_user_credentials","details":{"auth_method":"openid-connect","username":"ann"}}]"""
+    answered(body)(_.events()).map { found =>
+      assertEquals(
+        found.map(_.map(event => (event.`type`, event.userId, event.error, event.details.get("auth_method")))),
+        Right(List(("LOGIN_ERROR", Some(UserId("u1")), Some("invalid_user_credentials"), Some("openid-connect"))))
+      )
+    }
+  }
+
+  test("reads admin events with who made the change") {
+    val body =
+      """[{"time":1767225600000,"realmId":"6f1c","authDetails":{"realmId":"master","clientId":"provisioner","userId":"sa1","ipAddress":"10.0.0.9"},"operationType":"CREATE","resourceType":"USER","resourcePath":"users/u1"}]"""
+    answered(body)(_.adminEvents()).map { found =>
+      assertEquals(
+        found.map(_.map(event =>
+          (event.operationType, event.resourcePath, event.authDetails.flatMap(_.clientId), event.representation)
+        )),
+        Right(List(("CREATE", Some("users/u1"), Some("provisioner"), None)))
+      )
+    }
+  }
+
+  test("reads the keys of a realm with the active key of each algorithm") {
+    val body =
+      """{"active":{"RS256":"k1","HS512":"k2"},"keys":[{"providerId":"p1","providerPriority":100,"kid":"k1","status":"ACTIVE","type":"RSA","algorithm":"RS256","publicKey":"MIIB","use":"SIG","validTo":1893456000000}]}"""
+    answered(body)(_.keys).map { found =>
+      assertEquals(
+        found.map(keys => (keys.active("RS256"), keys.keys.map(key => (key.kid, key.use, key.status)))),
+        Right(("k1", List(("k1", Some("SIG"), Some("ACTIVE")))))
+      )
+    }
+  }
+
+  test("reads the clients told about a logout of all sessions") {
+    answered("""{"successRequests":["https://shop.example.com/logout"],"failedRequests":[]}""")(_.logoutAll)
+      .map(found =>
+        assertEquals(
+          found.map(result => (result.successRequests, result.failedRequests)),
+          Right((List("https://shop.example.com/logout"), Nil))
+        )
+      )
+  }
+
+  test("reads the count of groups from its object") {
+    answered("""{"count":7}""")(_.groups.count()).assertEquals(Right(7L))
   }
 
   test("refuses a user without id with the path of the missing field") {

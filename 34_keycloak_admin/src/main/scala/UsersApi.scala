@@ -1,11 +1,12 @@
 package dev.coilix.keycloak.admin
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.keycloak.admin.model.Credential
 import dev.coilix.keycloak.admin.model.FederatedIdentity
 import dev.coilix.keycloak.admin.model.Group
 import dev.coilix.keycloak.admin.model.GroupId
+import dev.coilix.keycloak.admin.model.ManagementPermissions
 import dev.coilix.keycloak.admin.model.NewUser
 import dev.coilix.keycloak.admin.model.PasswordCredential
 import dev.coilix.keycloak.admin.model.User
@@ -29,7 +30,7 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
   private val users: AdminPath = realm / "users"
 
   /** The users that match `query`, one page. */
-  def list(query: UserQuery = UserQuery(), page: Page = Page()): EitherT[IO, KeycloakError, List[User]] =
+  def list(query: UserQuery = UserQuery(), page: Page = Page()): EitherIO[KeycloakError, List[User]] =
     client.send(AdminRequest.read[List[User]](AdminMethod.Get, users).withQuery(query.parameters*).paged(page))
 
   /** All users that match `query`, read in pages of `pageSize`; an error fails the stream with its exception. */
@@ -42,31 +43,31 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     }
 
   /** How many users match the filters of `query`. */
-  def count(query: UserQuery = UserQuery()): EitherT[IO, KeycloakError, Int] =
+  def count(query: UserQuery = UserQuery()): EitherIO[KeycloakError, Int] =
     client.send(AdminRequest.read[Int](AdminMethod.Get, users / "count").withQuery(query.filters*))
 
   /** The user with exactly the user name `username`, if there is one. */
-  def find(username: String): EitherT[IO, KeycloakError, Option[User]] =
+  def find(username: String): EitherIO[KeycloakError, Option[User]] =
     list(UserQuery.byUsername(username)).map(_.find(_.username.equalsIgnoreCase(username)))
 
   /** Creates `user` and returns its id; `Conflict` when the user name or e-mail is taken. */
-  def create(user: NewUser): EitherT[IO, KeycloakError, UserId] =
+  def create(user: NewUser): EitherIO[KeycloakError, UserId] =
     client.send(AdminRequest.create(users, UserId(_)).withJson(user))
 
   /** The user `id`, with the description of its user profile when `profileMetadata`. */
-  def get(id: UserId, profileMetadata: Boolean = false): EitherT[IO, KeycloakError, User] =
+  def get(id: UserId, profileMetadata: Boolean = false): EitherIO[KeycloakError, User] =
     client.send(AdminRequest.read[User](AdminMethod.Get, user(id)).withQuery("userProfileMetadata" ->
       Option.when(profileMetadata)("true")))
 
   /** Changes the user `id`. */
-  def update(id: UserId, change: UserChange): EitherT[IO, KeycloakError, Unit] =
+  def update(id: UserId, change: UserChange): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Put, user(id)).withJson(change))
 
   /** Deletes the user `id`. */
-  def delete(id: UserId): EitherT[IO, KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Delete, user(id)))
+  def delete(id: UserId): EitherIO[KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Delete, user(id)))
 
   /** Sets the password of the user `id`; `Invalid` when the password policy refuses it. */
-  def resetPassword(id: UserId, password: PasswordCredential): EitherT[IO, KeycloakError, Unit] =
+  def resetPassword(id: UserId, password: PasswordCredential): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Put, user(id) / "reset-password").withJson(password))
 
   /**
@@ -79,7 +80,7 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     clientId:    Option[String]         = None,
     redirectUri: Option[String]         = None,
     lifespan:    Option[FiniteDuration] = None
-  ): EitherT[IO, KeycloakError, Unit] =
+  ): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(
       AdminMethod.Put,
       user(id) / "execute-actions-email"
@@ -91,44 +92,44 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     clientId:    Option[String]         = None,
     redirectUri: Option[String]         = None,
     lifespan:    Option[FiniteDuration] = None
-  ): EitherT[IO, KeycloakError, Unit] =
+  ): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(
       AdminMethod.Put,
       user(id) / "send-verify-email"
     ).withQuery(linkOf(clientId, redirectUri, lifespan)*))
 
   /** Ends all sessions of the user `id`. */
-  def logout(id: UserId): EitherT[IO, KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Post, user(id) / "logout"))
+  def logout(id: UserId): EitherIO[KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Post, user(id) / "logout"))
 
   /** The sessions of the user `id`. */
-  def sessions(id: UserId): EitherT[IO, KeycloakError, List[UserSession]] =
+  def sessions(id: UserId): EitherIO[KeycloakError, List[UserSession]] =
     client.send(AdminRequest.read[List[UserSession]](AdminMethod.Get, user(id) / "sessions"))
 
   /** The stored credentials of the user `id`, without their secrets. */
-  def credentials(id: UserId): EitherT[IO, KeycloakError, List[Credential]] =
+  def credentials(id: UserId): EitherIO[KeycloakError, List[Credential]] =
     client.send(AdminRequest.read[List[Credential]](AdminMethod.Get, user(id) / "credentials"))
 
   /** Deletes the credential `credentialId` of the user `id`. */
-  def deleteCredential(id: UserId, credentialId: String): EitherT[IO, KeycloakError, Unit] =
+  def deleteCredential(id: UserId, credentialId: String): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Delete, user(id) / "credentials" / ("credentialId" -> credentialId)))
 
   /** Sets the label of the credential `credentialId` of the user `id`, such as the name of a security key. */
-  def labelCredential(id: UserId, credentialId: String, label: String): EitherT[IO, KeycloakError, Unit] =
+  def labelCredential(id: UserId, credentialId: String, label: String): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(
       AdminMethod.Put,
       user(id) / "credentials" / ("credentialId" -> credentialId) / "userLabel"
     ).withText(label))
 
   /** The accounts at identity providers linked to the user `id`. */
-  def federatedIdentities(id: UserId): EitherT[IO, KeycloakError, List[FederatedIdentity]] =
+  def federatedIdentities(id: UserId): EitherIO[KeycloakError, List[FederatedIdentity]] =
     client.send(AdminRequest.read[List[FederatedIdentity]](AdminMethod.Get, user(id) / "federated-identity"))
 
   /** Links the user `id` to `identity`; `Conflict` when the account is linked already. */
-  def linkIdentity(id: UserId, identity: FederatedIdentity): EitherT[IO, KeycloakError, Unit] =
+  def linkIdentity(id: UserId, identity: FederatedIdentity): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Post, identityPath(id, identity.identityProvider)).withJson(identity))
 
   /** Removes the link of the user `id` to the identity provider `provider`. */
-  def unlinkIdentity(id: UserId, provider: String): EitherT[IO, KeycloakError, Unit] =
+  def unlinkIdentity(id: UserId, provider: String): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Delete, identityPath(id, provider)))
 
   /** The groups of the user `id` whose name contains `search`, one page. */
@@ -137,7 +138,7 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     search: Option[String] = None,
     page:   Page           = Page(),
     brief:  Boolean        = true
-  ): EitherT[IO, KeycloakError, List[Group]] =
+  ): EitherIO[KeycloakError, List[Group]] =
     client.send(
       AdminRequest
         .read[List[Group]](AdminMethod.Get, user(id) / "groups")
@@ -145,15 +146,28 @@ case class UsersApi(client: KeycloakAdminClient, realm: AdminPath) {
     )
 
   /** Adds the user `id` to the group `group`. */
-  def joinGroup(id: UserId, group: GroupId): EitherT[IO, KeycloakError, Unit] =
+  def joinGroup(id: UserId, group: GroupId): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Put, user(id) / "groups" / ("groupId" -> group.value)))
 
   /** Removes the user `id` from the group `group`. */
-  def leaveGroup(id: UserId, group: GroupId): EitherT[IO, KeycloakError, Unit] =
+  def leaveGroup(id: UserId, group: GroupId): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Delete, user(id) / "groups" / ("groupId" -> group.value)))
 
   /** The roles granted to the user `id`. */
   def roles(id: UserId): RoleMappingsApi = RoleMappingsApi(client, user(id))
+
+  /** Whether fine-grained admin permissions manage the users of the realm. */
+  def managementPermissions: EitherIO[KeycloakError, ManagementPermissions] =
+    client.send(AdminRequest.read[ManagementPermissions](AdminMethod.Get, realm / "users-management-permissions"))
+
+  /** Turns fine-grained admin permissions of the users of the realm on or off and returns them. */
+  def manage(enabled: Boolean): EitherIO[KeycloakError, ManagementPermissions] =
+    client.send(
+      AdminRequest.read[ManagementPermissions](
+        AdminMethod.Put,
+        realm / "users-management-permissions"
+      ).withJson(ManagementPermissions(enabled))
+    )
 
   private def user(id: UserId): AdminPath = users / ("user-id" -> id.value)
 

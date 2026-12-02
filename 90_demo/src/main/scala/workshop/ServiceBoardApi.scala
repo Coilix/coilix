@@ -1,8 +1,8 @@
 package dev.coilix.demo
 package workshop
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.security.Principal
 import dev.coilix.security.Public
 import dev.coilix.security.Requires
@@ -35,19 +35,19 @@ trait ServiceBoardApi derives HttpEndpoints {
   @Post("/jobs/{job}/close")
   @Requires(ServiceJobs.Close)
   @ErrorConverter[ServiceJobErrors]
-  def close(@Path job: String): EitherT[IO, ServiceJobError, Response[Nothing]]
+  def close(@Path job: String): EitherIO[ServiceJobError, Response[Nothing]]
 
   /** The card of an open job as JSON. */
   @Get("/jobs/{job}")
   @Requires(ServiceJobs.Read)
   @ErrorConverter[ServiceJobErrors]
-  def card(@Path job: String): EitherT[IO, ServiceJobError, Response[ServiceJobCard]]
+  def card(@Path job: String): EitherIO[ServiceJobError, Response[ServiceJobCard]]
 
   /** Changes the notes of an open job by the JSON edit in the body and answers the notes after the change. */
   @Patch("/jobs/{job}/notes")
   @Requires(ServiceJobs.Read)
   @ErrorConverter[ServiceJobErrors]
-  def editNotes(@Path job: String, @Body change: JobNotesChange): EitherT[IO, ServiceJobError, Response[JobNotes]]
+  def editNotes(@Path job: String, @Body change: JobNotesChange): EitherIO[ServiceJobError, Response[JobNotes]]
 
   /** The opening hours of the workshop. */
   @Get("/hours")

@@ -1,9 +1,19 @@
 package dev.coilix.keycloak.admin
 
+import dev.coilix.common.EitherIO
+import dev.coilix.keycloak.admin.model.AdminEvent
 import dev.coilix.keycloak.admin.model.ClientUuid
+import dev.coilix.keycloak.admin.model.Event
+import dev.coilix.keycloak.admin.model.EventsConfig
+import dev.coilix.keycloak.admin.model.Group
+import dev.coilix.keycloak.admin.model.GroupId
+import dev.coilix.keycloak.admin.model.LogoutResult
+import dev.coilix.keycloak.admin.model.Realm
+import dev.coilix.keycloak.admin.model.RealmChange
+import dev.coilix.keycloak.admin.model.RealmKeys
 
 /**
- * The services of one realm.
+ * The settings and services of one realm (`/admin/realms/{realm}`).
  *
  * @param client
  *   sends the calls
@@ -18,6 +28,9 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   /** The users of the realm. */
   def users: UsersApi = UsersApi(client, path)
 
+  /** The groups of the realm. */
+  def groups: GroupsApi = GroupsApi(client, path)
+
   /** The realm roles. */
   def roles: RolesApi = RolesApi(client, path / "roles")
 
@@ -27,4 +40,58 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
 
   /** The realm and client roles by their ids. */
   def rolesById: RolesByIdApi = RolesByIdApi(client, path / "roles-by-id")
+
+  /** The settings of the realm. */
+  def get: EitherIO[KeycloakError, Realm] = client.send(AdminRequest.read[Realm](AdminMethod.Get, path))
+
+  /** Changes the settings of the realm. */
+  def update(change: RealmChange): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Put, path).withJson(change))
+
+  /** Deletes the realm with everything in it. */
+  def delete: EitherIO[KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Delete, path))
+
+  /** The user events that match `query`, one page, newest first unless the query says otherwise. */
+  def events(query: EventQuery = EventQuery(), page: Page = Page()): EitherIO[KeycloakError, List[Event]] =
+    client.send(AdminRequest.read[List[Event]](AdminMethod.Get, path / "events").withQuery(query.parameters*).paged(page))
+
+  /** Deletes all user events. */
+  def clearEvents: EitherIO[KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Delete, path / "events"))
+
+  /** The admin events that match `query`, one page. */
+  def adminEvents(query: AdminEventQuery = AdminEventQuery(), page: Page = Page()): EitherIO[KeycloakError, List[AdminEvent]] =
+    client.send(AdminRequest.read[List[AdminEvent]](
+      AdminMethod.Get,
+      path / "admin-events"
+    ).withQuery(query.parameters*).paged(page))
+
+  /** Deletes all admin events. */
+  def clearAdminEvents: EitherIO[KeycloakError, Unit] = client.send(AdminRequest.run(AdminMethod.Delete, path / "admin-events"))
+
+  /** What events the realm records. */
+  def eventsConfig: EitherIO[KeycloakError, EventsConfig] =
+    client.send(AdminRequest.read[EventsConfig](AdminMethod.Get, path / "events" / "config"))
+
+  /** Sets what events the realm records. */
+  def updateEventsConfig(config: EventsConfig): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Put, path / "events" / "config").withJson(config))
+
+  /** The groups every new user joins. */
+  def defaultGroups: EitherIO[KeycloakError, List[Group]] =
+    client.send(AdminRequest.read[List[Group]](AdminMethod.Get, path / "default-groups"))
+
+  /** Makes every new user join the group `id`. */
+  def addDefaultGroup(id: GroupId): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Put, path / "default-groups" / ("groupId" -> id.value)))
+
+  /** Stops new users from joining the group `id`. */
+  def removeDefaultGroup(id: GroupId): EitherIO[KeycloakError, Unit] =
+    client.send(AdminRequest.run(AdminMethod.Delete, path / "default-groups" / ("groupId" -> id.value)))
+
+  /** The keys of the realm and the active key of each algorithm. */
+  def keys: EitherIO[KeycloakError, RealmKeys] = client.send(AdminRequest.read[RealmKeys](AdminMethod.Get, path / "keys"))
+
+  /** Ends all sessions of the realm and tells its clients. */
+  def logoutAll: EitherIO[KeycloakError, LogoutResult] =
+    client.send(AdminRequest.read[LogoutResult](AdminMethod.Post, path / "logout-all"))
 }

@@ -2,6 +2,7 @@ package dev.coilix.events
 
 import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import dev.coilix.common.GenericType
 import dev.coilix.common.TypeInfo
 import dev.coilix.events.listeners.Recorder
@@ -14,7 +15,7 @@ final class EventsTest extends CatsEffectSuite {
   test("publishes through the publisher in scope with the static type of the event") {
     val published        = Recorder[(Any, GenericType)]()
     given EventPublisher = new EventPublisher {
-      override def tryPublish[E: TypeInfo](event: E): EitherT[IO, PublishError, Unit] =
+      override def tryPublish[E: TypeInfo](event: E): EitherIO[PublishError, Unit] =
         EitherT.right(IO(published.record((event, TypeInfo[E].genericType))))
     }
     Events.publish(Changed(Customer("Ann"))).map { _ =>
@@ -27,7 +28,7 @@ final class EventsTest extends CatsEffectSuite {
 
   test("tryPublish returns the error of the publisher in scope, and publish fails with its exception") {
     given EventPublisher = new EventPublisher {
-      override def tryPublish[E: TypeInfo](event: E): EitherT[IO, PublishError, Unit] =
+      override def tryPublish[E: TypeInfo](event: E): EitherIO[PublishError, Unit] =
         EitherT.leftT(PublishError.Closed(TypeInfo[E].genericType))
     }
     for {

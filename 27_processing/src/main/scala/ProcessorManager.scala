@@ -1,7 +1,7 @@
 package dev.coilix.processing
 
-import cats.data.EitherT
 import cats.effect.IO
+import dev.coilix.common.EitherIO
 import scala.concurrent.duration.FiniteDuration
 
 /**
@@ -17,7 +17,7 @@ import scala.concurrent.duration.FiniteDuration
  * final class Maintenance(processors: ProcessorManager) {
  *   def pauseExports: IO[StopResult] = ProcessorError.raised(processors.stop(ShopProcessor.InvoiceExport))
  *
- *   def resumeExports: EitherT[IO, ProcessorError, Unit] = processors.start(ShopProcessor.InvoiceExport)
+ *   def resumeExports: EitherIO[ProcessorError, Unit] = processors.start(ShopProcessor.InvoiceExport)
  * }
  * ```
  *
@@ -34,40 +34,40 @@ trait ProcessorManager {
   def topology: ProcessingTopology
 
   /** The state of the shards of the processor on this replica. Reading it does not wait for running operations. */
-  def status(id: ProcessorId): EitherT[IO, ProcessorError, ProcessorStatus]
+  def status(id: ProcessorId): EitherIO[ProcessorError, ProcessorStatus]
 
   /** Starts the shards of the processor that are not running. A `Failed` shard starts with a fresh restart policy. */
-  def start(id: ProcessorId): EitherT[IO, ProcessorError, Unit]
+  def start(id: ProcessorId): EitherIO[ProcessorError, Unit]
 
   /** Stops the shards of the processor and waits for them at most `coilix.processors.shutdown-timeout`. */
-  def stop(id: ProcessorId): EitherT[IO, ProcessorError, StopResult]
+  def stop(id: ProcessorId): EitherIO[ProcessorError, StopResult]
 
   /** Stops the shards of the processor and waits for them at most `timeout`. */
-  def stop(id: ProcessorId, timeout: FiniteDuration): EitherT[IO, ProcessorError, StopResult]
+  def stop(id: ProcessorId, timeout: FiniteDuration): EitherIO[ProcessorError, StopResult]
 
   /** Stops the running shards of the processor and starts every shard again. */
-  def restart(id: ProcessorId): EitherT[IO, ProcessorError, Unit]
+  def restart(id: ProcessorId): EitherIO[ProcessorError, Unit]
 
   /**
    * Stops the shard if it runs and starts it again. Returns [[dev.coilix.processing.ProcessorError.ShardNotOwned]] when
    * this replica does not run the shard.
    */
-  def restart(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit]
+  def restart(id: ProcessorId, shard: Int): EitherIO[ProcessorError, Unit]
 
   /**
    * Holds the source of every running shard of the processor without restarting it, so the elements already read are still
    * processed and the in-memory state stays. A shard that is not running is left as it is.
    */
-  def pause(id: ProcessorId): EitherT[IO, ProcessorError, Unit]
+  def pause(id: ProcessorId): EitherIO[ProcessorError, Unit]
 
   /** Holds the source of one shard of this replica, like [[dev.coilix.processing.ProcessorManager.pause]]. */
-  def pause(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit]
+  def pause(id: ProcessorId, shard: Int): EitherIO[ProcessorError, Unit]
 
   /** Reads the sources of the paused shards of the processor again. A shard that is not paused is left as it is. */
-  def resume(id: ProcessorId): EitherT[IO, ProcessorError, Unit]
+  def resume(id: ProcessorId): EitherIO[ProcessorError, Unit]
 
   /** Reads the source of one paused shard of this replica again. */
-  def resume(id: ProcessorId, shard: Int): EitherT[IO, ProcessorError, Unit]
+  def resume(id: ProcessorId, shard: Int): EitherIO[ProcessorError, Unit]
 
   /**
    * The health of the shards of this replica: `Down` when a shard is `Failed`, `Degraded` when one waits in `Backoff` or is

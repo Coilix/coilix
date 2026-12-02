@@ -1,5 +1,6 @@
 package dev.coilix.web
 
+import dev.coilix.common.EitherIO
 import scala.annotation.StaticAnnotation
 
 /**
@@ -10,7 +11,7 @@ import scala.annotation.StaticAnnotation
  * ```scala
  * @Get("/{vin}")
  * @ErrorConverter[VehicleErrors]
- * def find(@Path vin: String): EitherT[IO, VehicleError, Response[Vehicle]]
+ * def find(@Path vin: String): EitherIO[VehicleError, Response[Vehicle]]
  * ```
  *
  * @tparam C

@@ -1,9 +1,9 @@
 package dev.coilix.web
 
-import cats.data.EitherT
 import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.EitherIO
 import dev.coilix.common.validation.Validator
 import dev.coilix.security.AccessContext
 import dev.coilix.security.Principal
@@ -76,7 +76,7 @@ object EndpointSupport {
     result.flatMap(written(call, _))
 
   /** Writes the response of the method, or its error through `errors`. */
-  def either[E, A](call: EndpointCall, result: EitherT[IO, E, Response[A]], errors: ErrorHandling[E])(using
+  def either[E, A](call: EndpointCall, result: EitherIO[E, Response[A]], errors: ErrorHandling[E])(using
     writer: BodyWriter[A]
   ): IO[HttpResponse] =
     result.value.flatMap(_.fold(failed(call, _, errors), written(call, _)))

@@ -4,6 +4,7 @@ import cats.data.EitherT
 import cats.effect.IO
 import dev.coilix.cache.Cache
 import dev.coilix.cache.CacheOptions
+import dev.coilix.common.EitherIO
 import dev.coilix.security.AuthenticationError
 import dev.coilix.security.Authenticator
 import dev.coilix.security.Credentials
@@ -31,18 +32,18 @@ import scala.concurrent.duration.FiniteDuration
 case class KeycloakAuthenticator(verifier: TokenVerifier, mapper: ClaimsMapper, tokens: Cache[String, AuthenticatedToken])
     extends Authenticator {
 
-  override def authenticate(credentials: Credentials): EitherT[IO, AuthenticationError, Principal] =
+  override def authenticate(credentials: Credentials): EitherIO[AuthenticationError, Principal] =
     credentials match {
       case Credentials.Bearer(token) => authenticated(token, KeycloakAuthenticator.digest(token))
     }
 
-  private def authenticated(token: String, key: String): EitherT[IO, AuthenticationError, Principal] =
+  private def authenticated(token: String, key: String): EitherIO[AuthenticationError, Principal] =
     EitherT.liftF(tokens.get(key)).flatMap {
       case Some(known) => EitherT.rightT(known.principal)
       case None        => verified(token, key)
     }
 
-  private def verified(token: String, key: String): EitherT[IO, AuthenticationError, Principal] =
+  private def verified(token: String, key: String): EitherIO[AuthenticationError, Principal] =
     for {
       checked   <- verifier.verify(token)
       principal <- EitherT.fromEither[IO](mapper.principal(checked))

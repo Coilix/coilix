@@ -1,9 +1,9 @@
 package com.example
 package processing
 
-import cats.data.EitherT
 import cats.effect.IO
 import dev.coilix.annotation.Component
+import dev.coilix.common.EitherIO
 import dev.coilix.processing.ProcessingHealth
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
@@ -14,7 +14,7 @@ import dev.coilix.processing.WorkerState
 final class Maintenance(processors: ProcessorManager) {
   def pauseOrders: IO[StopResult] = ProcessorError.raised(processors.stop(ShopProcessor.OrderWatch))
 
-  def resumeOrders: EitherT[IO, ProcessorError, Unit] = processors.start(ShopProcessor.OrderWatch)
+  def resumeOrders: EitherIO[ProcessorError, Unit] = processors.start(ShopProcessor.OrderWatch)
 
   def holdLoading: IO[ProcessingHealth] =
     ProcessorError.raised(processors.pause(ShopProcessor.OrderLoading)) *> processors.health
