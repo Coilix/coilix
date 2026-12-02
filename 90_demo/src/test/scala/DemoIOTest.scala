@@ -1,9 +1,11 @@
 package dev.coilix.demo
 
+import cats.data.EitherT
 import cats.effect.IO
 import cats.effect.Ref
 import cats.effect.unsafe.IORuntime
 import cats.syntax.all.*
+import com.nimbusds.jwt.JWTClaimsSet
 import dev.coilix.cache.Cache
 import dev.coilix.cache.Caches
 import dev.coilix.cluster.Cluster
@@ -44,6 +46,8 @@ import dev.coilix.demo.workshop.WorkshopRole
 import dev.coilix.diagnostics.Health
 import dev.coilix.diagnostics.HealthStatus
 import dev.coilix.keycloak.KeycloakTestRealm
+import dev.coilix.keycloak.RealmIntrospection
+import dev.coilix.keycloak.TokenIntrospector
 import dev.coilix.keycloak.admin.KeycloakAdminClients
 import dev.coilix.keycloak.admin.model.UserId
 import dev.coilix.keycloak.admin.model.WorkflowId
@@ -57,6 +61,7 @@ import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.ProcessorStatus
 import dev.coilix.processing.WorkerState
+import dev.coilix.security.AuthenticationError
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
@@ -252,6 +257,35 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         assert(unknown.body.contains("\"code\":\"service-job.unknown\""), unknown.body)
       }
     }
+  }
+
+  test("serves the service board to a lightweight Keycloak token completed by token introspection") {
+    val board = "https://login.northside-garage.example/realms/northside/protocol/openid-connect/token/introspect"
+    val introspector: TokenIntrospector = (endpoint: RealmIntrospection, _: String) =>
+      if (endpoint.uri == board && endpoint.clientId == "service-board-api")
+        EitherT.rightT[IO, AuthenticationError](
+          JWTClaimsSet
+            .Builder()
+            .issuer(northside.issuer)
+            .subject("staff-3")
+            .claim("preferred_username", "cleo")
+            .claim("realm_access", java.util.Map.of("roles", java.util.List.of("mechanic")))
+            .build
+        )
+      else EitherT.leftT[IO, JWTClaimsSet](AuthenticationError.Unavailable(s"asked $endpoint"))
+    CoilixTestSetup
+      .forApplication[DemoApplication.type]
+      .replaceBean[TokenIntrospector](introspector)
+      .withIORuntime(munitIORuntime)
+      .useIO {
+        (bean[WebServer].application.map(WebTestClient(_)), northside.lightweightToken()).tupled.flatMap { (client, token) =>
+          client.get("/service-board/jobs", "Authorization" -> s"Bearer $token")
+        }
+      }
+      .map { jobs =>
+        assertEquals(jobs.status, Status.Ok)
+        assertEquals(jobs.body.linesIterator.toList.headOption, Some("Open jobs for cleo:"))
+      }
   }
 
   coilixTest("sends the card of a job and edits its notes as JSON") {

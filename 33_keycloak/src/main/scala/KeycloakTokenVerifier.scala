@@ -31,10 +31,11 @@ import scala.jdk.CollectionConverters.*
  *   how far the clocks may differ
  */
 case class KeycloakTokenVerifier(
-  realms:     List[KeycloakRealm],
-  keys:       RealmKeys,
-  algorithms: Set[String],
-  clockSkew:  FiniteDuration
+  realms:       List[KeycloakRealm],
+  keys:         RealmKeys,
+  algorithms:   Set[String],
+  clockSkew:    FiniteDuration,
+  introspector: TokenIntrospector
 ) extends TokenVerifier {
 
   override def verify(token: String): EitherIO[AuthenticationError, VerifiedToken] =
@@ -47,8 +48,18 @@ case class KeycloakTokenVerifier(
       _         <- EitherT.fromEither[IO](signed(jwt, key))
       now       <- EitherT.liftF(IO.realTimeInstant)
       expiresAt <- EitherT.fromEither[IO](timely(claims, now))
-      _         <- EitherT.fromEither[IO](addressed(realm, claims))
-    } yield VerifiedToken(realm, claims, expiresAt)
+      complete  <- completed(realm, token, claims)
+      _         <- EitherT.fromEither[IO](addressed(realm, complete))
+    } yield VerifiedToken(realm, complete, expiresAt)
+
+  private def completed(realm: KeycloakRealm, token: String, claims: JWTClaimsSet): EitherIO[AuthenticationError, JWTClaimsSet] =
+    (Option(claims.getSubject), realm.introspection) match {
+      case (None, Some(endpoint)) => introspector.introspect(endpoint, token).subflatMap(sameIssuer(realm, _))
+      case _                      => EitherT.rightT(claims)
+    }
+
+  private def sameIssuer(realm: KeycloakRealm, claims: JWTClaimsSet): Either[AuthenticationError, JWTClaimsSet] =
+    Either.cond(Option(claims.getIssuer).contains(realm.issuer), claims, invalid("the introspected token has another issuer"))
 
   private def parsed(token: String): Either[AuthenticationError, SignedJWT] =
     Either.catchNonFatal(SignedJWT.parse(token)).leftMap(_ => invalid("the token is not a signed JWT"))
@@ -110,7 +121,7 @@ object KeycloakTokenVerifier {
 
   private val verifiers: DefaultJWSVerifierFactory = DefaultJWSVerifierFactory()
 
-  /** The verifier of the realms, algorithms and clock skew of `settings`. */
-  def apply(settings: KeycloakSettings, keys: RealmKeys): KeycloakTokenVerifier =
-    KeycloakTokenVerifier(settings.allowedRealms, keys, settings.algorithms.toSet, settings.clockSkew)
+  /** The verifier of the realms, algorithms and clock skew of `settings`, completing lightweight tokens with `introspector`. */
+  def apply(settings: KeycloakSettings, keys: RealmKeys, introspector: TokenIntrospector): KeycloakTokenVerifier =
+    KeycloakTokenVerifier(settings.allowedRealms, keys, settings.algorithms.toSet, settings.clockSkew, introspector)
 }

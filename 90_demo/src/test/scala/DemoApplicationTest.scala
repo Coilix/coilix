@@ -158,6 +158,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "threadCountCheck",
         "threadGrowthCheck",
         "threadsHealthIndicator",
+        "tokenIntrospector",
         "tokenVerifier",
         "troubleshootingDesk",
         "vehicleRegistry",

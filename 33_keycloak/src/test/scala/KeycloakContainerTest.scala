@@ -2,6 +2,7 @@ package dev.coilix.keycloak
 
 import cats.effect.IO
 import cats.effect.Resource
+import com.nimbusds.jose.util.JSONObjectUtils
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import dev.coilix.context.ApplicationContext
 import dev.coilix.security.AuthenticationError
@@ -11,10 +12,15 @@ import dev.coilix.security.Principal
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import munit.CatsEffectSuite
 import org.keycloak.admin.client.Keycloak
 import org.keycloak.representations.idm.ClientRepresentation
 import org.keycloak.representations.idm.CredentialRepresentation
+import org.keycloak.representations.idm.ProtocolMapperRepresentation
 import org.keycloak.representations.idm.RealmRepresentation
 import org.keycloak.representations.idm.RoleRepresentation
 import org.keycloak.representations.idm.RolesRepresentation
@@ -56,6 +62,69 @@ final class KeycloakContainerTest extends CatsEffectSuite with CoilixIOSuite {
 
   private def authenticated(container: KeycloakContainer)(using ApplicationContext): IO[Either[AuthenticationError, Principal]] =
     annToken(container).flatMap(token => bean[Authenticator].authenticate(Credentials.Bearer(token)).value)
+
+  private def lightweightToken(container: KeycloakContainer): IO[String] =
+    IO.blocking(HttpClient.newHttpClient()).flatMap { http =>
+      val form    = "grant_type=password&client_id=light-ui&username=ann&password=ann-secret"
+      val request = HttpRequest
+        .newBuilder(URI.create(s"${issuer(container, "shop")}/protocol/openid-connect/token"))
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .POST(HttpRequest.BodyPublishers.ofString(form))
+        .build
+      IO.blocking(http.send(request, HttpResponse.BodyHandlers.ofString()))
+        .map(response => JSONObjectUtils.parse(response.body).get("access_token").toString)
+    }
+
+  private def introspecting(container: KeycloakContainer): CoilixTestSetup =
+    setup(
+      "coilix.keycloak.realms.shop.issuer"                      -> issuer(container, "shop"),
+      "coilix.keycloak.realms.shop.audience"                    -> "orders-api",
+      "coilix.keycloak.realms.shop.introspection.client-id"     -> "orders-api",
+      "coilix.keycloak.realms.shop.introspection.client-secret" -> "api-secret"
+    )
+
+  private def signOut(container: KeycloakContainer): IO[Unit] =
+    Resource.fromAutoCloseable(IO.blocking(container.getKeycloakAdminClient)).use(admin =>
+      IO.blocking {
+        val users = admin.realm("shop").users
+        users.search("ann").asScala.foreach(user => users.get(user.getId).logout())
+      }
+    )
+
+  test("accepts a lightweight token of Keycloak with the roles and audience read by token introspection") {
+    val container = running
+    introspecting(container).useIO {
+      lightweightToken(container).flatMap { token =>
+        bean[Authenticator].authenticate(Credentials.Bearer(token)).value.map { principal =>
+          assert(!token.contains("ann"), "the token is not lightweight")
+          assertEquals(principal.map(p => (p.name, p.attributes.get("email"))), Right(("ann", Some("ann@example.com"))))
+          assert(principal.exists(_.realmRoles.contains("clerk")), principal.toString)
+        }
+      }
+    }
+  }
+
+  test("refuses a lightweight token without introspection and one whose session ended") {
+    val container = running
+    for {
+      plain <- setup("coilix.keycloak.realms.shop.issuer" -> issuer(container, "shop")).useIO {
+                 lightweightToken(container).flatMap(token => bean[Authenticator].authenticate(Credentials.Bearer(token)).value)
+               }
+      ended <- introspecting(container).useIO {
+                 lightweightToken(container).flatTap(_ => signOut(container)).flatMap(token =>
+                   bean[Authenticator].authenticate(Credentials.Bearer(token)).value
+                 )
+               }
+    } yield {
+      assertEquals(
+        plain,
+        Left(AuthenticationError.InvalidCredentials(
+          "the token has no subject; set introspection for its realm to accept lightweight access tokens"
+        ))
+      )
+      assertEquals(ended, Left(AuthenticationError.InvalidCredentials("the token is not active")))
+    }
+  }
 
   test("accepts a token of Keycloak with the keys read from the certificates endpoint of the realm") {
     val container = running
@@ -108,7 +177,7 @@ object KeycloakContainerTest {
     val realm = RealmRepresentation()
     realm.setRealm("shop")
     realm.setEnabled(true)
-    realm.setClients(List(client).asJava)
+    realm.setClients(List(client, lightClient, ordersApi).asJava)
     realm.setRoles(roles)
     realm.setUsers(List(ann).asJava)
     realm
@@ -119,6 +188,34 @@ object KeycloakContainerTest {
     client.setClientId("shop-ui")
     client.setPublicClient(true)
     client.setDirectAccessGrantsEnabled(true)
+    client
+  }
+
+  private def lightClient: ClientRepresentation = {
+    val client   = ClientRepresentation()
+    val audience = ProtocolMapperRepresentation()
+    audience.setName("orders-audience")
+    audience.setProtocol("openid-connect")
+    audience.setProtocolMapper("oidc-audience-mapper")
+    audience.setConfig(Map(
+      "included.client.audience"  -> "orders-api",
+      "access.token.claim"        -> "true",
+      "introspection.token.claim" -> "true"
+    ).asJava)
+    client.setClientId("light-ui")
+    client.setPublicClient(true)
+    client.setDirectAccessGrantsEnabled(true)
+    client.setAttributes(Map("client.use.lightweight.access.token.enabled" -> "true").asJava)
+    client.setProtocolMappers(List(audience).asJava)
+    client
+  }
+
+  private def ordersApi: ClientRepresentation = {
+    val client = ClientRepresentation()
+    client.setClientId("orders-api")
+    client.setPublicClient(false)
+    client.setSecret("api-secret")
+    client.setStandardFlowEnabled(false)
     client
   }
 

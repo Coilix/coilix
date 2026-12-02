@@ -1,6 +1,7 @@
 package dev.coilix.keycloak
 
 import cats.effect.IO
+import dev.coilix.config.valuetype.Secret
 import dev.coilix.keycloak.shop.ShopRealm
 import dev.coilix.security.Authenticator
 import dev.coilix.security.Credentials
@@ -22,11 +23,13 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
   test("reads the realms and the checks from coilix.keycloak") {
     setup(
       "dev.coilix.keycloak.none",
-      "coilix.keycloak.realms.shop.issuer"    -> issuer,
-      "coilix.keycloak.realms.shop.audience"  -> "orders",
-      "coilix.keycloak.realms.staff.issuer"   -> "https://login.example.com/realms/staff",
-      "coilix.keycloak.realms.staff.jwks-uri" -> "classpath:staff.json",
-      "coilix.keycloak.clock-skew"            -> "5s"
+      "coilix.keycloak.realms.shop.issuer"                       -> issuer,
+      "coilix.keycloak.realms.shop.audience"                     -> "orders",
+      "coilix.keycloak.realms.staff.issuer"                      -> "https://login.example.com/realms/staff",
+      "coilix.keycloak.realms.staff.jwks-uri"                    -> "classpath:staff.json",
+      "coilix.keycloak.realms.staff.introspection.client-id"     -> "orders-api",
+      "coilix.keycloak.realms.staff.introspection.client-secret" -> "api-secret",
+      "coilix.keycloak.clock-skew"                               -> "5s"
     ).useIO {
       IO {
         val settings = bean[KeycloakSettings]
@@ -34,7 +37,17 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
           settings.allowedRealms,
           List(
             KeycloakRealm("shop", issuer, s"$issuer/protocol/openid-connect/certs", Some("orders")),
-            KeycloakRealm("staff", "https://login.example.com/realms/staff", "classpath:staff.json", None)
+            KeycloakRealm(
+              "staff",
+              "https://login.example.com/realms/staff",
+              "classpath:staff.json",
+              None,
+              Some(RealmIntrospection(
+                "https://login.example.com/realms/staff/protocol/openid-connect/token/introspect",
+                "orders-api",
+                Secret("api-secret")
+              ))
+            )
           )
         )
         assertEquals(

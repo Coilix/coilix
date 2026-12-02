@@ -6,6 +6,9 @@ coilix:
       partners:
         issuer: https://login.example.com/realms/partners
         audience: orders-api
+        introspection:
+          client-id: orders-api
+          client-secret: ${ORDERS_API_SECRET}
     clock-skew: 30s
     algorithms: [RS256]
   caches:

@@ -17,7 +17,9 @@ case class KeycloakClaimsMapper() extends ClaimsMapper {
   override def principal(token: VerifiedToken): Either[AuthenticationError, Principal] = {
     val claims = token.claims
     text(claims, "sub")
-      .toRight(AuthenticationError.InvalidCredentials("the token has no subject; lightweight access tokens are not supported"))
+      .toRight(AuthenticationError.InvalidCredentials(
+        "the token has no subject; set introspection for its realm to accept lightweight access tokens"
+      ))
       .map { subject =>
         Principal(
           id          = subject,

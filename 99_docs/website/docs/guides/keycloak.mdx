@@ -31,6 +31,8 @@ Each realm whose tokens the application accepts gets an entry under `coilix.keyc
 | `realms.<name>.issuer` | required | the exact `iss` of the tokens of the realm |
 | `realms.<name>.jwks-uri` | `<issuer>/protocol/openid-connect/certs` | where the public keys are read: `http(s):`, `classpath:` or `file:` |
 | `realms.<name>.audience` | none | when set, the token must name it in `aud` |
+| `realms.<name>.introspection.client-id`, `client-secret` | none | the confidential client that introspects lightweight access tokens of the realm |
+| `realms.<name>.introspection.uri` | `<issuer>/protocol/openid-connect/token/introspect` | the introspection endpoint |
 | `clock-skew` | `30s` | how far the clocks may differ when `exp` and `nbf` are checked |
 | `algorithms` | `[RS256]` | the signature algorithms a token may use |
 | `keys-refresh-interval` | `10s` | the shortest time between two reloads of the keys caused by an unknown key id |
@@ -48,6 +50,12 @@ A token of any other issuer is refused before any key is read, so a made-up toke
 When Keycloak rotates its keys, the first token signed with the new key has an unknown `kid`, and the module reads the keys of the realm again, at most once per `keys-refresh-interval`. When the keys cannot be read, the endpoint answers `503` instead of `401`, so clients keep their tokens.
 
 A checked token's principal stays in the cache `keycloak-tokens` until the token expires, keyed by the SHA-256 digest of the token. Set its `max-size` under `coilix.caches`, as in the example above.
+
+## Lightweight access tokens
+
+A client with *Always use lightweight access token* gets tokens without subject, roles, audience or profile claims. Such a token is still signed, so the module checks its realm, signature and expiry as above, then posts it to the introspection endpoint of the realm with the client of `introspection` and builds the principal and checks the audience from the claims Keycloak answers. A token Keycloak calls inactive, for example after a logout, is refused with `401`; when Keycloak cannot be asked or refuses the client, the endpoint answers `503`. Keycloak introspects only for a client in the audience of the token, so give the issuing client an audience mapper for the client of `introspection`, with *Add to token introspection* on. Like any token, the principal stays in `keycloak-tokens` until the token expires, so Keycloak is asked once per token. Without `introspection`, a lightweight token is refused because it has no subject.
+
+A bean of type `TokenIntrospector` replaces the module's `HttpTokenIntrospector`, for example in tests, and `KeycloakTestRealm.lightweightToken` signs a lightweight token.
 
 ## The principal
 

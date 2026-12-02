@@ -40,8 +40,26 @@ case class KeycloakTestRealm(name: String, issuer: String, signingKey: RSAKey) {
   /** The public key set of the realm as JSON, as Keycloak serves it. */
   def jwks: String = JWKSet(signingKey.toPublicJWK).toString
 
-  /** The settings of the realm with the given audience. */
-  def settings(audience: Option[String] = None): KeycloakRealmSettings = KeycloakRealmSettings(issuer, None, audience)
+  /** The settings of the realm with the given audience and introspection. */
+  def settings(
+    audience:      Option[String]                        = None,
+    introspection: Option[KeycloakIntrospectionSettings] = None
+  ): KeycloakRealmSettings = KeycloakRealmSettings(issuer, None, audience, introspection)
+
+  /** A lightweight access token as Keycloak issues it: signed, with issuer and expiry, but without subject, roles or audience. */
+  def lightweightToken(expiresIn: FiniteDuration = 5.minutes): IO[String] =
+    IO.realTimeInstant.map(now =>
+      signed(
+        JWTClaimsSet
+          .Builder()
+          .issuer(issuer)
+          .jwtID(UUID.randomUUID.toString)
+          .issueTime(Date.from(now))
+          .expirationTime(Date.from(now.plusMillis(expiresIn.toMillis)))
+          .claim("typ", "Bearer")
+          .build
+      )
+    )
 
   /**
    * A token of `subject` named `username` with the realm roles, the roles of each client, the scopes and the extra text claims,

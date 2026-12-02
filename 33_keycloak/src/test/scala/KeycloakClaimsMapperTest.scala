@@ -59,7 +59,9 @@ final class KeycloakClaimsMapperTest extends CatsEffectSuite {
   test("refuses a token without subject") {
     assertEquals(
       KeycloakClaimsMapper().principal(verified(JWTClaimsSet.Builder().build)),
-      Left(AuthenticationError.InvalidCredentials("the token has no subject; lightweight access tokens are not supported"))
+      Left(AuthenticationError.InvalidCredentials(
+        "the token has no subject; set introspection for its realm to accept lightweight access tokens"
+      ))
     )
   }
 }
