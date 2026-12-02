@@ -4,6 +4,8 @@ import cats.data.EitherT
 import cats.effect.IO
 import cats.effect.Resource
 import cats.syntax.all.*
+import com.icegreen.greenmail.util.GreenMail
+import com.icegreen.greenmail.util.ServerSetup
 import dasniko.testcontainers.keycloak.KeycloakContainer
 import dev.coilix.common.EitherIO
 import dev.coilix.config.valuetype.Secret
@@ -19,14 +21,20 @@ import dev.coilix.keycloak.admin.model.EvaluatedResource
 import dev.coilix.keycloak.admin.model.EventsConfig
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
+import dev.coilix.keycloak.admin.model.InvitationStatus
 import dev.coilix.keycloak.admin.model.LdapConnectionTest
+import dev.coilix.keycloak.admin.model.MembershipType
 import dev.coilix.keycloak.admin.model.NewClient
 import dev.coilix.keycloak.admin.model.NewClientScope
 import dev.coilix.keycloak.admin.model.NewGroup
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
+import dev.coilix.keycloak.admin.model.NewInvitation
+import dev.coilix.keycloak.admin.model.NewOrganization
 import dev.coilix.keycloak.admin.model.NewRole
 import dev.coilix.keycloak.admin.model.NewSubFlow
 import dev.coilix.keycloak.admin.model.NewUser
+import dev.coilix.keycloak.admin.model.OrganizationDomain
+import dev.coilix.keycloak.admin.model.OrganizationLink
 import dev.coilix.keycloak.admin.model.PasswordCredential
 import dev.coilix.keycloak.admin.model.Policy
 import dev.coilix.keycloak.admin.model.PolicyEnforcementMode
@@ -48,6 +56,7 @@ import org.keycloak.admin.client.KeycloakBuilder
 import org.keycloak.representations.idm.ClientRepresentation
 import org.keycloak.representations.idm.RealmRepresentation
 import org.testcontainers.DockerClientFactory
+import org.testcontainers.Testcontainers
 import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 import scala.jdk.CollectionConverters.*
@@ -59,16 +68,23 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
   private val keycloak = ResourceSuiteLocalFixture(
     "keycloak",
     Resource.eval(IO.blocking(DockerClientFactory.instance.isDockerAvailable)).flatMap { available =>
-      if (available) Resource.make(IO.blocking(KeycloakAdminContainerTest.started()))(c => IO.blocking(c.stop())).map(Some(_))
+      if (available) running.map(Some(_))
       else Resource.pure(None)
     }
   )
+
+  private def running: Resource[IO, (KeycloakContainer, GreenMail)] =
+    Resource.make(IO.blocking(KeycloakAdminContainerTest.mailServer()))(server => IO.blocking(server.stop())).flatMap { mail =>
+      Resource
+        .make(IO.blocking(KeycloakAdminContainerTest.started(mail.getSmtp.getPort)))(c => IO.blocking(c.stop()))
+        .map(_ -> mail)
+    }
 
   override def munitFixtures: Seq[munit.AnyFixture[?]] = List(keycloak)
 
   private def withShop[A](use: RealmApi => EitherIO[KeycloakError, A]): IO[Either[KeycloakError, A]] = {
     assume(keycloak().isDefined, "Docker is not available")
-    val container = keycloak().fold(throw IllegalStateException("Docker is not available"))(identity)
+    val container = keycloak().fold(throw IllegalStateException("Docker is not available"))(_._1)
     val settings  = AdminClientSettings(
       container.getAuthServerUrl,
       username = Some(container.getAdminUsername),
@@ -79,7 +95,9 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
     )
   }
 
-  private def container: KeycloakContainer = keycloak().fold(throw IllegalStateException("Docker is not available"))(identity)
+  private def container: KeycloakContainer = keycloak().fold(throw IllegalStateException("Docker is not available"))(_._1)
+
+  private def mail: GreenMail = keycloak().fold(throw IllegalStateException("Docker is not available"))(_._2)
 
   private def signIn(username: String, password: String): EitherIO[KeycloakError, String] =
     EitherIO.liftF(
@@ -617,6 +635,110 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
     }
   }
 
+  private def received(recipient: String): EitherIO[KeycloakError, List[String]] = EitherIO.liftF(waitForMail(recipient, 50))
+
+  private def waitForMail(recipient: String, attempts: Int): IO[List[String]] =
+    IO.blocking(subjectsTo(recipient)).flatMap { found =>
+      if (found.nonEmpty || attempts <= 0) IO.pure(found) else IO.sleep(200.millis) *> waitForMail(recipient, attempts - 1)
+    }
+
+  private def subjectsTo(recipient: String): List[String] =
+    mail.getReceivedMessages.toList.filter(_.getAllRecipients.exists(_.toString == recipient)).map(_.getSubject)
+
+  test("creates an organization with a member, a linked identity provider and groups, and changes them") {
+    withShop { shop =>
+      val organizations = shop.organizations
+      val sso           = IdentityProvider(
+        "acme-sso",
+        "oidc",
+        config = Map(
+          "clientId"         -> "shop",
+          "clientSecret"     -> "acme-secret",
+          "authorizationUrl" -> "https://sso.acme.example/auth",
+          "tokenUrl"         -> "https://sso.acme.example/token"
+        )
+      )
+      for {
+        acme      <- organizations.create(
+                       NewOrganization("Acme", List(OrganizationDomain("acme.example")), attributes = Map("tier" -> List("gold")))
+                     )
+        read      <- organizations.get(acme)
+        _         <- organizations.update(acme, read.copy(description = Some("Customer")))
+        changed   <- organizations.get(acme)
+        counted   <- organizations.count(OrganizationQuery(search = Some("Acme"), exact = Some(true)))
+        ann       <- shop.users.create(NewUser("ann.acme", email = Some("ann@acme.example")))
+        _         <- organizations.members(acme).add(ann)
+        _         <- organizations.members(acme).changeType(ann, MembershipType.Managed)
+        member    <- organizations.members(acme).get(ann)
+        managed   <- organizations.members(acme).list(MemberQuery(membershipType = Some(MembershipType.Managed)))
+        joined    <- organizations.ofMember(ann)
+        _         <- shop.identityProviders.create(sso)
+        _         <- organizations.identityProviders(acme).add("acme-sso")
+        _         <- organizations.identityProviders(acme)
+                       .update("acme-sso", OrganizationLink(autoMembership = true, membershipType = Some(MembershipType.Managed)))
+        linked    <- organizations.identityProviders(acme).get("acme-sso")
+        _         <- shop.roles.create(NewRole("acme-engineer"))
+        engineer  <- shop.roles.get("acme-engineer")
+        team      <- organizations.groups(acme).create(NewGroup("engineering"))
+        backend   <- organizations.groups(acme).createChild(team, NewGroup("backend"))
+        byPath    <- organizations.groups(acme).byPath("/engineering/backend")
+        _         <- organizations.groups(acme).addMember(backend, ann)
+        _         <- organizations.groups(acme).roles(backend).grantRealm(List(engineer))
+        inGroup   <- organizations.groups(acme).members(backend)
+        groupsOf  <- organizations.members(acme).groups(ann)
+        roles     <- organizations.groups(acme).roles(backend).realmRoles
+        realmWide <- shop.groups.list(GroupQuery(search = Some("engineering")))
+        _         <- organizations.identityProviders(acme).remove("acme-sso")
+        unlinked  <- organizations.identityProviders(acme).list
+        _         <- organizations.delete(acme)
+        gone      <- EitherIO.liftF(shop.users.get(ann).value)
+      } yield {
+        assertEquals((changed.description, changed.attributes), (Some("Customer"), Map("tier" -> List("gold"))))
+        assertEquals(counted, 1L)
+        assertEquals((member.membershipType, managed.map(_.id), joined.map(_.id)), (MembershipType.Managed, List(ann), List(acme)))
+        assertEquals(
+          linked.organizationLinks,
+          List(OrganizationLink(Some(acme), autoMembership = true, membershipType = Some(MembershipType.Managed)))
+        )
+        assertEquals((byPath.id, inGroup.map(_.id), groupsOf.map(_.name)), (backend, List(ann), List("backend")))
+        assertEquals((roles.map(_.name), realmWide), (List("acme-engineer"), Nil))
+        assertEquals(unlinked, Nil)
+        assertEquals(gone.left.map(_.code), Left("keycloak.not-found"))
+      }
+    }
+  }
+
+  test("invites a new and an existing user to an organization by e-mail and withdraws an invitation") {
+    withShop { shop =>
+      val organizations = shop.organizations
+      for {
+        globex     <- organizations.create(NewOrganization("Globex", List(OrganizationDomain("globex.example"))))
+        _          <- organizations.members(globex).invite(NewInvitation("bob@globex.example", Some("Bob"), Some("Brown")))
+        toBob      <- received("bob@globex.example")
+        pending    <- organizations.invitations(globex).list(InvitationQuery(email = Some("bob@globex.example")))
+        invitation <-
+          EitherIO.fromOption(pending.headOption, KeycloakError.Rejected(AdminOperation(AdminMethod.Get, "invitations"), "none"))
+        _          <- organizations.invitations(globex).resend(invitation.id)
+        _          <- organizations.invitations(globex).delete(invitation.id)
+        left       <- organizations.invitations(globex).list()
+        carl       <- shop.users.create(NewUser("carl.globex", email = Some("carl@globex.example")))
+        _          <- organizations.members(globex).inviteExisting(carl)
+        toCarl     <- received("carl@globex.example")
+        taken      <- EitherIO.liftF(organizations.create(NewOrganization("Globex", List(OrganizationDomain("globex.example")))).value)
+        _          <- organizations.delete(globex)
+      } yield {
+        assert(toBob.nonEmpty, "no invitation e-mail to Bob")
+        assertEquals(
+          (invitation.firstName, invitation.lastName, invitation.status),
+          (Some("Bob"), Some("Brown"), InvitationStatus.Pending)
+        )
+        assertEquals(left, Nil)
+        assert(toCarl.nonEmpty, "no invitation e-mail to Carl")
+        assertEquals(taken.left.map(_.code), Left("keycloak.conflict"))
+      }
+    }
+  }
+
   test("creates, finds, changes, counts and deletes a user") {
     withShop { shop =>
       val users = shop.users
@@ -667,7 +789,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
   test("grants a composite realm role and a client role, and reads the effective roles") {
     withShop { shop =>
       val orders =
-        ClientUuid(KeycloakAdminContainerTest.ordersUuid(keycloak().fold(throw IllegalStateException("no Keycloak"))(identity)))
+        ClientUuid(KeycloakAdminContainerTest.ordersUuid(container))
       for {
         _         <- shop.roles.create(NewRole("clerk", Some("Serves customers")))
         _         <- shop.roles.create(NewRole("manager"))
@@ -711,17 +833,24 @@ object KeycloakAdminContainerTest {
 
   val image: String = "quay.io/keycloak/keycloak:26.8.2"
 
-  def started(): KeycloakContainer = {
+  def started(smtpPort: Int): KeycloakContainer = {
+    Testcontainers.exposeHostPorts(smtpPort)
     val container = KeycloakContainer(image)
     container.start()
-    container.getKeycloakAdminClient.realms.create(shop)
+    container.getKeycloakAdminClient.realms.create(shop(smtpPort))
     container
+  }
+
+  def mailServer(): GreenMail = {
+    val server = GreenMail(ServerSetup.SMTP.dynamicPort())
+    server.start()
+    server
   }
 
   def ordersUuid(container: KeycloakContainer): String =
     container.getKeycloakAdminClient.realm("shop").clients.findByClientId("orders").asScala.map(_.getId).headOption.getOrElse("")
 
-  private def shop: RealmRepresentation = {
+  private def shop(smtpPort: Int): RealmRepresentation = {
     val realm  = RealmRepresentation()
     val orders = ClientRepresentation()
     orders.setClientId("orders")
@@ -732,6 +861,12 @@ object KeycloakAdminContainerTest {
     ui.setDirectAccessGrantsEnabled(true)
     realm.setRealm("shop")
     realm.setEnabled(true)
+    realm.setOrganizationsEnabled(true)
+    realm.setSmtpServer(Map(
+      "host" -> "host.testcontainers.internal",
+      "port" -> smtpPort.toString,
+      "from" -> "keycloak@shop.test"
+    ).asJava)
     realm.setClients(List(orders, ui).asJava)
     realm
   }

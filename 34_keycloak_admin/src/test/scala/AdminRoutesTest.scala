@@ -21,8 +21,17 @@ import dev.coilix.keycloak.admin.model.GroupChange
 import dev.coilix.keycloak.admin.model.GroupId
 import dev.coilix.keycloak.admin.model.IdentityProvider
 import dev.coilix.keycloak.admin.model.IdentityProviderMapper
+import dev.coilix.keycloak.admin.model.InvitationStatus
 import dev.coilix.keycloak.admin.model.LdapConnectionTest
+import dev.coilix.keycloak.admin.model.MembershipType
+import dev.coilix.keycloak.admin.model.NewGroup
 import dev.coilix.keycloak.admin.model.NewInitialAccessToken
+import dev.coilix.keycloak.admin.model.NewInvitation
+import dev.coilix.keycloak.admin.model.NewOrganization
+import dev.coilix.keycloak.admin.model.Organization
+import dev.coilix.keycloak.admin.model.OrganizationDomain
+import dev.coilix.keycloak.admin.model.OrganizationId
+import dev.coilix.keycloak.admin.model.OrganizationLink
 import dev.coilix.keycloak.admin.model.Policy
 import dev.coilix.keycloak.admin.model.PolicyEnforcementMode
 import dev.coilix.keycloak.admin.model.PolicyEvaluation
@@ -79,6 +88,12 @@ final class AdminRoutesTest extends CatsEffectSuite {
     decisionStrategy = DecisionStrategy.Affirmative
   )
   private val viewInvoicesJson = """{"id":"x1","name":"view invoices","type":"scope"}"""
+  private val acme             = OrganizationId("acme")
+  private val acmeJson         = """{"id":"acme","name":"Acme"}"""
+  private val annJson          = """{"id":"u1","username":"ann","membershipType":"MANAGED"}"""
+  private val invitationJson   = """{"id":"i1","organizationId":"acme","email":"bob@acme.example","status":"PENDING"}"""
+  private val engineering      = GroupId("g1")
+  private val engineeringJson  = """{"id":"g1","name":"engineering","path":"/engineering"}"""
   private val mapperJson       = "{\"id\":\"m1\"," + mapperFields + "}"
   private val group            = """{"id":"g1","name":"staff"}"""
   private val roles            = """[{"id":"r1","name":"clerk","composite":false,"clientRole":false,"attributes":{}}]"""
@@ -648,7 +663,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
         "POST",
         "/admin/realms/shop/identity-provider/instances",
         "",
-        """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[]}""",
+        """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[],"organizationLinks":[]}""",
         json
       )
     ),
@@ -656,7 +671,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
       "read an identity provider",
       _.identityProviders.get("google"),
       ("GET", "/admin/realms/shop/identity-provider/instances/google", "", "", None),
-      """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[]}"""
+      """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[],"organizationLinks":[]}"""
     ),
     Route(
       "replace an identity provider",
@@ -665,7 +680,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
         "PUT",
         "/admin/realms/shop/identity-provider/instances/google",
         "",
-        """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[]}""",
+        """{"alias":"google","providerId":"google","enabled":true,"trustEmail":false,"storeToken":false,"addReadTokenRoleOnCreate":false,"authenticateByDefault":false,"linkOnly":false,"hideOnLogin":false,"config":{"clientId":"g-1"},"types":[],"organizationLinks":[]}""",
         json
       )
     ),
@@ -1351,6 +1366,237 @@ final class AdminRoutesTest extends CatsEffectSuite {
       "read the types of permissions",
       authz(_).permissions.providers,
       ("GET", "/admin/realms/shop/clients/c1/authz/resource-server/permission/providers", "", "", None)
+    ),
+    Route(
+      "list organizations",
+      _.organizations.list(
+        OrganizationQuery(search = Some("ac"), attributes = Map("tier" -> "gold")),
+        Page.of(0, 5),
+        brief = false
+      ),
+      ("GET", "/admin/realms/shop/organizations", "search=ac&q=tier%3Agold&first=0&max=5&briefRepresentation=false", "", None)
+    ),
+    Route(
+      "count organizations",
+      _.organizations.count(OrganizationQuery(identityProvider = Some("acme-sso"))),
+      ("GET", "/admin/realms/shop/organizations/count", "identityProvider=acme-sso", "", None),
+      "1"
+    ),
+    Route(
+      "read an organization",
+      _.organizations.get(acme),
+      ("GET", "/admin/realms/shop/organizations/acme", "", "", None),
+      acmeJson
+    ),
+    Route(
+      "replace an organization",
+      _.organizations.update(acme, Organization(acme, "Acme", description = Some("Customer"))),
+      (
+        "PUT",
+        "/admin/realms/shop/organizations/acme",
+        "",
+        """{"id":"acme","name":"Acme","enabled":true,"description":"Customer","attributes":{},"domains":[]}""",
+        json
+      )
+    ),
+    Route(
+      "delete an organization",
+      _.organizations.delete(acme),
+      ("DELETE", "/admin/realms/shop/organizations/acme", "", "", None)
+    ),
+    Route(
+      "read the organizations of a user",
+      _.organizations.ofMember(user, brief = false),
+      ("GET", "/admin/realms/shop/organizations/members/u1/organizations", "briefRepresentation=false", "", None)
+    ),
+    Route(
+      "list members",
+      _.organizations.members(acme).list(
+        MemberQuery(search = Some("ann"), membershipType = Some(MembershipType.Managed)),
+        Page.of(0, 10)
+      ),
+      (
+        "GET",
+        "/admin/realms/shop/organizations/acme/members",
+        "search=ann&membershipType=MANAGED&first=0&max=10&briefRepresentation=true",
+        "",
+        None
+      )
+    ),
+    Route(
+      "count members",
+      _.organizations.members(acme).count,
+      ("GET", "/admin/realms/shop/organizations/acme/members/count", "", "", None),
+      "2"
+    ),
+    Route(
+      "add a member",
+      _.organizations.members(acme).add(user),
+      ("POST", "/admin/realms/shop/organizations/acme/members", "", """"u1"""", json)
+    ),
+    Route(
+      "read a member",
+      _.organizations.members(acme).get(user),
+      ("GET", "/admin/realms/shop/organizations/acme/members/u1", "", "", None),
+      annJson
+    ),
+    Route(
+      "remove a member",
+      _.organizations.members(acme).remove(user),
+      ("DELETE", "/admin/realms/shop/organizations/acme/members/u1", "", "", None)
+    ),
+    Route(
+      "change the membership type",
+      _.organizations.members(acme).changeType(user, MembershipType.Managed),
+      ("PUT", "/admin/realms/shop/organizations/acme/members/u1/membership-type", "", """"MANAGED"""", json)
+    ),
+    Route(
+      "read the groups of a member",
+      _.organizations.members(acme).groups(user, Some("eng")),
+      ("GET", "/admin/realms/shop/organizations/acme/members/u1/groups", "search=eng&briefRepresentation=true", "", None)
+    ),
+    Route(
+      "read the organizations of a member",
+      _.organizations.members(acme).organizations(user),
+      ("GET", "/admin/realms/shop/organizations/acme/members/u1/organizations", "briefRepresentation=true", "", None)
+    ),
+    Route(
+      "invite an existing user",
+      _.organizations.members(acme).inviteExisting(user),
+      (
+        "POST",
+        "/admin/realms/shop/organizations/acme/members/invite-existing-user",
+        "",
+        """id=u1""",
+        Some("application/x-www-form-urlencoded")
+      )
+    ),
+    Route(
+      "invite a new user",
+      _.organizations.members(acme).invite(NewInvitation("bob@acme.example", firstName = Some("Bob")), clientId = Some("shop-ui")),
+      (
+        "POST",
+        "/admin/realms/shop/organizations/acme/members/invite-user",
+        "client_id=shop-ui",
+        """email=bob%40acme.example&firstName=Bob""",
+        Some("application/x-www-form-urlencoded")
+      )
+    ),
+    Route(
+      "list invitations",
+      _.organizations.invitations(acme).list(InvitationQuery(
+        email  = Some("bob@acme.example"),
+        status = Some(InvitationStatus.Expired)
+      )),
+      ("GET", "/admin/realms/shop/organizations/acme/invitations", "email=bob%40acme.example&status=EXPIRED", "", None)
+    ),
+    Route(
+      "read an invitation",
+      _.organizations.invitations(acme).get("i1"),
+      ("GET", "/admin/realms/shop/organizations/acme/invitations/i1", "", "", None),
+      invitationJson
+    ),
+    Route(
+      "withdraw an invitation",
+      _.organizations.invitations(acme).delete("i1"),
+      ("DELETE", "/admin/realms/shop/organizations/acme/invitations/i1", "", "", None)
+    ),
+    Route(
+      "resend an invitation",
+      _.organizations.invitations(acme).resend("i1"),
+      ("POST", "/admin/realms/shop/organizations/acme/invitations/i1/resend", "", "", None)
+    ),
+    Route(
+      "list linked identity providers",
+      _.organizations.identityProviders(acme).list,
+      ("GET", "/admin/realms/shop/organizations/acme/identity-providers", "", "", None)
+    ),
+    Route(
+      "link an identity provider",
+      _.organizations.identityProviders(acme).add("acme-sso"),
+      ("POST", "/admin/realms/shop/organizations/acme/identity-providers", "", """"acme-sso"""", json)
+    ),
+    Route(
+      "read a linked identity provider",
+      _.organizations.identityProviders(acme).get("acme-sso"),
+      ("GET", "/admin/realms/shop/organizations/acme/identity-providers/acme-sso", "", "", None),
+      """{"alias":"acme-sso","providerId":"oidc"}"""
+    ),
+    Route(
+      "change the link of an identity provider",
+      _.organizations.identityProviders(acme).update(
+        "acme-sso",
+        OrganizationLink(autoMembership = true, membershipType = Some(MembershipType.Managed))
+      ),
+      (
+        "PUT",
+        "/admin/realms/shop/organizations/acme/identity-providers/acme-sso",
+        "",
+        """{"autoMembership":true,"membershipType":"MANAGED"}""",
+        json
+      )
+    ),
+    Route(
+      "unlink an identity provider",
+      _.organizations.identityProviders(acme).remove("acme-sso"),
+      ("DELETE", "/admin/realms/shop/organizations/acme/identity-providers/acme-sso", "", "", None)
+    ),
+    Route(
+      "read the groups of a linked identity provider",
+      _.organizations.identityProviders(acme).groups("acme-sso"),
+      ("GET", "/admin/realms/shop/organizations/acme/identity-providers/acme-sso/groups", "", "", None)
+    ),
+    Route(
+      "list organization groups",
+      _.organizations.groups(acme).list(GroupQuery(search = Some("eng")), Page.of(0, 5)),
+      ("GET", "/admin/realms/shop/organizations/acme/groups", "search=eng&first=0&max=5", "", None)
+    ),
+    Route(
+      "read an organization group",
+      _.organizations.groups(acme).get(engineering),
+      ("GET", "/admin/realms/shop/organizations/acme/groups/g1", "", "", None),
+      engineeringJson
+    ),
+    Route(
+      "read an organization group by path",
+      _.organizations.groups(acme).byPath("/engineering/backend"),
+      ("GET", "/admin/realms/shop/organizations/acme/groups/group-by-path/engineering/backend", "", "", None),
+      engineeringJson
+    ),
+    Route(
+      "change an organization group",
+      _.organizations.groups(acme).update(engineering, GroupChange(name = Some("eng"))),
+      ("PUT", "/admin/realms/shop/organizations/acme/groups/g1", "", """{"name":"eng"}""", json)
+    ),
+    Route(
+      "delete an organization group",
+      _.organizations.groups(acme).delete(engineering),
+      ("DELETE", "/admin/realms/shop/organizations/acme/groups/g1", "", "", None)
+    ),
+    Route(
+      "list the subgroups of an organization group",
+      _.organizations.groups(acme).children(engineering),
+      ("GET", "/admin/realms/shop/organizations/acme/groups/g1/children", "", "", None)
+    ),
+    Route(
+      "list the members of an organization group",
+      _.organizations.groups(acme).members(engineering),
+      ("GET", "/admin/realms/shop/organizations/acme/groups/g1/members", "briefRepresentation=true", "", None)
+    ),
+    Route(
+      "add a member to an organization group",
+      _.organizations.groups(acme).addMember(engineering, user),
+      ("PUT", "/admin/realms/shop/organizations/acme/groups/g1/members/u1", "", "", None)
+    ),
+    Route(
+      "remove a member from an organization group",
+      _.organizations.groups(acme).removeMember(engineering, user),
+      ("DELETE", "/admin/realms/shop/organizations/acme/groups/g1/members/u1", "", "", None)
+    ),
+    Route(
+      "read the realm roles of an organization group",
+      _.organizations.groups(acme).roles(engineering).realmRoles,
+      ("GET", "/admin/realms/shop/organizations/acme/groups/g1/role-mappings/realm", "", "", None)
     )
   )
 

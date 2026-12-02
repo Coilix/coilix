@@ -7,6 +7,8 @@ import dev.coilix.json.JsonObject
  * An identity provider users can sign in with, such as Google or another OpenID Connect server (`IdentityProviderRepresentation`).
  * The same type is read, created and changed; Keycloak masks the client secret in `config` when it is read.
  *
+ * @param organizationLinks
+ *   the organizations the provider serves, changed through [[dev.coilix.keycloak.admin.OrganizationIdentityProvidersApi]]
  * @param alias
  *   the name of the provider in the realm, used in paths and redirect URIs
  * @param providerId
@@ -29,17 +31,18 @@ import dev.coilix.json.JsonObject
 case class IdentityProvider(
   alias:                     String,
   providerId:                String,
-  displayName:               Option[String]      = None,
-  internalId:                Option[String]      = None,
-  enabled:                   Boolean             = true,
-  trustEmail:                Boolean             = false,
-  storeToken:                Boolean             = false,
-  addReadTokenRoleOnCreate:  Boolean             = false,
-  authenticateByDefault:     Boolean             = false,
-  linkOnly:                  Boolean             = false,
-  hideOnLogin:               Boolean             = false,
-  firstBrokerLoginFlowAlias: Option[String]      = None,
-  postBrokerLoginFlowAlias:  Option[String]      = None,
-  config:                    Map[String, String] = Map.empty,
-  types:                     List[String]        = Nil
+  displayName:               Option[String]         = None,
+  internalId:                Option[String]         = None,
+  enabled:                   Boolean                = true,
+  trustEmail:                Boolean                = false,
+  storeToken:                Boolean                = false,
+  addReadTokenRoleOnCreate:  Boolean                = false,
+  authenticateByDefault:     Boolean                = false,
+  linkOnly:                  Boolean                = false,
+  hideOnLogin:               Boolean                = false,
+  firstBrokerLoginFlowAlias: Option[String]         = None,
+  postBrokerLoginFlowAlias:  Option[String]         = None,
+  config:                    Map[String, String]    = Map.empty,
+  types:                     List[String]           = Nil,
+  organizationLinks:         List[OrganizationLink] = Nil
 ) derives JsonObject

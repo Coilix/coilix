@@ -58,6 +58,10 @@ case class AdminRequest[A](
 
   /** This request with `text` as its plain text body. */
   def withText(text: String): AdminRequest[A] = copy(body = Some(AdminBody.Text(text)))
+
+  /** This request with the form fields that have a value as its body. */
+  def withForm(fields: (String, Option[String])*): AdminRequest[A] =
+    copy(body = Some(AdminBody.Form(fields.toList.collect { case (name, Some(value)) => name -> value })))
 }
 
 /** Builders of [[dev.coilix.keycloak.admin.AdminRequest]] by what the answer holds. */

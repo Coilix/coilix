@@ -55,6 +55,9 @@ case class RealmApi(client: KeycloakAdminClient, realm: String) {
   /** The user profile of the realm. */
   def userProfile: UserProfileApi = UserProfileApi(client, path)
 
+  /** The organizations of the realm, which needs `organizationsEnabled`. */
+  def organizations: OrganizationsApi = OrganizationsApi(client, path)
+
   /** Brute force detection of the realm. */
   def attackDetection: AttackDetectionApi = AttackDetectionApi(client, path)
 

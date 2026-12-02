@@ -15,6 +15,7 @@ import org.http4s.Query
 import org.http4s.Request
 import org.http4s.Response
 import org.http4s.Uri
+import org.http4s.UrlForm
 import org.http4s.client.Client
 import org.http4s.headers.Authorization
 import org.http4s.headers.Location
@@ -82,6 +83,7 @@ case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], to
       case Some(AdminBody.Document(json)) =>
         sent.withEntity(HttpKeycloakAdminClient.printer.print(json)).withContentType(`Content-Type`(MediaType.application.json))
       case Some(AdminBody.Text(text))     => sent.withEntity(text).withContentType(`Content-Type`(MediaType.text.plain))
+      case Some(AdminBody.Form(fields))   => sent.withEntity(UrlForm(fields*))
       case None                           => sent
     }
   }
