@@ -71,7 +71,7 @@ case class GroupsApi(client: KeycloakAdminClient, realm: AdminPath) {
     client.send(AdminRequest.read[List[User]](AdminMethod.Get, group(id) / "members").brief(brief).paged(page))
 
   /** The roles granted to the group `id`, which its members inherit. */
-  def roles(id: GroupId): RoleMappingsApi = RoleMappingsApi(client, group(id))
+  def roles(id: GroupId): RoleMappingsApi = RoleMappingsApi.roles(client, group(id))
 
   /** Whether fine-grained admin permissions manage the group `id`. */
   def managementPermissions(id: GroupId): EitherIO[KeycloakError, ManagementPermissions] =

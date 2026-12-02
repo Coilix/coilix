@@ -6,8 +6,9 @@ import dev.coilix.keycloak.admin.model.Role
 import dev.coilix.keycloak.admin.model.RoleMappings
 
 /**
- * The roles granted to a user or a group (`.../role-mappings`). Roles are granted and revoked as read from Keycloak, so their
- * ids are right:
+ * The roles granted to a user or a group (`.../role-mappings`), or the roles a client or client scope may put into tokens
+ * (`.../scope-mappings`); both have the same operations. Roles are granted and revoked as read from Keycloak, so their ids are
+ * right:
  *
  * ```scala
  * shop.roles.get("clerk").flatMap(clerk => shop.users.roles(userId).grantRealm(List(clerk)))
@@ -15,12 +16,12 @@ import dev.coilix.keycloak.admin.model.RoleMappings
  *
  * @param client
  *   sends the calls
- * @param owner
- *   the path of the user or group
+ * @param mappings
+ *   the path of the mappings, such as `.../users/{user-id}/role-mappings`
+ * @param clientParameter
+ *   the name of the client parameter in the path template of the Admin API
  */
-case class RoleMappingsApi(client: KeycloakAdminClient, owner: AdminPath) {
-
-  private val mappings: AdminPath = owner / "role-mappings"
+case class RoleMappingsApi(client: KeycloakAdminClient, mappings: AdminPath, clientParameter: String) {
 
   private val realm: AdminPath = mappings / "realm"
 
@@ -68,5 +69,17 @@ case class RoleMappingsApi(client: KeycloakAdminClient, owner: AdminPath) {
   def revokeClient(clientUuid: ClientUuid, roles: List[Role]): EitherIO[KeycloakError, Unit] =
     client.send(AdminRequest.run(AdminMethod.Delete, clientPath(clientUuid)).withJson(roles))
 
-  private def clientPath(clientUuid: ClientUuid): AdminPath = mappings / "clients" / ("client-id" -> clientUuid.value)
+  private def clientPath(clientUuid: ClientUuid): AdminPath = mappings / "clients" / (clientParameter -> clientUuid.value)
+}
+
+/** The mappings of users and groups and of clients and client scopes. */
+object RoleMappingsApi {
+
+  /** The roles granted to the user or group at `owner`. */
+  def roles(client: KeycloakAdminClient, owner: AdminPath): RoleMappingsApi =
+    RoleMappingsApi(client, owner / "role-mappings", "client-id")
+
+  /** The roles the client or client scope at `owner` may put into tokens. */
+  def scopes(client: KeycloakAdminClient, owner: AdminPath): RoleMappingsApi =
+    RoleMappingsApi(client, owner / "scope-mappings", "client")
 }

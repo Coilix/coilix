@@ -10,6 +10,7 @@ import AdminYaml from '!!raw-loader!@examples/resources/guides/keycloak-admin/ap
 import StaffOnboarding from '!!raw-loader!@examples/scala/keycloak/StaffOnboarding.scala';
 import GroupCount from '!!raw-loader!@examples/scala/keycloak/GroupCount.scala';
 import DepotSetup from '!!raw-loader!@examples/scala/keycloak/DepotSetup.scala';
+import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClient.scala';
 
 Ta strona pokazuje, jak aplikacja zarządza Keycloakiem przez jego [Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html), np. żeby zakładać konta nowym pracownikom. Moduł `keycloak-admin` loguje się jako klient, odświeża token dostępu i daje każdemu wywołaniu typowany wynik. Modele odpowiadają Admin API Keycloaka 26.
 
@@ -57,6 +58,12 @@ Klient loguje się przy pierwszym wywołaniu. Jedno wywołanie odnawia token, a 
 <CodeBlock language="scala" title="DepotSetup.scala">{DepotSetup}</CodeBlock>
 
 `users.manage`, `groups.manage` i `roles.manage` włączają i wyłączają szczegółowe uprawnienia administracyjne.
+
+## Klienci i zakresy klientów
+
+`realm.clients` tworzy, znajduje po `clientId`, zmienia i usuwa klientów, czyta i generuje na nowo sekret klienta poufnego, daje jego konto serwisowe do nadawania ról, dodaje domyślne i opcjonalne zakresy klientów i pokazuje, jakie mappery i claimy dostają jego tokeny (`evaluateMappers`, `exampleAccessToken`). `realm.clientScopes` zarządza zakresami wspólnymi dla klientów i zakresami, które dostają nowi klienci. `mappers` obsługuje mappery protokołów klienta albo zakresu, a `scopeMappings` role, które klient albo zakres może wkładać do tokenów, z tymi samymi operacjami co mapowania ról użytkowników. Sekrety, klucze prywatne i tokeny rejestracji to `Secret`, więc nie trafiają do logów:
+
+<CodeBlock language="scala" title="ReportingClient.scala">{ReportingClient}</CodeBlock>
 
 ## Błędy
 

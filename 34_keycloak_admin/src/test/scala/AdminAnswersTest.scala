@@ -203,6 +203,82 @@ final class AdminAnswersTest extends CatsEffectSuite {
     answered("""{"count":7}""")(_.groups.count()).assertEquals(Right(7L))
   }
 
+  test("reads a confidential client with its mappers and keeps its secret out of toString") {
+    val body =
+      """{"id":"c1","clientId":"orders","name":"Orders","enabled":true,"clientAuthenticatorType":"client-secret","secret":"s3cr3t-value",
+        |"redirectUris":["https://shop.example.com/*"],"webOrigins":["+"],"publicClient":false,"serviceAccountsEnabled":true,
+        |"protocol":"openid-connect","attributes":{"pkce.code.challenge.method":"S256"},"fullScopeAllowed":false,
+        |"protocolMappers":[{"id":"m1","name":"plant","protocol":"openid-connect","protocolMapper":"oidc-usermodel-attribute-mapper","config":{"claim.name":"plant"}}],
+        |"defaultClientScopes":["profile","email"],"optionalClientScopes":["phone"],"access":{"configure":true}}""".stripMargin
+    answered(body)(_.clients.get(ClientUuid("c1"))).map { found =>
+      val client = found.fold(error => fail(error.message), identity)
+      assertEquals(client.secret.map(_.value), Some("s3cr3t-value"))
+      assert(!client.toString.contains("s3cr3t-value"), client.toString)
+      assertEquals(
+        (client.publicClient, client.serviceAccountsEnabled, client.fullScopeAllowed),
+        (Some(false), Some(true), Some(false))
+      )
+      assertEquals(
+        client.protocolMappers.map(_.map(mapper => (mapper.name, mapper.config))),
+        Some(List(("plant", Map("claim.name" -> "plant"))))
+      )
+      assertEquals((client.defaultClientScopes, client.access), (Some(List("profile", "email")), Some(Map("configure" -> true))))
+    }
+  }
+
+  test("reads the secret of a client and its absence after rotation") {
+    for {
+      secret  <- answered("""{"type":"secret","value":"abc"}""")(_.clients.secret(ClientUuid("c1")))
+      rotated <- answered("")(_.clients.rotatedSecret(ClientUuid("c1")))
+    } yield {
+      assertEquals(secret.map(_.value.value), Right("abc"))
+      assertEquals(rotated, Right(None))
+    }
+  }
+
+  test("reads a generated key pair with its private key as a secret") {
+    answered("""{"privateKey":"MIIEv","publicKey":"MIIBI","certificate":"MIIC","kid":"k9"}""")(_.clients.generateCertificate(
+      ClientUuid("c1"),
+      "jwt.credential"
+    ))
+      .map(found =>
+        assertEquals(
+          found.map(cert => (cert.privateKey.map(_.value), cert.kid, cert.jwks)),
+          Right((Some("MIIEv"), Some("k9"), None))
+        )
+      )
+  }
+
+  test("reads the mappers that apply to the tokens of a client") {
+    val body =
+      """[{"mapperId":"m1","mapperName":"email","containerId":"s1","containerName":"email","containerType":"client-scope","protocolMapper":"oidc-usermodel-property-mapper"}]"""
+    answered(body)(_.clients.evaluateMappers(ClientUuid("c1"))).map { found =>
+      assertEquals(
+        found.map(_.map(mapper => (mapper.mapperName, mapper.containerType))),
+        Right(List(("email", Some("client-scope"))))
+      )
+    }
+  }
+
+  test("reads a created initial access token with its secret") {
+    answered("""{"id":"t1","token":"eyJhbGciOi","timestamp":1767225600,"expiration":3600,"count":5,"remainingCount":5}""")(
+      _.clients.createInitialAccessToken(model.NewInitialAccessToken(3600, 5))
+    ).map(found =>
+      assertEquals(found.map(token => (token.token.map(_.value), token.remainingCount)), Right((Some("eyJhbGciOi"), Some(5))))
+    )
+  }
+
+  test("reads a client scope with its attributes and mappers") {
+    val body =
+      """{"id":"s1","name":"plant","protocol":"openid-connect","attributes":{"include.in.token.scope":"true"},"protocolMappers":[{"name":"plant","protocol":"openid-connect","protocolMapper":"oidc-usermodel-attribute-mapper"}]}"""
+    answered(body)(_.clientScopes.get(model.ClientScopeId("s1"))).map { found =>
+      assertEquals(
+        found.map(scope => (scope.attributes, scope.protocolMappers.map(m => (m.id, m.config)))),
+        Right((Map("include.in.token.scope" -> "true"), List((None, Map.empty))))
+      )
+    }
+  }
+
   test("refuses a user without id with the path of the missing field") {
     answered("""{"username":"ann"}""")(_.users.get(UserId("u1"))).map {
       case Left(KeycloakError.Unreadable(operation, reason)) =>

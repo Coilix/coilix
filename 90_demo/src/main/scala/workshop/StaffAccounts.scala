@@ -3,6 +3,9 @@ package workshop
 
 import dev.coilix.annotation.Service
 import dev.coilix.common.EitherIO
+import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.admin.AdminMethod
+import dev.coilix.keycloak.admin.AdminOperation
 import dev.coilix.keycloak.admin.KeycloakAdminClients
 import dev.coilix.keycloak.admin.KeycloakError
 import dev.coilix.keycloak.admin.RealmApi
@@ -12,7 +15,7 @@ import dev.coilix.keycloak.admin.model.UserId
 /**
  * Opens the Keycloak accounts of new staff in the realm `northside` through the Admin API client `northside`: creates the user,
  * grants the realm role of the workshop and e-mails the link that sets the password and verifies the e-mail; lists the team of a role from
- * its group.
+ * its group; rotates the secret of the board client.
  *
  * @param clients
  *   the Admin API clients of the application
@@ -31,6 +34,14 @@ case class StaffAccounts(clients: KeycloakAdminClients) {
       _       <- northside.users.executeActionsEmail(id, StaffAccounts.FirstSignIn, clientId = Some("workshop-board"))
     } yield id
 
+  /** Gives the client `workshop-board` a new secret, for example after a board is lost, and returns it. */
+  def rotateBoardSecret: EitherIO[KeycloakError, Secret] =
+    for {
+      board  <- northside.clients.find(StaffAccounts.Board)
+      id     <- EitherIO.fromOption(board.map(_.id), KeycloakError.Rejected(StaffAccounts.FindBoard, "no client workshop-board"))
+      secret <- northside.clients.regenerateSecret(id)
+    } yield secret.value
+
   /** The user names of the staff in the group `/staff/<role>` of the realm, such as `/staff/mechanic`. */
   def team(role: WorkshopRole): EitherIO[KeycloakError, List[String]] =
     for {
@@ -44,4 +55,10 @@ object StaffAccounts {
 
   /** Set a password and verify the e-mail. */
   val FirstSignIn: List[String] = List("UPDATE_PASSWORD", "VERIFY_EMAIL")
+
+  /** The client of the workshop board. */
+  val Board: String = "workshop-board"
+
+  /** The search for the board client, named in the error when it is missing. */
+  val FindBoard: AdminOperation = AdminOperation(AdminMethod.Get, "/admin/realms/{realm}/clients")
 }

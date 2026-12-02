@@ -301,6 +301,24 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
+  test("gives the workshop board a new client secret through the Admin API") {
+    Ref.of[IO, List[String]](Nil).flatMap { calls =>
+      NorthsideKeycloak(calls).clients.flatMap { clients =>
+        CoilixTestSetup
+          .forApplication[DemoApplication.type]
+          .replaceBean[KeycloakAdminClients](clients)
+          .withIORuntime(munitIORuntime)
+          .useIO(bean[StaffAccounts].rotateBoardSecret.value)
+      }.product(calls.get)
+    }.map { (secret, recorded) =>
+      assertEquals(secret.map(_.value), Right("board-secret-2"))
+      assertEquals(
+        recorded.drop(1),
+        List("GET /admin/realms/northside/clients", "POST /admin/realms/northside/clients/c-board/client-secret")
+      )
+    }
+  }
+
   test("lists the team of mechanics from their Keycloak group") {
     Ref.of[IO, List[String]](Nil).flatMap { calls =>
       NorthsideKeycloak(calls).clients.flatMap { clients =>
