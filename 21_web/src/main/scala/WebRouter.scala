@@ -50,6 +50,11 @@ case class WebRouter(
     }
   }
 
+  /** The path template of the endpoint that serves the request, such as `/vehicles/{vin}`, none when no endpoint does. */
+  def templateOf(request: HttpRequest): Option[String] =
+    endpoints.find(endpoint => endpoint.method == request.method && endpoint.template.matches(request.path).isDefined)
+      .map(_.template.toString)
+
   private def called(endpoint: Endpoint, values: Map[String, String], request: HttpRequest, requestId: String): IO[HttpResponse] =
     authenticated(request).value.flatMap {
       case Left(error)      => refused(request, requestId, error)

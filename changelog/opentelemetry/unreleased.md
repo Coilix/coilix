@@ -1,0 +1,3 @@
+### Added
+
+- New module `coilix-opentelemetry`: the OpenTelemetry SDK as the `openTelemetry` bean, so the `metrics` bean of the core records for real. The metrics are served at `GET /metrics` of the management server in the Prometheus text format 0.0.4, written by Coilix (counters, gauges and histograms with cumulative buckets), unless `coilix.opentelemetry.prometheus = false`, and sent over OTLP with HTTP with `coilix.opentelemetry.otlp.endpoint`, `interval` and `headers`. `coilix.opentelemetry.service-name` sets the `service.name` (COILIX-00044).

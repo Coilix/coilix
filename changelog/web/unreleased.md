@@ -1,5 +1,6 @@
 ### Added
 
+- The management server answers `GET /metrics` with the text of the `MetricsExposition` bean, such as the Prometheus format of `coilix-opentelemetry`, and the endpoints record `http_server_request_duration_seconds` with the tags `method`, `route` (the path template, or `<unmatched>`) and `status` (COILIX-00044).
 - Problems are translated: with the `i18n` module, the `detail` of an `HttpProblem` and the messages of its violations are in the language of `Accept-Language` or of the principal, named in `Content-Language`. `HttpProblem.of(status, message)` makes a problem from a message of a catalog, and the problems of Coilix have keys in `WebMessages` under `coilix.web`, such as `coilix.web.not.found` and `coilix.web.missing.parameter`, with Polish texts; the arguments of violations are written as an object (COILIX-00034).
 - New module `coilix-web-circe`: with `import dev.coilix.web.circe.given`, `@Body` parameters and responses of types with a JSON handle, and lists of them, are read and written as `application/json`; a body that does not fit answers `400` with the path of the field (COILIX-00024).
 - `WebTestClient.patch` sends a `PATCH` request (COILIX-00024).

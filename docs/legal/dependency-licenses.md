@@ -30,6 +30,9 @@
 | `org.typelevel:log4cats-core_3`, `case-insensitive_3`, `vault_3`, `literally_3` (przez http4s) | 2.8.0, 1.5.0, 3.7.0, 1.2.0 | Apache-2.0 | `web` | tak |
 | `org.typelevel:keypool_3` (przez http4s) | 0.4.11 | MIT | `web` | tak |
 | `com.twitter:hpack` (przez http4s) | 1.0.2 | Apache-2.0 | `web` | tak |
+| `io.opentelemetry:opentelemetry-api`, `opentelemetry-context`, `opentelemetry-common` | 1.68.0 | Apache-2.0 | `metrics` | tak |
+| `io.opentelemetry:opentelemetry-sdk`, `opentelemetry-sdk-common`, `opentelemetry-sdk-metrics`, `opentelemetry-sdk-trace`, `opentelemetry-sdk-logs` | 1.68.0 | Apache-2.0 | `opentelemetry` | tak |
+| `io.opentelemetry:opentelemetry-exporter-otlp`, `opentelemetry-exporter-otlp-common`, `opentelemetry-exporter-common`, `opentelemetry-exporter-sender-jdk` | 1.68.0 | Apache-2.0 | `opentelemetry` | tak |
 | `com.nimbusds:nimbus-jose-jwt` | 10.11 | Apache-2.0 | `keycloak` | tak |
 | `org.http4s:http4s-ember-client_3`, `http4s-client_3` | 0.23.39 | Apache-2.0 | `keycloak` | tak |
 | `org.typelevel:keypool_3` (przez http4s-ember-client) | 0.4.12 | MIT | `keycloak` | tak |

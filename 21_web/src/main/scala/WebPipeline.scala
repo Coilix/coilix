@@ -2,12 +2,17 @@ package dev.coilix.web
 
 import cats.effect.IO
 import dev.coilix.annotation.Slf4s
+import dev.coilix.metrics.MetricHistogram
+import dev.coilix.metrics.Metrics
 import java.util.UUID
 import org.slf4j.MDC
+import scala.concurrent.duration.FiniteDuration
 
 /**
  * The way of every request to the endpoints: its identifier in the MDC and in the response, CORS, the
- * [[dev.coilix.web.HttpFilter]] beans in order, the [[dev.coilix.web.WebRouter]] and the access log.
+ * [[dev.coilix.web.HttpFilter]] beans in order, the [[dev.coilix.web.WebRouter]], the access log and the duration of the
+ * request in the histogram `http_server_request_duration_seconds` with the tags `method`, `route` (the path template, or
+ * `<unmatched>`) and `status`.
  *
  * @param settings
  *   the web settings
@@ -15,15 +20,20 @@ import org.slf4j.MDC
  *   the filters, in order
  * @param router
  *   the router of the endpoints
+ * @param durations
+ *   the histogram of the durations of requests
  */
 @Slf4s
-case class WebPipeline(settings: WebSettings, filters: List[HttpFilter], router: WebRouter) {
+case class WebPipeline(settings: WebSettings, filters: List[HttpFilter], router: WebRouter, durations: MetricHistogram) {
 
   /** The response to the request. */
   def handle(request: HttpRequest): IO[HttpResponse] =
     requestIdOf(request).flatMap { requestId =>
       (IO(MDC.put("requestId", requestId)) *> answered(request, requestId).timed.flatMap((took, response) =>
-        logged(request, response, took.toMillis).as(response.withHeader("X-Request-Id", requestId))
+        (logged(request, response, took.toMillis) *> measured(request, response, took)).as(response.withHeader(
+          "X-Request-Id",
+          requestId
+        ))
       )).guarantee(IO(MDC.remove("requestId")))
     }
 
@@ -71,6 +81,14 @@ case class WebPipeline(settings: WebSettings, filters: List[HttpFilter], router:
       logF.info(s"${request.method.name} ${request.path} -> ${response.status.code} in $millis ms${headersOf(request)}")
     )
 
+  private def measured(request: HttpRequest, response: HttpResponse, took: FiniteDuration): IO[Unit] =
+    durations.recordDuration(
+      took,
+      "method" -> request.method.name,
+      "route"  -> router.templateOf(request).getOrElse(WebPipeline.unmatched),
+      "status" -> response.status.code.toString
+    )
+
   private def headersOf(request: HttpRequest): String =
     if (!settings.accessLogHeaders) ""
     else
@@ -78,4 +96,18 @@ case class WebPipeline(settings: WebSettings, filters: List[HttpFilter], router:
         s"$name: ${if (settings.secretHeaders.contains(name)) "***" else value}"
       )
         .mkString(" [", ", ", "]")
+}
+
+/** Creates the pipeline. */
+object WebPipeline {
+
+  /** The name of the histogram of the durations of requests. */
+  val durationsName: String = "http_server_request_duration_seconds"
+
+  /** The route tag of a request that no endpoint serves, so unknown paths do not multiply the series. */
+  val unmatched: String = "<unmatched>"
+
+  /** A pipeline that records the durations of requests through `metrics`. */
+  def apply(settings: WebSettings, filters: List[HttpFilter], router: WebRouter, metrics: Metrics): WebPipeline =
+    WebPipeline(settings, filters, router, metrics.histogram(durationsName, "Durations of HTTP requests to the endpoints", "s"))
 }

@@ -1,0 +1,9 @@
+coilix:
+  opentelemetry:
+    service-name: shop
+    otlp:
+      endpoint: http://collector:4318/v1/metrics
+      interval: 30s
+  logging:
+    levels:
+      coilix.unrecognized-values: off

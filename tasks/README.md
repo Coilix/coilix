@@ -47,6 +47,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00041 | [Cache w rdzeniu (`cache`)](COILIX-00041_cache.md) | wysoki | zrobiony (moduł `10_cache` na Caffeine z `Cache[K, V]` w `IO`, nazwane cache z configu i zegar cats-effect, ADR 0076; `@Cacheable`/`@CacheEvict` przez proxy traitu, ADR 0090) |
 | COILIX-00042 | [Keycloak: walidacja tokenów i pełne Admin API (`keycloak`, `keycloak-admin`)](COILIX-00042_keycloak.md) | wysoki | zrobiony |
 | COILIX-00043 | [Enumy zamiast tekstu o stałym zbiorze wartości](COILIX-00043_enums.md) | średni | zrobiony (ADR 0091): `@EnumOther`, otwarte enumy w `keycloak-admin`, enumy ustawień `web`, `kafka` i `keycloak`; `processing` do zrobienia osobno |
+| COILIX-00044 | [Metryki na OpenTelemetry i zgłaszanie nieznanych wartości](COILIX-00044_metrics.md) | wysoki | zrobiony (ADR 0092): moduły `13_metrics` i `35_opentelemetry`, `/metrics` w `web`, metryki żądań i procesorów, ostrzeżenie i licznik nieznanych wartości otwartych enumów; metryki cache, Kafki i Keycloaka osobno |
 
 Zależności między taskami:
 

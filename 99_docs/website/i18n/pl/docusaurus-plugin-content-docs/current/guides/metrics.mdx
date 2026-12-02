@@ -1,0 +1,90 @@
+---
+id: metrics
+title: Metryki
+description: Liczenie, mierzenie i czas pracy aplikacji na API OpenTelemetry, metryki dla Prometheusa pod /metrics, wysyłanie przez OTLP i obserwowanie wartości, których nie zna żaden przypadek otwartego enuma.
+sidebar_position: 24
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Checkout from '!!raw-loader!@examples/scala/metrics/Checkout.scala';
+import MetricsYaml from '!!raw-loader!@examples/resources/guides/metrics/application.yaml';
+import CheckoutTest from '!!raw-loader!@examples/test/metrics/CheckoutTest.scala';
+
+Ta strona pokazuje, jak aplikacja zapisuje własne metryki i jak Coilix wystawia je razem z metrykami frameworka. Moduł rdzenia `metrics` zapisuje przez API [OpenTelemetry](https://opentelemetry.io/), a moduł `opentelemetry` dodaje SDK, które je udostępnia i wysyła.
+
+## Dodaj moduły
+
+Moduł `metrics` przychodzi z rdzeniem. Żeby wystawić metryki, dodaj moduł `opentelemetry`:
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-opentelemetry" % "<version>"
+```
+
+Bez niego instrumenty działają, ale niczego nie zapisują. Dzięki temu biblioteki i komponenty zapisują metryki niezależnie od tego, czy aplikacja je wystawia.
+
+## Zapisuj metryki
+
+Bean `metrics` tworzy instrumenty. Każdy utwórz raz, np. w polu, i zapisuj przez niego w `IO`:
+
+<CodeBlock language="scala" title="Checkout.scala">{Checkout}</CodeBlock>
+
+| Instrument | Tworzy go | Zapisuje |
+|---|---|---|
+| licznik | `counter(name, description, unit)` | `increment(tags*)` i `add(amount, tags*)`, tylko rośnie |
+| wskaźnik | `gauge(name, description, unit)` | `set(value, tags*)`, ostatnią wartość |
+| histogram | `histogram(name, description, unit)` | `record(value, tags*)`, `recordDuration(duration, tags*)` i `timed(effect, tags*)` w sekundach |
+
+Nazwy metryk pisz w snake case z jednostką, a liczniki kończ na `_total`. Tagi to pary nazwy i wartości. Każda kombinacja wartości tagów to osobna seria, więc wartości powinny pochodzić z małego zbioru: metoda płatności tak, numer zamówienia nie.
+
+## Metryki dla Prometheusa
+
+Z modułami `opentelemetry` i `web` serwer zarządzania odpowiada na `GET /metrics` (domyślnie port `8081`) w formacie tekstowym Prometheusa. Wskaż go w konfiguracji scrapowania Prometheusa. Coilix sam pisze ten tekst, bez eksportera OpenTelemetry dla Prometheusa:
+
+- liczniki mają typ `counter`, a wskaźniki i sumy, które mogą maleć, typ `gauge`,
+- histogramy mają linie `_bucket` z łączną liczbą do każdej granicy i `le="+Inf"`, `_sum` i `_count`,
+- znaki, których Prometheus nie dopuszcza w nazwach, np. `.` i `-`, zamieniają się na `_`.
+
+`coilix.opentelemetry.prometheus = false` wyłącza endpoint, a `/metrics` odpowiada wtedy `404`.
+
+## Wysyłaj metryki przez OTLP
+
+Z `coilix.opentelemetry.otlp.endpoint` SDK wysyła też metryki przez OTLP po HTTP, np. do OpenTelemetry Collectora, a przy zatrzymaniu aplikacji wysyła ostatnie wartości:
+
+<CodeBlock language="yaml" title="application.yaml">{MetricsYaml}</CodeBlock>
+
+| Klucz | Domyślnie | Znaczenie |
+|---|---|---|
+| `coilix.opentelemetry.service-name` | domyślna wartość SDK | `service.name` metryk |
+| `coilix.opentelemetry.prometheus` | `true` | odpowiadaj na `GET /metrics` |
+| `coilix.opentelemetry.otlp.endpoint` | brak | dokąd wysyłać metryki; bez niego nic nie jest wysyłane |
+| `coilix.opentelemetry.otlp.interval` | `60s` | jak często je wysyłać |
+| `coilix.opentelemetry.otlp.headers` | brak | nagłówki żądań, np. klucz API, ukryte w logach |
+
+Aplikacja, która sama buduje SDK OpenTelemetry, udostępnia je jako bean typu `io.opentelemetry.api.OpenTelemetry`, a bean `metrics` zapisuje przez nie.
+
+## Metryki Coilix
+
+| Metryka | Tagi | Zapisuje |
+|---|---|---|
+| `http_server_request_duration_seconds` | `method`, `route` (szablon ścieżki albo `<unmatched>`), `status` | endpointy modułu `web` |
+| `coilix_processing_received_total`, `coilix_processing_processed_total` | `processor`, `shard` | procesory tła |
+| `coilix_processing_retried_total`, `coilix_processing_paused_total`, `coilix_processing_skipped_total`, `coilix_processing_dead_lettered_total` | `processor`, `shard` | obsługa błędów procesorów |
+| `coilix_processing_step_duration_seconds` | `processor`, `shard` | kroki mierzone przez `shard.metrics.timed` |
+| `coilix_unrecognized_values_total` | `kind` (enum), `value` | wartości, których nie zna żaden przypadek otwartego enuma |
+
+## Obserwuj nieznane wartości
+
+Otwarty enum trzyma nazwę, której nie zna żaden przypadek, w przypadku `@EnumOther`, jak pokazuje przewodnik [Typy wartości](value-types.mdx). Coilix zgłasza taką nazwę, gdy czyta ją z konfiguracji albo z JSON-a, a `reportIfOther` zgłasza wartość tam, gdzie używa jej kod, z plikiem i linią wywołania, tak jak `Checkout` powyżej.
+
+Każde zgłoszenie trafia w dwa miejsca:
+
+- ostrzeżenie w loggerze `coilix.unrecognized-values`, raz dla każdej pary enuma i wartości, np. `Unrecognized PaymentMethod 'gift-card' at the JSON path .method, kept as Other`,
+- licznik `coilix_unrecognized_values_total`, przy każdym wystąpieniu, żeby alert mógł powiedzieć, że inny system wysyła coś nowego.
+
+Poziom loggera wyłącza ostrzeżenia: `coilix.logging.levels.coilix.unrecognized-values: off`. Licznik dalej liczy. Własną serię dostaje tylko pierwszych 100 wartości każdego enuma, a kolejne są liczone z `value="<other>"`, więc wymyślone wartości nie mnożą serii.
+
+## Testuj metryki
+
+Test czyta tekst `/metrics` z beana `MetricsExposition`:
+
+<CodeBlock language="scala" title="CheckoutTest.scala">{CheckoutTest}</CodeBlock>
