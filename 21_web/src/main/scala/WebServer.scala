@@ -13,6 +13,8 @@ import dev.coilix.context.ContextLifecycleListener
 import dev.coilix.context.ProxiedBean
 import dev.coilix.diagnostics.Health
 import dev.coilix.i18n.Translator
+import dev.coilix.metrics.Metrics
+import dev.coilix.metrics.MetricsExposition
 import dev.coilix.security.AccessPolicy
 import dev.coilix.security.Authenticator
 import org.http4s.HttpApp
@@ -83,7 +85,12 @@ case class WebServer(
       settings
     )
     endpoints.foreach(endpoint => log.info(s"Serving ${endpoint.route} by ${endpoint.api}.${endpoint.name}"))
-    WebPipeline(settings, ordered(context.getBeansOfType[HttpFilter]), router)
+    WebPipeline(
+      settings,
+      ordered(context.getBeansOfType[HttpFilter]),
+      router,
+      context.getBeanOption[Metrics].getOrElse(Metrics.noop)
+    )
   }
 
   private def endpointsOf(instance: AnyRef): List[Endpoint] = {
@@ -101,7 +108,8 @@ case class WebServer(
   private def appOf(context: ApplicationContext, handle: HttpRequest => IO[HttpResponse]): HttpApp[IO] =
     ordered(context.getBeansOfType[HttpMiddleware]).foldRight(Http4sBridge.app(handle))((middleware, app) => middleware.wrap(app))
 
-  private def managementOf(context: ApplicationContext): ManagementRoutes = ManagementRoutes(context.getBeanOption[Health])
+  private def managementOf(context: ApplicationContext): ManagementRoutes =
+    ManagementRoutes(context.getBeanOption[Health], context.getBeanOption[MetricsExposition])
 
   private def served(name: String, host: String, port: Int, app: HttpApp[IO]): IO[Unit] =
     for {

@@ -42,6 +42,8 @@ Gdy lista nazw należy do innego systemu, który może dodać nazwy w nowszej we
 
 Przy `payment-methods: [card, gift-card]` ustawienia mają `Card` i `Other("gift-card")`. Literówka też trafia do `Other`, więc gdy lista jest stała, zostaw enum zamknięty. `EnumResolver.nameOf` i `EnumResolver.valueOf` zamieniają przypadek na nazwę i z powrotem, np. dla parametru zapytania.
 
+Coilix raz loguje ostrzeżenie dla każdej nazwy wczytanej do `Other` i liczy każde wystąpienie, więc dowiadujesz się, że inny system wysyła coś nowego. [Metryki](metrics.mdx#obserwuj-nieznane-wartości) pokazują, jak zgłosić wartość tam, gdzie używa jej kod, i jak wyłączyć ostrzeżenie.
+
 ## Trzymaj sekrety poza logami
 
 `Secret` to typ wartości dla haseł i kluczy API. Jego `toString` zwraca `*****`, więc tekst pozostaje ukryty, gdy obiekt ustawień trafi do logu albo komunikatu błędu. Tekst odczytuj przez `value` tylko tam, gdzie go przekazujesz dalej.

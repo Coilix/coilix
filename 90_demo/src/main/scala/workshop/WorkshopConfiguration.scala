@@ -6,6 +6,7 @@ import dev.coilix.annotation.Bean
 import dev.coilix.annotation.ConditionalOnMissingBean
 import dev.coilix.annotation.Configuration
 import dev.coilix.demo.vehicle.Vin
+import dev.coilix.metrics.Metrics
 import dev.coilix.processing.DeadLetterBrowser
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.WorkerState
@@ -41,8 +42,8 @@ final class WorkshopConfiguration {
 
   /** The service jobs open at the start of the shift. */
   @Bean
-  def serviceJobLedger(): IO[ServiceJobLedger] =
-    ServiceJobLedger.of(List("WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 wheel-alignment"))
+  def serviceJobLedger(metrics: Metrics): IO[ServiceJobLedger] =
+    ServiceJobLedger.of(List("WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 wheel-alignment"), metrics)
 
   /** The board of fault scans with nothing posted yet. */
   @Bean

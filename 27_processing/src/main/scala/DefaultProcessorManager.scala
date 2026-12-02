@@ -14,6 +14,7 @@ import dev.coilix.context.ApplicationContext
 import dev.coilix.context.CollectedComponents
 import dev.coilix.context.ContextLifecycleListener
 import dev.coilix.events.EventPublisher
+import dev.coilix.metrics.Metrics
 import java.time.Instant
 import java.util.concurrent.ThreadLocalRandom
 import scala.concurrent.duration.DurationInt
@@ -305,7 +306,8 @@ object DefaultProcessorManager {
 
   /**
    * A manager whose processors are created when the resource is acquired and closed, with their `@PreDestroy` methods,
-   * when it is released. Its [[dev.coilix.processing.ProcessorEvent]]s go to `publisher`, if there is one. The manager is the top layer of the setup of the processors, so a
+   * when it is released. Its [[dev.coilix.processing.ProcessorEvent]]s go to `publisher`, if there is one, and the counters
+   * of its shards to `metrics`. The manager is the top layer of the setup of the processors, so a
    * [[dev.coilix.processing.ProcessingSetupError]] fails the resource with its exception and stops the startup.
    */
   def resource(
@@ -313,14 +315,16 @@ object DefaultProcessorManager {
     engines:   List[ProcessorEngine],
     identity:  ReplicaIdentity,
     settings:  ProcessingSettings,
-    publisher: Option[EventPublisher] = None
+    publisher: Option[EventPublisher] = None,
+    metrics:   Metrics                = Metrics.noop
   ): ResourceIO[DefaultProcessorManager] =
     for {
       managed    <- Resource.make(assembled(collected, engines, identity, settings))(closed)
       events     <- ProcessorEventQueue.resource(publisher)
       supervisor <- Supervisor[IO](await = false)
       control    <- ControlLoop.resource
-      runs       <- Resource.eval(initialRuns(managed, identity).flatMap(Ref.of[IO, Map[ShardKey, ShardRun]]))
+      runs       <-
+        Resource.eval(initialRuns(managed, identity, ProcessingInstruments(metrics)).flatMap(Ref.of[IO, Map[ShardKey, ShardRun]]))
     } yield DefaultProcessorManager(managed, identity, settings, runs, control, supervisor, events)
 
   private def assembled(
@@ -338,17 +342,29 @@ object DefaultProcessorManager {
         .handleErrorWith(error => logF.error(s"Closing processor ${processor.id.name} failed", error))
     )
 
-  private def initialRuns(managed: List[ManagedProcessor], identity: ReplicaIdentity): IO[Map[ShardKey, ShardRun]] =
-    IO.realTimeInstant.flatMap(now => managed.flatTraverse(runsOf(_, identity, now))).map(_.toMap)
+  private def initialRuns(
+    managed:     List[ManagedProcessor],
+    identity:    ReplicaIdentity,
+    instruments: ProcessingInstruments
+  ): IO[Map[ShardKey, ShardRun]] =
+    IO.realTimeInstant.flatMap(now => managed.flatTraverse(runsOf(_, identity, now, instruments))).map(_.toMap)
 
   private def runsOf(
-    processor: ManagedProcessor,
-    identity:  ReplicaIdentity,
-    now:       Instant
+    processor:   ManagedProcessor,
+    identity:    ReplicaIdentity,
+    now:         Instant,
+    instruments: ProcessingInstruments
   ): IO[List[(ShardKey, ShardRun)]] = {
     val state = if (processor.settings.enabled) WorkerState.Idle else WorkerState.Stopped
     processor.shards.traverse { slots =>
-      Shard.create(processor.id, slots, identity.self, processor.settings.drainTimeout, processor.settings.failures).map(shard =>
+      Shard.create(
+        processor.id,
+        slots,
+        identity.self,
+        processor.settings.drainTimeout,
+        processor.settings.failures,
+        instruments
+      ).map(shard =>
         ShardKey(processor.id, slots.shard) -> ShardRun(ShardSupervision(state, now), shard)
       )
     }

@@ -33,7 +33,17 @@ ThisBuild / developers           := List(
   )
 )
 
-ReleaseGroups.buildSettings(Seq(ReleaseGroups.core, "data", "web", "processing", "logging", "kafka", "json", "keycloak"))
+ReleaseGroups.buildSettings(Seq(
+  ReleaseGroups.core,
+  "data",
+  "web",
+  "processing",
+  "logging",
+  "kafka",
+  "json",
+  "keycloak",
+  "opentelemetry"
+))
 
 lazy val forbiddenWarts: Seq[wartremover.Wart] = Seq(
   Wart.Var,
@@ -156,6 +166,7 @@ lazy val coreModules: Seq[Project] =
     cache,
     security,
     i18n,
+    metrics,
     boot,
     testkit
   )
@@ -267,11 +278,11 @@ lazy val data = slf4sModule("data", "20_data", "dev.coilix.data")
   .settings(description := "Database support for Coilix")
 
 lazy val web = slf4sModule("web", "21_web", "dev.coilix.web")
-  .dependsOn(concurrency, diagnostics, security, i18n, testkit % Test)
+  .dependsOn(concurrency, diagnostics, security, i18n, metrics, testkit % Test)
   .settings(featureGroup("web"))
   .settings(
     description              :=
-      "HTTP endpoints of Coilix on http4s and Ember: annotated trait contracts served by controllers, typed errors and a management port for health",
+      "HTTP endpoints of Coilix on http4s and Ember: annotated trait contracts served by controllers, typed errors and a management port for health and metrics",
     libraryDependencies ++= Dependencies.http4s :+ (Dependencies.munitCatsEffect % Test),
     Test / fork              := true,
     Test / parallelExecution := false
@@ -284,7 +295,7 @@ lazy val processingAnnotations =
 
 lazy val processing = slf4sModule("processing", "27_processing", "dev.coilix.processing")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
-  .dependsOn(cluster, applicationEvents, diagnostics, processingAnnotations, testkit % Test)
+  .dependsOn(cluster, applicationEvents, diagnostics, metrics, processingAnnotations, testkit % Test)
   .settings(featureGroup("processing"))
   .settings(
     description                                        := "Background processors of Coilix, split into shards that run on the replicas of the application",
@@ -335,7 +346,7 @@ lazy val json = scalaModule("json", "31_json", "dev.coilix.json")
   .settings(featureGroup("json"))
   .settings(
     description := "JSON for Coilix on circe: handles derived by `derives JsonObject` with codecs of value types, enums and edits",
-    libraryDependencies += Dependencies.circeCore
+    libraryDependencies ++= Seq(Dependencies.circeCore, Dependencies.munitCatsEffect % Test)
   )
 
 lazy val keycloak = slf4sModule("keycloak", "33_keycloak", "dev.coilix.keycloak")
@@ -367,6 +378,15 @@ lazy val keycloakAdmin = slf4sModule("keycloak-admin", "34_keycloak_admin", "dev
     Test / parallelExecution                     := false
   )
 
+lazy val openTelemetry = slf4sModule("opentelemetry", "35_opentelemetry", "dev.coilix.opentelemetry")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(metrics, testkit % Test)
+  .settings(featureGroup("opentelemetry"))
+  .settings(
+    description := "OpenTelemetry for Coilix: the metrics of the application in the Prometheus text format and sent over OTLP",
+    libraryDependencies ++= Dependencies.openTelemetrySdk :+ (Dependencies.munitCatsEffect % Test)
+  )
+
 lazy val webCirce = slf4sModule("web-circe", "32_web_circe", "dev.coilix.web.circe")
   .dependsOn(web, json, testkit % Test)
   .settings(featureGroup("web"))
@@ -394,6 +414,17 @@ lazy val i18n = slf4sModule("i18n", "12_i18n", "dev.coilix.i18n")
     description                                        :=
       "Translations of Coilix: messages with a key and arguments shown in the languages of the application from message files on the classpath",
     libraryDependencies += Dependencies.munitCatsEffect % Test
+  )
+
+lazy val metrics = slf4sModule("metrics", "13_metrics", "dev.coilix.metrics")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(concurrency, testkit % Test)
+  .settings(coreGroup)
+  .settings(
+    description :=
+      "Metrics of Coilix on the OpenTelemetry API: counters, gauges and histograms in IO, and warnings and a counter of names that no case of an open enum knows",
+    libraryDependencies ++= Seq(Dependencies.openTelemetryApi, Dependencies.munitCatsEffect % Test),
+    libraryDependencies ++= Dependencies.openTelemetrySdkTesting.map(_ % Test)
   )
 
 lazy val boot = slf4sModule("boot", "15_boot", "dev.coilix.boot")
@@ -430,6 +461,7 @@ lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
     webCirce,
     keycloak,
     keycloakAdmin,
+    openTelemetry,
     testkit % Test
   )
   .settings(unpublished)
@@ -476,6 +508,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     webCirce,
     keycloak,
     keycloakAdmin,
+    openTelemetry,
     testkit % Test
   )
   .settings(unpublished)
@@ -506,6 +539,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (cache / Compile / tastyFiles).value,
         (security / Compile / tastyFiles).value,
         (i18n / Compile / tastyFiles).value,
+        (metrics / Compile / tastyFiles).value,
         (boot / Compile / tastyFiles).value,
         (testkit / Compile / tastyFiles).value,
         (web / Compile / tastyFiles).value,
@@ -516,7 +550,8 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (json / Compile / tastyFiles).value,
         (webCirce / Compile / tastyFiles).value,
         (keycloak / Compile / tastyFiles).value,
-        (keycloakAdmin / Compile / tastyFiles).value
+        (keycloakAdmin / Compile / tastyFiles).value,
+        (openTelemetry / Compile / tastyFiles).value
       ).flatten
     ),
     Compile / doc / dependencyClasspath ++= (slf4sPlugin / Compile / dependencyClasspath).value,
@@ -545,6 +580,7 @@ lazy val modules: Seq[ProjectReference] =
     cache,
     security,
     i18n,
+    metrics,
     data,
     web,
     processingAnnotations,
@@ -556,6 +592,7 @@ lazy val modules: Seq[ProjectReference] =
     webCirce,
     keycloak,
     keycloakAdmin,
+    openTelemetry,
     boot,
     testkit,
     demo,

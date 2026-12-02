@@ -6,6 +6,7 @@ import dev.coilix.config.enums.EnumCase
 import dev.coilix.config.enums.EnumDefinition
 import dev.coilix.config.enums.EnumResolver
 import io.circe.ACursor
+import io.circe.CursorOp
 import io.circe.Decoder
 import io.circe.DecodingFailure
 import io.circe.Encoder
@@ -47,9 +48,17 @@ object JsonCodecs {
   def enumEncoder[E](definition: EnumDefinition): Encoder[E] =
     Encoder.encodeString.contramap(value => definition.nameOf(boxed(value)))
 
-  /** Reads a case of an enum by its name or an alias, and fails with the accepted names for any other text. */
+  /**
+   * Reads a case of an enum by its name or an alias, and fails with the accepted names for any other text. A name read into
+   * the [[dev.coilix.annotation.EnumOther]] case is reported to [[dev.coilix.common.unrecognized.UnrecognizedValues]] with
+   * its JSON path.
+   */
   def enumDecoder[E: ClassTag](definition: EnumDefinition): Decoder[E] =
-    Decoder.decodeString.emap(name => caseOf[E](definition, name))
+    Decoder.instance(cursor =>
+      Decoder.decodeString(cursor).flatMap(name =>
+        caseOf[E](definition, name).left.map(DecodingFailure(_, cursor.history)).map(reported(definition, _, cursor))
+      )
+    )
 
   /**
    * Writes an edit: `NoEdit` as `null`, `SetTo(None)` as `{"value":null}` and `SetTo(Some(value))` as `{"value":...}`.
@@ -101,6 +110,14 @@ object JsonCodecs {
     Option(failure.getMessage).fold(failure.getClass.getSimpleName)(_.stripPrefix(RequirementFailed))
 
   private val RequirementFailed: String = "requirement failed: "
+
+  private def reported[E](definition: EnumDefinition, value: E, cursor: HCursor): E = {
+    val _ = definition.reported(boxed(value), s"the JSON path ${pathOf(cursor)}")
+    value
+  }
+
+  private def pathOf(cursor: HCursor): String =
+    Option(CursorOp.opsToPath(cursor.history)).filter(_.nonEmpty).getOrElse(".")
 
   private def caseOf[E: ClassTag](definition: EnumDefinition, name: String): Either[String, E] =
     definition

@@ -96,6 +96,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0089](0089-translatable-errors.md) | Katalogi komunikatów, generator plików tłumaczeń i błędy Coilix z kluczami | proponowana |
 | [0090](0090-cacheable-methods.md) | `@Cacheable` i `@CacheEvict` przez proxy traitu | proponowana |
 | [0091](0091-open-enums.md) | Otwarte enumy i enumy zamiast tekstu o stałym zbiorze wartości | proponowana |
+| [0092](0092-metrics-opentelemetry.md) | Metryki na API OpenTelemetry i własny endpoint Prometheusa | proponowana |
 
 ## Nowa decyzja
 

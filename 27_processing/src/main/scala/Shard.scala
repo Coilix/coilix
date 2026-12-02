@@ -89,16 +89,24 @@ case class Shard(
 /** Creation of [[dev.coilix.processing.Shard]] values. */
 object Shard {
 
-  /** A shard that is not stopping yet and has done nothing, with the `drain-timeout` and failure handling of its processor. */
+  /**
+   * A shard that is not stopping yet and has done nothing, with the `drain-timeout` and failure handling of its processor,
+   * whose counters go to `instruments`.
+   */
   def create(
     processor:    ProcessorId,
     slots:        SlotSet,
     replica:      Member,
     drainTimeout: Option[FiniteDuration]  = None,
-    failures:     Option[FailureHandling] = None
+    failures:     Option[FailureHandling] = None,
+    instruments:  ProcessingInstruments   = ProcessingInstruments.noop
   ): IO[Shard] =
-    (Deferred[IO, Unit], ShardMetrics.create, DeliveryCounts.create, SignallingRef[IO, Boolean](false)).mapN(
-      (signal, metrics, deliveries, pause) =>
-        Shard(processor, slots, replica, signal, metrics, drainTimeout, deliveries, pause, failures)
+    (
+      Deferred[IO, Unit],
+      ShardMetrics.create(processor, slots.shard, instruments),
+      DeliveryCounts.create,
+      SignallingRef[IO, Boolean](false)
+    ).mapN((signal, metrics, deliveries, pause) =>
+      Shard(processor, slots, replica, signal, metrics, drainTimeout, deliveries, pause, failures)
     )
 }

@@ -18,6 +18,28 @@ object Dependencies {
     "org.http4s" %% "http4s-dsl"          % "0.23.39"
   )
 
+  /** The API of OpenTelemetry, which records metrics without an SDK, for the metrics module. */
+  val openTelemetryApi: ModuleID = "io.opentelemetry" % "opentelemetry-api" % "1.68.0"
+
+  /**
+   * The SDK of OpenTelemetry with its OTLP exporter over the HTTP client of the JDK instead of OkHttp, for the opentelemetry
+   * module.
+   */
+  val openTelemetrySdk: Seq[ModuleID] = Seq(
+    "io.opentelemetry"  % "opentelemetry-sdk"                 % "1.68.0",
+    ("io.opentelemetry" % "opentelemetry-exporter-otlp"       % "1.68.0").exclude(
+      "io.opentelemetry",
+      "opentelemetry-exporter-sender-okhttp"
+    ),
+    "io.opentelemetry"  % "opentelemetry-exporter-sender-jdk" % "1.68.0"
+  )
+
+  /** The SDK of OpenTelemetry with a reader in memory, for the tests of the metrics module. */
+  val openTelemetrySdkTesting: Seq[ModuleID] = Seq(
+    "io.opentelemetry" % "opentelemetry-sdk-metrics" % "1.68.0",
+    "io.opentelemetry" % "opentelemetry-sdk-testing" % "1.68.0"
+  )
+
   /** The in-memory cache Caffeine, for the cache module. */
   val caffeine: ModuleID = "com.github.ben-manes.caffeine" % "caffeine" % "3.3.1"
 

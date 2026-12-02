@@ -31,10 +31,11 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `10_cache` | `cache` | `dev.coilix.cache` | Scala | cache na Caffeine w `IO`: `Cache[K, V]` z deduplikacją ładowania, nazwane cache z `coilix.caches.<nazwa>`, czas z zegara cats-effect, `@Cacheable`/`@CacheEvict` przez proxy traitu (ADR 0072, 0076, 0090) |
 | `11_security` | `security` | `dev.coilix.security` | Scala | model autoryzacji: `Principal`, role i uprawnienia jako kod, `@Public`/`@RolesAllowed`/`@Requires` czytane makrem, `AccessPolicy` z domyślną odmową, `PermissionResolver`, `Authenticator` (ADR 0072, 0073) |
 | `12_i18n` | `i18n` | `dev.coilix.i18n` | Scala | tłumaczenia: `Translator` pokazuje `Message` z `common` w języku czytelnika z plików `.properties` na classpath, z liczbą mnogą i nazwanymi argumentami (ADR 0088) |
+| `13_metrics` | `metrics` | `dev.coilix.metrics` | Scala | metryki na API OpenTelemetry w `IO`: `Metrics` z licznikami, wskaźnikami i histogramami, `MetricsExposition` i licznik nieznanych wartości otwartych enumów (ADR 0092) |
 | `15_boot` | `boot` | `dev.coilix.boot` | Scala | start aplikacji, także jako `CoilixIOApp` z runnerami w `IO` (ADR 0033, 0034) |
 | `16_testkit` | `testkit` | `dev.coilix.testkit` | Scala | kontekst Coilix w testach munit, także w `IO` z munit-cats-effect (ADR 0016, 0035) |
 | `20_data` | `data` | `dev.coilix.data` | Scala | bazy danych (planowane) |
-| `21_web` | `web` | `dev.coilix.web` | Scala | endpointy HTTP na http4s i Emberze: kontrakt-trait z `derives HttpEndpoints` i `@Controller`, błędy jako Problem Details, filtry, port zarządzania ze zdrowiem, `WebTestClient` (ADR 0072, 0074) |
+| `21_web` | `web` | `dev.coilix.web` | Scala | endpointy HTTP na http4s i Emberze: kontrakt-trait z `derives HttpEndpoints` i `@Controller`, błędy jako Problem Details, filtry, port zarządzania ze zdrowiem i `/metrics`, metryki żądań, `WebTestClient` (ADR 0072, 0074, 0092) |
 | `26_processing_annotations` | `processing-annotations` | `dev.coilix.processing.annotation` | Java | adnotacja `@Processor` (ADR 0037) |
 | `27_processing` | `processing` | `dev.coilix.processing` | Scala | procesory tła z shardami, nadzorem i `ProcessorManager` na `IO`, statystyki shardów i `ProcessorEvent`, obsługa błędów elementów, klasy błędów, dead letter, współbieżność, paczki, stan per klucz, wstrzymanie i zdrowie (ADR 0037, 0044, 0063, 0067–0071) |
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
@@ -44,6 +45,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `32_web_circe` | `web-circe` | `dev.coilix.web.circe` | Scala | ciała endpointów `web` jako JSON z uchwytów `json` (ADR 0075) |
 | `33_keycloak` | `keycloak` | `dev.coilix.keycloak` | Scala | tokeny Keycloaka wielu realmów sprawdzane lokalnie kluczami JWKS (nimbus-jose-jwt) i zamieniane na `Principal` przez `KeycloakAuthenticator`, `KeycloakTestRealm` do testów (ADR 0077) |
 | `34_keycloak_admin` | `keycloak-admin` | `dev.coilix.keycloak.admin` | Scala | klient Admin API Keycloaka: nazwani klienci z tokenami serwisowymi, `AdminPath`/`AdminRequest` z szablonem operacji, `KeycloakError`, użytkownicy i role dowolnego realmu, modele z OpenAPI Keycloaka 26 (ADR 0078) |
+| `35_opentelemetry` | `opentelemetry` | `dev.coilix.opentelemetry` | Scala | SDK OpenTelemetry: metryki w formacie tekstowym Prometheusa pod `/metrics` portu zarządzania i wysyłane przez OTLP (ADR 0092) |
 | `90_demo` | `demo` | `dev.coilix.demo` | Scala | aplikacja demo |
 | `99_docs` | `docs` | `com.example` | Scala, Docusaurus | przykłady do przewodników, wspólna dokumentacja API i strona `docs.coilix.dev` |
 
@@ -51,7 +53,7 @@ Plugin IntelliJ dla frameworka (`@Slf4s` w edytorze) jest w osobnym repozytorium
 
 `99_docs` nie jest publikowany. Kod Scali leży w `examples/next/scala` (a nie w `src/main/scala`) i jest w pakiecie `com.example`, bo pokazuje kod aplikacji użytkownika. Strona Docusaurus jest w `99_docs/website/` i podlega zasadom z `docs/process/documentation.md`.
 
-Moduły `data`, `web`, `processing`, `logging`, `kafka`, `json` i `keycloak` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się przez `CoilixModule` w `META-INF/services` i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
+Moduły `data`, `web`, `processing`, `logging`, `kafka`, `json`, `keycloak` i `opentelemetry` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się przez `CoilixModule` w `META-INF/services` i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
 
 Nowy moduł dodaje się w `build.sbt` przez `scalaModule`, `slf4sModule` (z loggerem `@Slf4s`) albo `javaModule`. Artefakt dostaje nazwę `coilix-<projekt sbt>`, a każdy moduł potrzebuje `description` (trafia do POM-a). Moduł, którego nie publikujemy (`demo` i puste moduły funkcji do czasu pierwszej implementacji), dostaje `.settings(unpublished)`, czyli `publish / skip := true` bez bazy MiMa.
 Moduły używają `idePackagePrefix`, więc pliki leżą bezpośrednio w `src/main/scala`, bez katalogów pakietu.
@@ -64,7 +66,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 
 | Katalog | Projekt sbt | Pakiet | Zawartość |
 |---|---|---|---|
-| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `cache`, `i18n`, `processing`, `kafka`, `processing-kafka`, `keycloak`, `keycloak-admin`) |
+| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `cache`, `i18n`, `metrics`, `processing`, `kafka`, `processing-kafka`, `keycloak`, `keycloak-admin`, `opentelemetry`) |
 
 - Zasada z tego pliku, którą da się sprawdzić automatycznie, dostaje wart albo regułę (COILIX-00028).
 - Nowy wart dopisuje się do `coilixWarts` w `build.sbt` (wart tylko dla modułów runtime'u do `runtimeWarts`) i dostaje testy munit z `WartTestTraverser`: przypadek zgłaszany, niezgłaszany i wyłączony przez `@SuppressWarnings`.

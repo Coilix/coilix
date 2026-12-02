@@ -10,6 +10,7 @@ import dev.coilix.config.ConfigurationException
 import dev.coilix.config.Environment
 import dev.coilix.context.CollectedComponents
 import dev.coilix.events.EventPublisher
+import dev.coilix.metrics.Metrics
 
 /**
  * The beans of the `processing` module: `processingSettings`, `deadLetterQueue`, `errorClassifier`, `fiberEngine`, which runs the shards of
@@ -62,7 +63,8 @@ final class ProcessingConfiguration {
     engines:   List[ProcessorEngine],
     identity:  ReplicaIdentity,
     settings:  ProcessingSettings,
-    publisher: Option[EventPublisher]
+    publisher: Option[EventPublisher],
+    metrics:   Option[Metrics]
   ): ResourceIO[DefaultProcessorManager] =
-    DefaultProcessorManager.resource(collected, engines, identity, settings, publisher)
+    DefaultProcessorManager.resource(collected, engines, identity, settings, publisher, metrics.getOrElse(Metrics.noop))
 }

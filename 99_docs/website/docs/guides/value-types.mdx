@@ -42,6 +42,8 @@ When the list of names belongs to another system, which can add names in a newer
 
 With `payment-methods: [card, gift-card]` the settings hold `Card` and `Other("gift-card")`. A typo also becomes `Other`, so keep the enum closed when the list is fixed. `EnumResolver.nameOf` and `EnumResolver.valueOf` turn a case into its name and back, for example for a query parameter.
 
+Coilix logs a warning once for each name read into `Other` and counts every one, so you learn that the other system sends something new. [Metrics](metrics.mdx#watch-for-unknown-values) shows how to report a value where the code uses it and how to switch the warning off.
+
 ## Keep secrets out of logs
 
 `Secret` is a value type for passwords and API keys. Its `toString` returns `*****`, so the text stays hidden when the settings object is logged or shown in an error. Read the text with `value` only where you pass it on.

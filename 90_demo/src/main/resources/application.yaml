@@ -67,6 +67,8 @@ coilix:
       time-to-live: 30m
     keycloak-tokens:
       max-size: 10000
+  opentelemetry:
+    service-name: northside-workshop
   logging:
     level: info
     levels:

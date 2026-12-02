@@ -55,6 +55,7 @@ import dev.coilix.keycloak.admin.model.UserId
 import dev.coilix.keycloak.admin.model.WorkflowId
 import dev.coilix.logging.LogLevel
 import dev.coilix.logging.LogLevels
+import dev.coilix.metrics.MetricsExposition
 import dev.coilix.processing.ErrorClass
 import dev.coilix.processing.ErrorClassifier
 import dev.coilix.processing.FailureDecision
@@ -341,6 +342,30 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         )
         assertEquals(invalid.status, Status.BadRequest)
         assert(invalid.body.contains("at .customer"), invalid.body)
+      }
+    }
+  }
+
+  coilixTest("shows closed jobs, unrecognized tasks, requests and processors in the Prometheus metrics") {
+    val job = "/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment"
+    bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
+      for {
+        bob     <- staffToken("staff-2", "bob", "foreman")
+        _       <- client.get(job, bob) *> client.post(s"$job/close", "", bob)
+        _       <- awaitedStatus(bean[ProcessorManager], WorkshopProcessor.VehicleCheckIn)(_.all(WorkerState.Running))
+        metrics <- bean[MetricsExposition].render
+      } yield {
+        assertEquals(bean[MetricsExposition].contentType, "text/plain; version=0.0.4; charset=utf-8")
+        assert(metrics.contains("# TYPE workshop_jobs_closed_total counter\n"), metrics)
+        assert(metrics.contains("workshop_jobs_closed_total 1\n"), metrics)
+        assert(metrics.contains("coilix_unrecognized_values_total{kind=\"ServiceTask\",value=\"wheel-alignment\"} 1\n"), metrics)
+        assert(
+          metrics.contains(
+            "http_server_request_duration_seconds_count{method=\"POST\",route=\"/service-board/jobs/{job}/close\",status=\"204\"} 1\n"
+          ),
+          metrics
+        )
+        assert(metrics.contains("coilix_processing_received_total{processor=\"vehicle-check-in\",shard=\"0\"}"), metrics)
       }
     }
   }

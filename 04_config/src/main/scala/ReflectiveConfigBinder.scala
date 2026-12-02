@@ -125,7 +125,7 @@ case class ReflectiveConfigBinder(
       definition <- checked(path, target)(enums.resolve(target))
       name       <- tree.string(path)
       value      <- checked(path, target)(definition.valueOf(name))
-    } yield value
+    } yield definition.reported(value, s"the configuration key '$path'")
 
   private def checked[A](path: String, target: Class[?])(conversion: => A): Bound[A] =
     try {

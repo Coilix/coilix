@@ -4,16 +4,20 @@ package workshop
 import cats.effect.IO
 import cats.effect.Ref
 import cats.syntax.all.*
+import dev.coilix.metrics.MetricCounter
+import dev.coilix.metrics.Metrics
 
 /**
- * The open service jobs of the shift and their notes.
+ * The open service jobs of the shift and their notes, which counts the closed jobs in `workshop_jobs_closed_total`.
  *
  * @param jobs
  *   the open jobs
  * @param notes
  *   the notes of the jobs that have any
+ * @param closed
+ *   the counter of the closed jobs
  */
-case class ServiceJobLedger(jobs: Ref[IO, List[String]], notes: Ref[IO, Map[String, JobNotes]]) {
+case class ServiceJobLedger(jobs: Ref[IO, List[String]], notes: Ref[IO, Map[String, JobNotes]], closed: MetricCounter) {
 
   /** The open jobs. */
   def open: IO[List[String]] = jobs.get
@@ -22,7 +26,7 @@ case class ServiceJobLedger(jobs: Ref[IO, List[String]], notes: Ref[IO, Map[Stri
   def close(job: String): IO[Either[ServiceJobError, Unit]] =
     jobs.modify(open =>
       if (open.contains(job)) (open.filterNot(_ == job), Right(())) else (open, Left(ServiceJobError.Unknown(job)))
-    )
+    ).flatTap(result => IO.whenA(result.isRight)(closed.increment()))
 
   /** The card of an open job with its notes, or tells it is not open. */
   def card(job: String): IO[Either[ServiceJobError, ServiceJobCard]] =
@@ -46,7 +50,9 @@ case class ServiceJobLedger(jobs: Ref[IO, List[String]], notes: Ref[IO, Map[Stri
 /** Creates ledgers. */
 object ServiceJobLedger {
 
-  /** A ledger of the open `jobs`, without notes. */
-  def of(jobs: List[String]): IO[ServiceJobLedger] =
-    (IO.ref(jobs), IO.ref(Map.empty[String, JobNotes])).mapN(ServiceJobLedger(_, _))
+  /** A ledger of the open `jobs`, without notes, that counts the closed jobs through `metrics`. */
+  def of(jobs: List[String], metrics: Metrics): IO[ServiceJobLedger] =
+    (IO.ref(jobs), IO.ref(Map.empty[String, JobNotes])).mapN(
+      ServiceJobLedger(_, _, metrics.counter("workshop_jobs_closed_total", "Service jobs closed on the board"))
+    )
 }

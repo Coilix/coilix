@@ -15,15 +15,17 @@ final class WebServerTest extends CatsEffectSuite with CoilixContextOps {
 
   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
 
-  private val servers = CoilixTestSetup
-    .forPackages("dev.coilix.web.garage")
-    .withProperties(
-      "coilix.web.host"             -> "127.0.0.1",
-      "coilix.web.port"             -> "0",
-      "coilix.web.management.host"  -> "127.0.0.1",
-      "coilix.web.management.port"  -> "0",
-      "coilix.web.shutdown-timeout" -> "1s"
-    )
+  private val addresses = List(
+    "coilix.web.host"             -> "127.0.0.1",
+    "coilix.web.port"             -> "0",
+    "coilix.web.management.host"  -> "127.0.0.1",
+    "coilix.web.management.port"  -> "0",
+    "coilix.web.shutdown-timeout" -> "1s"
+  )
+
+  private val servers = CoilixTestSetup.forPackages("dev.coilix.web.garage").withProperties(addresses*)
+
+  private val metered = CoilixTestSetup.forPackages("dev.coilix.web.garage", "dev.coilix.web.metered").withProperties(addresses*)
 
   private def fetched(port: Int, path: String): IO[(Int, String)] =
     IO.blocking(http.send(
@@ -42,13 +44,36 @@ final class WebServerTest extends CatsEffectSuite with CoilixContextOps {
         liveness   <- fetched(management, "/health/liveness")
         readiness  <- fetched(management, "/health/readiness")
         missing    <- fetched(management, "/garage/hours")
+        metrics    <- fetched(management, "/metrics")
       } yield {
+        assertEquals(metrics._1, 404)
         assertNotEquals(api, management)
         assertEquals(hours, (200, "8-18"))
         assertEquals(liveness, (200, """{"status":"UP"}"""))
         assertEquals(readiness._1, 200)
         assertEquals(missing._1, 404)
       }
+    }
+  }
+
+  test("serves the metrics on the management port with the durations of requests by route template") {
+    metered.withIORuntime(munitIORuntime).useIO {
+      val server = bean[WebServer]
+      for {
+        api        <- server.port.map(_.getOrElse(fail("no api port")))
+        management <- server.managementPort.map(_.getOrElse(fail("no management port")))
+        _          <- fetched(api, "/garage/bays/7") *> fetched(api, "/nowhere/42")
+        metrics    <- fetched(management, "/metrics")
+      } yield assertEquals(
+        metrics,
+        (
+          200,
+          List(
+            "http_server_request_duration_seconds{method=GET,route=/garage/bays/{bay},status=200}",
+            "http_server_request_duration_seconds{method=GET,route=<unmatched>,status=404}"
+          ).mkString("\n")
+        )
+      )
     }
   }
 
