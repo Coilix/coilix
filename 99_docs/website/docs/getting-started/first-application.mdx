@@ -42,6 +42,8 @@ Coilix reads `application.yaml` from the classpath, so the file goes to `src/mai
 
 <CodeBlock language="yaml" title="application.yaml">{ApplicationYaml}</CodeBlock>
 
+Options of the command line, such as `--app.greeting=Hi`, and system properties, such as `-Dapp.greeting=Hi`, replace values of the file. Their values are text, which Coilix reads by the type of the setting; where the type is `Option[Int]`, `List[Boolean]` or another one with a primitive type argument, numbers and `true` or `false` become numbers and booleans as in the file.
+
 ## Run the application
 
 Start the application with a name option:

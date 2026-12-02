@@ -84,6 +84,7 @@
 
 ### Fixed
 
+- Settings of type `Option[Int]`, `Option[Boolean]`, `List[Int]` and others with a primitive type argument read values from command line options, system properties and properties of tests as numbers and booleans instead of text, which failed with a `ClassCastException` when the value was used, for example for `coilix.cluster.replicas`, `shards` of processors and `max-size` of caches (COILIX-00003).
 - An exception thrown by the constructor of a bean or by a `@Bean` method now stops the startup with `BeanCreationException`, whose message names the class or method and the exception and whose cause is that exception. It escaped as the `InvocationTargetException` of reflection, with the real error only in its cause. A fatal error, such as `OutOfMemoryError`, is still rethrown as it is (COILIX-00003).
 - The `@PostConstruct` and `@PreDestroy` methods of the object returned by a `@Bean` method now run also when the method declares a trait or a superclass, for example `def gateway: Gateway = HttpGateway()`. They were looked up only in the declared type, so such a bean was never initialized or closed (COILIX-00004).
 - `@Qualifier("name")` on a constructor or `@Bean` method parameter now injects the bean with that name. It was documented as reserved and ignored. A missing name stops the startup with `NoSuchBeanException`, and `@Qualifier` on an `Option[T]` or collection parameter with `UnsupportedDependencyTypeException` (COILIX-00000).

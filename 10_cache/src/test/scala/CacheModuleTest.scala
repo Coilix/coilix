@@ -30,9 +30,10 @@ final class CacheModuleTest extends CatsEffectSuite with CoilixIOSuite {
 
   coilixTest(
     "creates a working cache by name with the settings of the context",
-    setup.withProperties("coilix.caches.parts.time-to-live" -> "1m")
+    setup.withProperties("coilix.caches.parts.time-to-live" -> "1m", "coilix.caches.parts.max-size" -> "10")
   ) {
     assertEquals(bean[Caches].settings.of("parts").timeToLive, Some(1.minute))
+    assertEquals(bean[Caches].settings.of("parts").maxSize.map(_ + 1), Some(11))
     bean[Caches].resource[String, Int]("parts").use(cache => cache.put("brake", 1) *> cache.get("brake")).assertEquals(Some(1))
   }
 

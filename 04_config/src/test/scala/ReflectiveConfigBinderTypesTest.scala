@@ -4,6 +4,7 @@ import dev.coilix.config.ConfigError.orThrow
 import dev.coilix.config.enums.Mode
 import dev.coilix.config.enums.Plan
 import dev.coilix.config.enums.Shape
+import dev.coilix.config.fixture.Overrides
 import dev.coilix.config.fixture.ServerSettings
 import dev.coilix.config.valuetype.Coordinates
 import dev.coilix.config.valuetype.Port
@@ -65,5 +66,42 @@ final class ReflectiveConfigBinderTypesTest extends FunSuite {
     val tree = ConfigTrees.parse("value = 1")
     assert(intercept[ConfigurationException](bound(tree, "value", classOf[Coordinates])).getMessage.contains("'value'"))
     assert(intercept[ConfigurationException](bound(tree, "value", classOf[Shape])).getMessage.contains("'value'"))
+  }
+
+  test("reads text of types with a primitive type argument as HOCON literals, as from system properties") {
+    val tree      = ConfigTrees
+      .parse("")
+      .withFallback(
+        Map(
+          "app.replicas"      -> "3",
+          "app.enabled"       -> "true",
+          "app.ratio"         -> "0.5",
+          "app.shards.0"      -> "1",
+          "app.shards.1"      -> "2",
+          "app.name"          -> "7",
+          "app.weights.brake" -> "40",
+          "app.label"         -> "inspection"
+        )
+      )
+    val overrides = bound(tree, "app", classOf[Overrides]) match {
+      case found: Overrides => found
+      case other => fail(s"Unexpected value: $other")
+    }
+    assertEquals(
+      (overrides.replicas.map(_ + 1), overrides.enabled.map(!_), overrides.ratio.map(_ * 2), overrides.shards.sum),
+      (Some(4), Some(false), Some(1.0), 3)
+    )
+    assertEquals(
+      (overrides.name, overrides.weights.values.sum, overrides.label),
+      (Some("7"), 40, Some("inspection"))
+    )
+  }
+
+  test("reads an integer that does not fit an Int as a Long and keeps other text") {
+    val tree = ConfigTrees.parse("").withFallback(Map("big" -> "5000000000", "word" -> "12a", "minus" -> "-3"))
+    assertEquals(
+      (bound(tree, "big", classOf[AnyRef]), bound(tree, "word", classOf[AnyRef]), bound(tree, "minus", classOf[AnyRef])),
+      (java.lang.Long.valueOf(5000000000L), "12a", Integer.valueOf(-3))
+    )
   }
 }
