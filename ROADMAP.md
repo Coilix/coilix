@@ -34,8 +34,12 @@ The goal of the first release is a usable dependency injection container with co
 | COILIX-00041 | `cache` core module on Caffeine, then `@Cacheable` |
 | COILIX-00042 | `keycloak` module: token validation with JWKS for several realms |
 | COILIX-00024 | JSON on circe: `EncoderObject`, `DecoderObject` and `JsonObject` handles, declarative type shape, the HTTP bridge |
-| COILIX-00025 | GraphQL on Sangria over the `web` module (draft) |
-| | `data` module (not yet specified) |
+| COILIX-00025 | GraphQL on Sangria: trait contracts and CQRS operations, per-user schema variants, batch loading |
+| COILIX-00045 | GraphQL subscriptions as CQRS operations |
+| COILIX-00046 | GraphQL in the demo application |
+| COILIX-00047 | HTTP client and GraphQL client |
+| COILIX-00048 | GraphQL query batching and persisted queries |
+| COILIX-00049 | data layer: entities, repositories, Elasticsearch, dynamic GraphQL queries (not yet specified) |
 
 ## Known limitations
 
