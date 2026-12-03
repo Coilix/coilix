@@ -134,7 +134,7 @@ The number of shards is `shards` of the processor, or `defaultShards` of its cla
 - `shutdown-timeout` is how long stopping a processor, and closing the application, waits for its shards,
 - `drain-timeout` is how long the work of a shard may still run after the stop signal, for example to save what a stream has read, before it is cancelled; by default half of the stop timeout.
 
-A key under `coilix.processors` that matches no processor is logged as a warning at startup.
+The named values, `assignment`, `on-completion` and the `error-class`, `stage`, `name` and `after-retries` of failure rules, are read regardless of letter case, and a name that does not exist stops the startup with the names that do. A key under `coilix.processors` that matches no processor is logged as a warning at startup.
 
 ## Restarts
 

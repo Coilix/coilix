@@ -1,25 +1,29 @@
 package dev.coilix.processing
 
-/** Where the work on a shard failed. */
+import dev.coilix.annotation.EnumName
+import dev.coilix.annotation.Enumerated
+
+/** Where the work on a shard failed, named in lower case in the configuration, such as `acknowledge`. */
+@Enumerated(ignoreCase = true)
 enum FailureStage {
 
   /** In [[dev.coilix.processing.ProcessorDefinition.prepare]]. */
-  case Prepare
+  @EnumName("prepare") case Prepare
 
   /** In the work of the processor itself, such as `process` of a [[dev.coilix.processing.StatelessProcessor]] or `step`. */
-  case Process
+  @EnumName("process") case Process
 
   /** In reading, storing or removing a state of a [[dev.coilix.processing.StatefulProcessor]]. */
-  case State
+  @EnumName("state") case State
 
   /** In [[dev.coilix.processing.StatefulProcessor.emit]], after the state was stored. */
-  case Emit
+  @EnumName("emit") case Emit
 
   /** In [[dev.coilix.processing.StatefulProcessor.onTick]]. */
-  case Tick
+  @EnumName("tick") case Tick
 
   /** In `acknowledge` of the processor, after the element was processed. */
-  case Acknowledge
+  @EnumName("acknowledge") case Acknowledge
 
   /**
    * Whether a [[dev.coilix.processing.FailureDecision]] that drops the element, `Skip` or `DeadLetter`, may be taken here.

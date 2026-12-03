@@ -35,16 +35,16 @@ import scala.concurrent.duration.FiniteDuration
  *   its code
  */
 final case class ProcessorSettings(
-  shards:          Option[Int]            = None,
-  slots:           Option[Int]            = None,
-  assignment:      Option[String]         = None,
-  pinnedReplica:   Option[Int]            = None,
-  enabled:         Option[Boolean]        = None,
-  onCompletion:    Option[String]         = None,
-  completionDelay: Option[FiniteDuration] = None,
-  drainTimeout:    Option[FiniteDuration] = None,
-  restart:         RestartSettings        = RestartSettings(),
-  failures:        FailureSettings        = FailureSettings()
+  shards:          Option[Int]                 = None,
+  slots:           Option[Int]                 = None,
+  assignment:      Option[ShardAssignmentKind] = None,
+  pinnedReplica:   Option[Int]                 = None,
+  enabled:         Option[Boolean]             = None,
+  onCompletion:    Option[CompletionAction]    = None,
+  completionDelay: Option[FiniteDuration]      = None,
+  drainTimeout:    Option[FiniteDuration]      = None,
+  restart:         RestartSettings             = RestartSettings(),
+  failures:        FailureSettings             = FailureSettings()
 ) {
 
   /** These settings with each missing key taken from `fallback`. */
@@ -77,15 +77,13 @@ final case class ProcessorSettings(
     val shardCount = shards.getOrElse(defaultShards)
     val slotCount  = slots.getOrElse(defaultSlots)
     for {
-      _              <- validated(name, shardCount, slotCount, replicaCount)
-      shardAssigning <- ShardAssignment.named(assignment.getOrElse(ShardAssignment.roundRobin.name), pinnedReplica.getOrElse(0))
-      onComplete     <- completion(name)
+      _ <- validated(name, shardCount, slotCount, replicaCount)
     } yield ResolvedProcessorSettings(
       shardCount,
       slotCount,
-      shardAssigning,
+      ShardAssignment.of(assignment.getOrElse(ShardAssignmentKind.RoundRobin), pinnedReplica.getOrElse(0)),
       enabled.getOrElse(true),
-      SupervisionPolicy(restart.policy, onComplete),
+      SupervisionPolicy(restart.policy, completion),
       drainTimeout
     )
   }
@@ -101,12 +99,10 @@ final case class ProcessorSettings(
   private def outOfReplicas(replica: Int, replicaCount: Int): String =
     s"is pinned to replica $replica, but the application has replicas 0 to ${replicaCount - 1}"
 
-  private def completion(name: String): Either[ProcessingSetupError, CompletionPolicy] =
-    onCompletion.getOrElse("stop") match {
-      case "stop"    => Right(CompletionPolicy.Stop)
-      case "restart" => Right(CompletionPolicy.Restart(completionDelay.getOrElse(1.second)))
-      case other     =>
-        Left(ProcessingSetupError.InvalidSettings(name, s"has unknown on-completion '$other', expected stop or restart"))
+  private def completion: CompletionPolicy =
+    onCompletion.getOrElse(CompletionAction.Stop) match {
+      case CompletionAction.Stop    => CompletionPolicy.Stop
+      case CompletionAction.Restart => CompletionPolicy.Restart(completionDelay.getOrElse(1.second))
     }
 }
 
@@ -121,10 +117,10 @@ object ProcessorSettings {
     ProcessorSettings(
       shards          = Option.when(withShards)(environment.get[Int](s"$path.shards")).flatten,
       slots           = environment.get[Int](s"$path.slots"),
-      assignment      = environment.get[String](s"$path.assignment"),
+      assignment      = environment.get[ShardAssignmentKind](s"$path.assignment"),
       pinnedReplica   = environment.get[Int](s"$path.pinned-replica"),
       enabled         = environment.get[Boolean](s"$path.enabled"),
-      onCompletion    = environment.get[String](s"$path.on-completion"),
+      onCompletion    = environment.get[CompletionAction](s"$path.on-completion"),
       completionDelay = environment.get[FiniteDuration](s"$path.completion-delay"),
       drainTimeout    = environment.get[FiniteDuration](s"$path.drain-timeout"),
       restart         = RestartSettings.read(environment, s"$path.restart"),

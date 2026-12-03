@@ -1,6 +1,6 @@
 package dev.coilix.processing
 
-import cats.syntax.all.*
+import java.util.Locale
 
 /**
  * A rule of `failures` in the configuration of a processor; it matches the exception type `on`, the error class `error-class`
@@ -20,14 +20,14 @@ import cats.syntax.all.*
  * @param errorClass
  *   `transient`, `permanent` or `unclassified`
  * @param stage
- *   `process`, `state`, `emit`, `tick` or `acknowledge`
+ *   `process`, `state`, `emit`, `tick` or `acknowledge`; `prepare` has no rules
  * @param decision
  *   what follows a matching failure
  */
 case class FailureRuleSettings(
-  on:         Option[String] = None,
-  errorClass: Option[String] = None,
-  stage:      Option[String] = None,
+  on:         Option[String]       = None,
+  errorClass: Option[ErrorClass]   = None,
+  stage:      Option[FailureStage] = None,
   decision:   FailureDecisionSettings
 ) {
 
@@ -46,7 +46,7 @@ case class FailureRuleSettings(
     } yield FailureRule(description, at, (error, actual) => byType(error) && byClass(actual), decided)
 
   private def description: String =
-    List(on, errorClass.map(name => s"error-class $name"), stage.map(name => s"at $name")).flatten match {
+    List(on, errorClass.map(named => s"error-class ${lower(named)}"), stage.map(at => s"at ${lower(at)}")).flatten match {
       case Nil   => "every error"
       case parts => parts.mkString(" ")
     }
@@ -57,21 +57,16 @@ case class FailureRuleSettings(
   private def causedBy(errorType: Class[?]): Throwable => Boolean =
     error => ErrorClassifier.causes(error).exists(errorType.isInstance)
 
-  private def classMatcher: Either[String, ErrorClass => Boolean] =
-    errorClass.fold(Right((_: ErrorClass) => true))(name =>
-      ErrorClass.named(name).map(expected => (actual: ErrorClass) => actual == expected).toRight(unknownClass(name))
-    )
+  private def lower(value: Any): String =
+    value.toString.toLowerCase(Locale.ROOT)
 
-  private def unknownClass(name: String): String =
-    s"has unknown error-class '$name', expected transient, permanent or unclassified"
+  private def classMatcher: Either[String, ErrorClass => Boolean] =
+    Right(actual => errorClass.forall(_ == actual))
 
   private def stageOf: Either[String, Option[FailureStage]] =
-    stage.traverse {
-      case "process"     => Right(FailureStage.Process)
-      case "state"       => Right(FailureStage.State)
-      case "emit"        => Right(FailureStage.Emit)
-      case "tick"        => Right(FailureStage.Tick)
-      case "acknowledge" => Right(FailureStage.Acknowledge)
-      case other         => Left(s"has unknown stage '$other', expected process, state, emit, tick or acknowledge")
+    stage match {
+      case Some(FailureStage.Prepare) =>
+        Left("has stage prepare, where no rule applies; expected process, state, emit, tick or acknowledge")
+      case other                      => Right(other)
     }
 }

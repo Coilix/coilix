@@ -134,7 +134,7 @@ Liczba shardów to `shards` procesora albo `defaultShards` jego klasy. Pozostał
 - `shutdown-timeout` to czas, przez który zatrzymanie procesora i zamykanie aplikacji czekają na jego shardy,
 - `drain-timeout` to czas, przez który praca sharda może jeszcze działać po sygnale zatrzymania, np. żeby zapisać to, co przeczytał strumień, zanim zostanie anulowana; domyślnie połowa czasu na zatrzymanie.
 
-Klucz pod `coilix.processors`, który nie pasuje do żadnego procesora, jest logowany przy starcie jako ostrzeżenie.
+Nazwane wartości, czyli `assignment`, `on-completion` oraz `error-class`, `stage`, `name` i `after-retries` reguł błędów, są czytane bez względu na wielkość liter, a nazwa, której nie ma, zatrzymuje start z listą istniejących nazw. Klucz pod `coilix.processors`, który nie pasuje do żadnego procesora, jest logowany przy starcie jako ostrzeżenie.
 
 ## Restarty
 

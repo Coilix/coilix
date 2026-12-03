@@ -9,7 +9,7 @@ Wartości ze znanego zbioru są enumami, a nie tekstem: IDE podpowiada wartości
 ## Stan obecny
 
 - Zrobiony (ADR 0091): `@EnumOther` w configu i JSON, `EnumResolver.nameOf`/`valueOf`, otwarte enumy w modelach i API `keycloak-admin`, `HttpMethod` w `cors.allowed-methods`, `Acks`, `Compression`, `SaslMechanism`, `StoreType` w `kafka`, `JwsAlgorithm` w `keycloak`, demo (`ServiceTask`) i przewodniki.
-- Do zrobienia osobno: ustawienia `processing` (`assignment`, `on-completion`, decyzje, `after-retries`, `stage`, `error-class`) jako enumy configu zamiast tekstu parsowanego w `match`.
+- Zrobione osobno: ustawienia `processing` (`assignment`, `on-completion`, decyzje, `after-retries`, `stage`, `error-class`) jako enumy configu (`ShardAssignmentKind`, `CompletionAction`, `FailureDecisionKind`, `ErrorClass`, `FailureStage`) zamiast tekstu parsowanego w `match`.
 
 ## Kryteria akceptacji
 
