@@ -15,7 +15,7 @@ Aplikacja wystawia API GraphQL nad modułem HTTP. Typy GraphQL powstają z tego 
 ## Zakres (wstępny)
 
 1. Moduł GraphQL nad `json` z uchwytami `InputObject`, `OutputObject` i `ValueObject` (ADR 0072): interpretacja `Shape` z `common` (COILIX-00024) na typy Sangrii; skalary dla `@ValueType`, enumy dla `@Enumerated`, input object dla `EditOption`.
-2. Interfejsy: `TypeEncoding.Wrapped` jako `@oneOf` input object po stronie wejścia i `InterfaceType`/union po stronie wyjścia.
+2. Interfejsy: forma domyślna typu zamkniętego (obiekt z jednym polem nazwanym od przypadku, ADR 0093) jako `@oneOf` input object po stronie wejścia i `InterfaceType`/union po stronie wyjścia.
 3. Moduł integracyjny `web-graphql` (`web`, `sangria`, `circe`): endpoint `/graphql` (query i mutation przez POST), subskrypcje przez WebSocket (graphql-ws) albo SSE.
 4. Schemat składany z beanów dostarczających pola , kontekst GraphQL budowany z kontekstu żądania i `Principal`, a pola sprawdzane adnotacjami `@Public`/`@RolesAllowed`/`@Requires` z COILIX-00040.
 5. Mapowanie błędów na odpowiedź GraphQL, w tym naruszeń `Validator` z kodami z ADR 0013.

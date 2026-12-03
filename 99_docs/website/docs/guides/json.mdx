@@ -13,6 +13,11 @@ import Delivery from '!!raw-loader!@examples/scala/json/Delivery.scala';
 import ParcelChange from '!!raw-loader!@examples/scala/json/ParcelChange.scala';
 import ParcelApi from '!!raw-loader!@examples/scala/json/ParcelApi.scala';
 import ParcelTest from '!!raw-loader!@examples/test/json/ParcelTest.scala';
+import Shipment from '!!raw-loader!@examples/scala/json/Shipment.scala';
+import Notification from '!!raw-loader!@examples/scala/json/Notification.scala';
+import ParcelEvent from '!!raw-loader!@examples/scala/json/ParcelEvent.scala';
+import ParcelEventKind from '!!raw-loader!@examples/scala/json/ParcelEventKind.scala';
+import ShipmentTest from '!!raw-loader!@examples/test/json/ShipmentTest.scala';
 
 This page shows how to write types as JSON and read them back. The `json` module stands on [circe](https://circe.github.io/circe/): a type gets one handle, and the handle gives it the circe `Encoder` and `Decoder` it needs.
 
@@ -51,7 +56,7 @@ The handle works for the type and also for its `Option`, `List`, `Vector`, `Set`
 
 <CodeBlock language="scala" title="ParcelSize.scala">{ParcelSize}</CodeBlock>
 
-- A sealed trait, or an enum whose cases have parameters, is an object with one field named after the case. A case object is an empty object:
+- A sealed trait, or an enum whose cases have parameters, is an object with one field named after the case, or after its `@TypeName`. A case object is an empty object:
 
 <CodeBlock language="scala" title="Delivery.scala">{Delivery}</CodeBlock>
 
@@ -65,7 +70,44 @@ An `EditOption` field tells "keep the value" apart from "clear it": a missing fi
 
 ## Secrets
 
-A `Secret` field can be read, for example a password in a request, but a type with a `Secret` field cannot be written: `derives EncoderObject` or `derives JsonObject` stops the compilation. Keep a `DecoderObject` for the request and answer with a type without the secret.
+A `Secret` field can be read, for example a password in a request, but a type with a `Secret` field cannot be written: `derives EncoderObject` or `derives JsonObject` stops the compilation. Keep a `DecoderObject` for the request and answer with a type without the secret, or remove the field from the written form with a [shape](#change-the-shape).
+
+## Change the shape
+
+When the JSON differs from the fields, the companion gives the handle as a `given` made by `shaped`, with the changes described by `Shape` from `coilix-common`:
+
+<CodeBlock language="scala" title="Shipment.scala">{Shipment}</CodeBlock>
+
+| Step | Writing | Reading |
+|---|---|---|
+| `removeField(_.field)` | leaves the field out | gives the default value, `None` or `NoEdit` |
+| `removeField(_.field, readAs = value)` | leaves the field out | gives `value` |
+| `renameField(_.field, "name")` | writes the field as `name` | reads it from `name` |
+| `addField("name", value => ...)` | writes a field the type does not have, with the encoder of its value | ignores it |
+| `beforeEncode(value => ...)` | changes the value first | |
+| `afterDecode(value => ...)` | | changes the value last |
+
+The macro checks the description when it compiles:
+
+- a selector must choose a constructor field directly, such as `_.sentAt`, not `_.id.value`,
+- a field removed from a type that is also read needs a default value, an `Option` or `EditOption` type, or `readAs`,
+- no name may be written twice, for example a field renamed to the name of another field.
+
+The shape is written in the call to `shaped`, as calls on `Shape[A]`; a shape kept in a `val` cannot be read at compile time. `EncoderObject.shaped` and `DecoderObject.shaped` take the same description, and a removed field needs no encoder or decoder, so a shape can also remove a `Secret` from a written type.
+
+## Tell cases apart by a field
+
+Many REST clients expect the case of a sealed type in a field next to its fields. `@Discriminator("type")` on the trait writes `{"type":"email","address":"ann@example.com"}` instead of `{"email":{"address":"ann@example.com"}}`, and a case object as `{"type":"Silent"}`. A case is named after its class, or by `@TypeName`, whose `aliases` are also accepted when reading:
+
+<CodeBlock language="scala" title="Notification.scala">{Notification}</CodeBlock>
+
+When the code needs the kind of a case as a value, mark an abstract member of the trait with `@Discriminator` instead. Its type is a `String` or an enum without parameters, and the field is named after the member, or by the value of the annotation:
+
+<CodeBlock language="scala" title="ParcelEventKind.scala">{ParcelEventKind}</CodeBlock>
+
+<CodeBlock language="scala" title="ParcelEvent.scala">{ParcelEvent}</CodeBlock>
+
+The macro reads the value of each case from its type, so a case states it in the type: `val kind: ParcelEventKind.Scanned.type = ParcelEventKind.Scanned` for an enum, or `final val kind = "scanned"` for a `String`. An enum value is written and read by the names of the enum, with its `@EnumName`, aliases and `ignoreCase`. A value that a case does not show in its type, two cases with the same value or name, `@TypeName` next to a typed discriminator, and a case with a field of the same name as the discriminator stop the compilation.
 
 ## Bodies of HTTP endpoints
 
@@ -82,3 +124,5 @@ libraryDependencies += "dev.coilix" %% "coilix-web-circe" % "<version>"
 ## Test
 
 <CodeBlock language="scala" title="ParcelTest.scala">{ParcelTest}</CodeBlock>
+
+<CodeBlock language="scala" title="ShipmentTest.scala">{ShipmentTest}</CodeBlock>

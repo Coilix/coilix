@@ -13,6 +13,11 @@ import Delivery from '!!raw-loader!@examples/scala/json/Delivery.scala';
 import ParcelChange from '!!raw-loader!@examples/scala/json/ParcelChange.scala';
 import ParcelApi from '!!raw-loader!@examples/scala/json/ParcelApi.scala';
 import ParcelTest from '!!raw-loader!@examples/test/json/ParcelTest.scala';
+import Shipment from '!!raw-loader!@examples/scala/json/Shipment.scala';
+import Notification from '!!raw-loader!@examples/scala/json/Notification.scala';
+import ParcelEvent from '!!raw-loader!@examples/scala/json/ParcelEvent.scala';
+import ParcelEventKind from '!!raw-loader!@examples/scala/json/ParcelEventKind.scala';
+import ShipmentTest from '!!raw-loader!@examples/test/json/ShipmentTest.scala';
 
 Ta strona pokazuje, jak zapisać typy jako JSON i odczytać je z powrotem. Moduł `json` stoi na [circe](https://circe.github.io/circe/): typ dostaje jeden uchwyt, a uchwyt daje mu potrzebny `Encoder` i `Decoder` circe.
 
@@ -51,7 +56,7 @@ Uchwyt działa dla typu, a także dla jego `Option`, `List`, `Vector`, `Set`, `S
 
 <CodeBlock language="scala" title="ParcelSize.scala">{ParcelSize}</CodeBlock>
 
-- Sealed trait albo enum z parametrami w przypadkach to obiekt z jednym polem nazwanym jak przypadek. Case object to pusty obiekt:
+- Sealed trait albo enum z parametrami w przypadkach to obiekt z jednym polem nazwanym jak przypadek albo jego `@TypeName`. Case object to pusty obiekt:
 
 <CodeBlock language="scala" title="Delivery.scala">{Delivery}</CodeBlock>
 
@@ -65,7 +70,44 @@ Pole `EditOption` odróżnia „zostaw wartość” od „wyczyść”: brakują
 
 ## Sekrety
 
-Pole `Secret` można odczytać, np. hasło w żądaniu, ale typu z polem `Secret` nie da się zapisać: `derives EncoderObject` albo `derives JsonObject` zatrzymuje kompilację. Zostaw `DecoderObject` dla żądania i odpowiadaj typem bez sekretu.
+Pole `Secret` można odczytać, np. hasło w żądaniu, ale typu z polem `Secret` nie da się zapisać: `derives EncoderObject` albo `derives JsonObject` zatrzymuje kompilację. Zostaw `DecoderObject` dla żądania i odpowiadaj typem bez sekretu albo usuń pole z zapisu przez [kształt](#zmień-kształt).
+
+## Zmień kształt
+
+Gdy JSON różni się od pól, companion daje uchwyt jako `given` zrobiony przez `shaped`, ze zmianami opisanymi przez `Shape` z `coilix-common`:
+
+<CodeBlock language="scala" title="Shipment.scala">{Shipment}</CodeBlock>
+
+| Krok | Zapis | Odczyt |
+|---|---|---|
+| `removeField(_.field)` | pomija pole | daje wartość domyślną, `None` albo `NoEdit` |
+| `removeField(_.field, readAs = value)` | pomija pole | daje `value` |
+| `renameField(_.field, "name")` | zapisuje pole jako `name` | czyta je z `name` |
+| `addField("name", value => ...)` | zapisuje pole, którego typ nie ma, encoderem jego wartości | pomija je |
+| `beforeEncode(value => ...)` | najpierw zmienia wartość | |
+| `afterDecode(value => ...)` | | na końcu zmienia wartość |
+
+Makro sprawdza opis przy kompilacji:
+
+- selektor musi wskazywać pole konstruktora wprost, np. `_.sentAt`, a nie `_.id.value`,
+- pole usunięte z typu, który jest też czytany, potrzebuje wartości domyślnej, typu `Option` albo `EditOption` albo `readAs`,
+- żadna nazwa nie może być zapisana dwa razy, np. pole przemianowane na nazwę innego pola.
+
+Kształt pisze się w wywołaniu `shaped`, jako wywołania na `Shape[A]`; kształtu trzymanego w `val` nie da się odczytać przy kompilacji. `EncoderObject.shaped` i `DecoderObject.shaped` przyjmują ten sam opis, a usunięte pole nie potrzebuje encodera ani decodera, więc kształt może też usunąć `Secret` z zapisywanego typu.
+
+## Rozróżniaj przypadki polem
+
+Wielu klientów REST oczekuje przypadku typu zamkniętego w polu obok jego pól. `@Discriminator("type")` na traicie zapisuje `{"type":"email","address":"ann@example.com"}` zamiast `{"email":{"address":"ann@example.com"}}`, a obiekt przypadku jako `{"type":"Silent"}`. Przypadek ma nazwę swojej klasy albo z `@TypeName`, którego `aliases` też są przyjmowane przy odczycie:
+
+<CodeBlock language="scala" title="Notification.scala">{Notification}</CodeBlock>
+
+Gdy kod potrzebuje rodzaju przypadku jako wartości, oznacz `@Discriminator` abstrakcyjny członek traitu. Jego typ to `String` albo enum bez parametrów, a pole ma nazwę członka albo wartość adnotacji:
+
+<CodeBlock language="scala" title="ParcelEventKind.scala">{ParcelEventKind}</CodeBlock>
+
+<CodeBlock language="scala" title="ParcelEvent.scala">{ParcelEvent}</CodeBlock>
+
+Makro czyta wartość każdego przypadku z jego typu, więc przypadek podaje ją w typie: `val kind: ParcelEventKind.Scanned.type = ParcelEventKind.Scanned` dla enuma albo `final val kind = "scanned"` dla `String`. Wartość enuma zapisuje się i czyta nazwami enuma, z jego `@EnumName`, aliasami i `ignoreCase`. Wartość, której przypadek nie pokazuje w typie, dwa przypadki z tą samą wartością albo nazwą, `@TypeName` obok typowanego dyskryminatora i przypadek z polem o nazwie dyskryminatora zatrzymują kompilację.
 
 ## Ciała endpointów HTTP
 
@@ -82,3 +124,5 @@ libraryDependencies += "dev.coilix" %% "coilix-web-circe" % "<version>"
 ## Test
 
 <CodeBlock language="scala" title="ParcelTest.scala">{ParcelTest}</CodeBlock>
+
+<CodeBlock language="scala" title="ShipmentTest.scala">{ShipmentTest}</CodeBlock>

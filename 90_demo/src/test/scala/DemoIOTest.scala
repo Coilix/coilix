@@ -334,14 +334,40 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         assertEquals(cleared.body, """{"customer":null,"internal":null}""")
         assertEquals(
           card.body,
-          """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","system":"Brakes","notes":{"customer":null,"internal":null}}"""
+          """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","vehicleSystem":"Brakes","notes":{"customer":null,"internal":null},""" +
+            """"link":"/service-board/jobs/WVWZZZ1KZ6W000001%20brakes"}"""
         )
         assertEquals(
           own.body,
-          """{"vin":"TMBJJ7NE8J0000002","task":"wheel-alignment","system":null,"notes":{"customer":null,"internal":null}}"""
+          """{"vin":"TMBJJ7NE8J0000002","task":"wheel-alignment","vehicleSystem":null,"notes":{"customer":null,"internal":null},""" +
+            """"link":"/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment"}"""
         )
         assertEquals(invalid.status, Status.BadRequest)
         assert(invalid.body.contains("at .customer"), invalid.body)
+      }
+    }
+  }
+
+  coilixTest("records events of a job read from JSON whose discriminator fields name the cases") {
+    val job = "/service-board/jobs/WVWZZZ1KZ6W000001%20brakes/events"
+    bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
+      for {
+        ann      <- staffToken("staff-1", "ann", "mechanic")
+        ordered  <- client.post(job, """{"type":"parts-ordered","part":"brake pads"}""", ann)
+        paused   <- client.post(job, """{"type":"on-hold","cause":{"kind":"waiting-for-parts","part":"pads"}}""", ann)
+        approval <- client.post(job, """{"type":"paused","cause":{"kind":"approval"}}""", ann)
+        resumed  <- client.post(job, """{"type":"resumed"}""", ann)
+        unknown  <- client.post(job, """{"type":"teleported"}""", ann)
+      } yield {
+        assertEquals(ordered.body, """{"customer":null,"internal":"PartsOrdered: brake pads"}""")
+        assertEquals((paused.status, approval.status), (Status.Ok, Status.Ok))
+        assertEquals(
+          resumed.body,
+          """{"customer":null,"internal":"PartsOrdered: brake pads; Paused: waiting for pads; """ +
+            """Paused: waiting for the customer; Resumed"}"""
+        )
+        assertEquals(unknown.status, Status.BadRequest)
+        assert(unknown.body.contains("parts-ordered"), unknown.body)
       }
     }
   }

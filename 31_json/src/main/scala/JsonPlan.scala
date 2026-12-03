@@ -1,5 +1,6 @@
 package dev.coilix.json
 
+import dev.coilix.common.shape.ShapeDescription
 import scala.quoted.Type
 
 /**
@@ -35,11 +36,14 @@ private[json] enum JsonPlan {
   /** An [[dev.coilix.common.edit.EditOption]] of `inner`. */
   case Edit(tpe: Type[?], inner: JsonPlan)
 
-  /** A case class written as an object of its fields, in order. */
-  case Record(tpe: Type[?], fields: List[(String, JsonPlan)])
+  /** A case class written as an object of its fields, in order, changed by `shape`. */
+  case Record(tpe: Type[?], fields: List[(String, JsonPlan)], shape: ShapeDescription = ShapeDescription())
 
-  /** A sealed type written as an object with one field named after its case. */
-  case Choice(tpe: Type[?], cases: List[(String, JsonPlan)])
+  /** A field that the shape of its case class removes, which is neither written nor read. */
+  case Omitted(tpe: Type[?])
+
+  /** A sealed type whose cases are told apart by `encoding`. */
+  case Choice(tpe: Type[?], cases: List[JsonCase], encoding: ChoiceEncoding)
 
   /** A case object or a case of an enum without parameters, inside a [[Choice]]. */
   case Singleton(tpe: Type[?])

@@ -1,5 +1,6 @@
 package dev.coilix.json
 
+import dev.coilix.common.shape.Shape
 import io.circe.Encoder
 import io.circe.Json
 
@@ -29,6 +30,19 @@ object EncoderObject {
 
   /** Derives the handle of `A` from its fields or cases at compile time; it is what `derives EncoderObject` calls. */
   inline def derived[A]: EncoderObject[A] = ${ JsonMacro.encoderObject[A] }
+
+  /**
+   * Derives the handle of `A` with the changes of `shape`, checked at compile time; a companion gives it as a `given`:
+   *
+   * ```scala
+   * object Vehicle {
+   *   given EncoderObject[Vehicle] = EncoderObject.shaped(Shape[Vehicle].removeField(_.internalId).renameField(_.registeredAt, "since"))
+   * }
+   * ```
+   *
+   * The shape is written in the call, as calls on `Shape[A]`, because the macro reads it as it is written.
+   */
+  inline def shaped[A](inline shape: Shape[A]): EncoderObject[A] = ${ JsonMacro.shapedEncoderObject[A]('shape) }
 
   /** A handle that writes with `encoder`, created on its first use so that a type can refer to itself. */
   def instance[A](encoder: => Encoder[A]): EncoderObject[A] =

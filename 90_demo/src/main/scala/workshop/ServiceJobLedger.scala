@@ -36,6 +36,16 @@ case class ServiceJobLedger(jobs: Ref[IO, List[String]], notes: Ref[IO, Map[Stri
   def editNotes(job: String, change: JobNotesChange): IO[Either[ServiceJobError, JobNotes]] =
     opened(job).flatMap(_.traverse(_ => notes.modify(written => edited(written, job, change))))
 
+  /** Writes `event` to the internal note of an open job and returns the notes after it, or tells the job is not open. */
+  def record(job: String, event: JobEvent): IO[Either[ServiceJobError, JobNotes]] =
+    opened(job).flatMap(_.traverse(_ => notes.modify(written => recorded(written, job, event))))
+
+  private def recorded(written: Map[String, JobNotes], job: String, event: JobEvent): (Map[String, JobNotes], JobNotes) = {
+    val current = notesOf(written, job)
+    val updated = current.copy(internal = Some(current.internal.fold(event.line)(note => s"$note; ${event.line}")))
+    (written.updated(job, updated), updated)
+  }
+
   private def opened(job: String): IO[Either[ServiceJobError, String]] =
     jobs.get.map(open => Either.cond(open.contains(job), job, ServiceJobError.Unknown(job)))
 

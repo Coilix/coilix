@@ -53,6 +53,12 @@ trait ServiceBoardApi derives HttpEndpoints {
   @ErrorConverter[ServiceJobErrors]
   def editNotes(@Path job: String, @Body change: JobNotesChange): EitherIO[ServiceJobError, Response[JobNotes]]
 
+  /** Writes an event of an open job, read from JSON whose field `type` names it, and answers the notes after it. */
+  @Post("/jobs/{job}/events")
+  @Requires(ServiceJobs.Read)
+  @ErrorConverter[ServiceJobErrors]
+  def recordEvent(@Path job: String, @Body event: JobEvent): EitherIO[ServiceJobError, Response[JobNotes]]
+
   /** The opening hours of the workshop. */
   @Get("/hours")
   @Public
