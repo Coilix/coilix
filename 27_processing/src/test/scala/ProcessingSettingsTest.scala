@@ -1,6 +1,7 @@
 package dev.coilix.processing
 
 import com.typesafe.config.ConfigFactory
+import dev.coilix.config.ConfigurationException
 import dev.coilix.config.Environment
 import dev.coilix.config.TypesafeConfigTree
 import munit.FunSuite
@@ -93,19 +94,21 @@ final class ProcessingSettingsTest extends FunSuite {
       rejected("coilix.processors.ticker { assignment = pinned, pinned-replica = 2 }", replicas = 2).take(36),
       "Processor ticker is pinned to replic"
     )
-    assert(rejected("coilix.processors.ticker.on-completion = later").contains("unknown on-completion 'later'"))
     assert(rejected("coilix.processors.ticker.drain-timeout = -2s").endsWith("it must be positive"))
   }
 
-  test("returns an unknown assignment as a setup error") {
+  test("reads names of enums in any case and rejects unknown ones") {
+    val resolved = settingsOf(
+      "coilix.processors.ticker.assignment = Range\ncoilix.processors.ticker.on-completion = RESTART"
+    ).of(TestProcessor.Ticker).resolve("ticker", 1, ProcessorSettings.defaultSlots, 1)
     assertEquals(
-      settingsOf("coilix.processors.ticker.assignment = random").of(TestProcessor.Ticker).resolve(
-        "ticker",
-        1,
-        ProcessorSettings.defaultSlots,
-        1
-      ),
-      Left(ProcessingSetupError.UnknownAssignment("random"))
+      resolved.map(settings => (settings.assignment.name, settings.policy.completion)),
+      Right(
+        ("range", CompletionPolicy.Restart(1.second))
+      )
     )
+    val unknown  =
+      intercept[ConfigurationException](settingsOf("coilix.processors.ticker.assignment = random").of(TestProcessor.Ticker))
+    assert(unknown.getMessage.contains("round-robin, range, all, pinned"), unknown.getMessage)
   }
 }

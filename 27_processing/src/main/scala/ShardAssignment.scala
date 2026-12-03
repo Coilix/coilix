@@ -35,18 +35,12 @@ object ShardAssignment {
   /** Every shard runs on one replica. With one shard, the processor runs once in the whole application. */
   def pinned(replica: Int): ShardAssignment = PinnedAssignment(replica)
 
-  /**
-   * The assignment with the name from the configuration: `round-robin`, `range`, `all` or `pinned`.
-   *
-   * @return
-   *   the assignment, or [[dev.coilix.processing.ProcessingSetupError.UnknownAssignment]] when the name is unknown
-   */
-  def named(name: String, pinnedReplica: Int): Either[ProcessingSetupError, ShardAssignment] =
-    name match {
-      case "round-robin" => Right(roundRobin)
-      case "range"       => Right(range)
-      case "all"         => Right(all)
-      case "pinned"      => Right(pinned(pinnedReplica))
-      case other         => Left(ProcessingSetupError.UnknownAssignment(other))
+  /** The assignment of `kind`, pinned to `pinnedReplica` for [[dev.coilix.processing.ShardAssignmentKind.Pinned]]. */
+  def of(kind: ShardAssignmentKind, pinnedReplica: Int): ShardAssignment =
+    kind match {
+      case ShardAssignmentKind.RoundRobin => roundRobin
+      case ShardAssignmentKind.Range      => range
+      case ShardAssignmentKind.All        => all
+      case ShardAssignmentKind.Pinned     => pinned(pinnedReplica)
     }
 }

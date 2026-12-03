@@ -49,11 +49,10 @@ final class ShardingTest extends FunSuite {
     assertEquals(ShardAssignment.all.replicasOf(1, 2, 3), List(0, 1, 2))
   }
 
-  test("reads assignments by name and rejects unknown ones") {
+  test("gives the assignment of each kind") {
     assertEquals(
-      List("round-robin", "range", "all", "pinned").map(ShardAssignment.named(_, 0).map(_.name)),
-      List("round-robin", "range", "all", "pinned").map(Right(_))
+      ShardAssignmentKind.values.toList.map(ShardAssignment.of(_, 0).name),
+      List("round-robin", "range", "all", "pinned")
     )
-    assertEquals(ShardAssignment.named("random", 0).left.map(_.exception.getClass), Left(classOf[ConfigurationException]))
   }
 }

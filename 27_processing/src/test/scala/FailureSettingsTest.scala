@@ -1,6 +1,7 @@
 package dev.coilix.processing
 
 import com.typesafe.config.ConfigFactory
+import dev.coilix.config.ConfigurationException
 import dev.coilix.config.Environment
 import dev.coilix.config.TypesafeConfigTree
 import dev.coilix.processing.FailureDecision.*
@@ -62,17 +63,16 @@ final class FailureSettingsTest extends FunSuite {
     assertEquals(handling.rules, code.rules)
   }
 
-  test("reports every unknown exception, error class, stage and decision") {
+  test("reports every unknown exception, a stage without rules and a retry after retries") {
     val problems = failuresOf(
       """coilix.processors.booking.failures {
         |  rules = [
         |    { on: com.example.MissingException, decision: { name: skip } },
         |    { on: java.lang.String, decision: { name: skip } },
-        |    { error-class: flaky, decision: { name: skip } },
-        |    { stage: send, decision: { name: skip } },
+        |    { stage: prepare, decision: { name: skip } },
         |    { decision: { name: retry, after-retries: retry } }
         |  ]
-        |  otherwise = { name: ignore }
+        |  otherwise = { name: Dead-Letter }
         |}""".stripMargin
     ).applyTo(code, loader).left.getOrElse(Nil)
     assertEquals(
@@ -80,11 +80,17 @@ final class FailureSettingsTest extends FunSuite {
       List(
         "rule 1 no exception class com.example.MissingException",
         "rule 2 java.lang.String is not an exception class",
-        "rule 3 has unknown error-class 'flaky', expected transient, permanent or unclassified",
-        "rule 4 has unknown stage 'send', expected process, state, emit, tick or acknowledge",
-        "rule 5 has unknown after-retries 'retry', expected restart, stop, skip, dead-letter or pause",
-        "otherwise has unknown decision 'ignore', expected restart, stop, skip, dead-letter, pause or retry"
+        "rule 3 has stage prepare, where no rule applies; expected process, state, emit, tick or acknowledge",
+        "rule 4 has after-retries retry, expected restart, stop, skip, dead-letter or pause"
       )
     )
+  }
+
+  test("rejects unknown names of error classes, stages and decisions with the known ones") {
+    def rejected(rule: String): String =
+      intercept[ConfigurationException](failuresOf(s"coilix.processors.booking.failures.rules = [$rule]")).getMessage
+    assert(rejected("{ error-class: flaky, decision: { name: skip } }").contains("transient, permanent, unclassified"))
+    assert(rejected("{ stage: send, decision: { name: skip } }").contains("prepare, process, state, emit, tick, acknowledge"))
+    assert(rejected("{ decision: { name: ignore } }").contains("restart, stop, skip, dead-letter, pause, retry"))
   }
 }

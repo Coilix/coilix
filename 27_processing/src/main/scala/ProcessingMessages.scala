@@ -26,12 +26,6 @@ object ProcessingMessages extends MessageCatalog("coilix.processing") {
       _.problems.mkString("; ")
     )
 
-  /** The message of [[dev.coilix.processing.ProcessingSetupError.UnknownAssignment]]. */
-  val unknownAssignment: MessageTemplate[ProcessingSetupError.UnknownAssignment] =
-    MessageTemplate[ProcessingSetupError.UnknownAssignment](
-      "Unknown shard assignment '%s', expected round-robin, range, all or pinned"
-    )(_.name)
-
   /** The message of [[dev.coilix.processing.ProcessingSetupError.DuplicateIdentifier]]. */
   val duplicateIdentifier: MessageTemplate[ProcessingSetupError.DuplicateIdentifier] =
     MessageTemplate[ProcessingSetupError.DuplicateIdentifier]("Processors %s have the same identifier %s")(

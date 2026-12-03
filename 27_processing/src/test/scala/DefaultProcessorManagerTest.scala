@@ -316,7 +316,7 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
       }
   }
 
-  test("fails at startup when the configured failure handling names an unknown exception") {
+  test("fails at startup when the configured failure handling names an unknown decision") {
     val setup = CoilixTestSetup
       .forPackages("dev.coilix.processing.poison")
       .addBean(Journal())
@@ -325,8 +325,8 @@ final class DefaultProcessorManagerTest extends CatsEffectSuite with CoilixConte
         "coilix.processors.booking.failures.poison.after"         -> "2",
         "coilix.processors.booking.failures.poison.decision.name" -> "panic"
       )
-    startupFailure[InvalidProcessorException](setup).map { error =>
-      assert(messages(error).exists(_.contains("poison has unknown decision 'panic'")), messages(error))
+    startupFailure[BeanCreationException](setup).map { error =>
+      assert(messages(error).exists(_.contains("Unknown dev.coilix.processing.FailureDecisionKind 'panic'")), messages(error))
     }
   }
 

@@ -23,29 +23,32 @@ import scala.concurrent.duration.FiniteDuration
  *   the duration of `pause`, also after the retries
  */
 case class FailureDecisionSettings(
-  name:         String,
-  attempts:     Int            = 3,
-  backoff:      Backoff        = Backoff(),
-  afterRetries: String         = "restart",
-  pause:        FiniteDuration = 1.minute
+  name:         FailureDecisionKind,
+  attempts:     Int                 = 3,
+  backoff:      Backoff             = Backoff(),
+  afterRetries: FailureDecisionKind = FailureDecisionKind.Restart,
+  pause:        FiniteDuration      = 1.minute
 ) {
 
-  /** The decision, or the problem with an unknown name. */
+  /** The decision, or the problem with `after-retries = retry`. */
   def decision: Either[String, FailureDecision] =
-    if (name == "retry") afterRetry.map(FailureDecision.Retry(backoff, attempts, _)) else simple(name)
+    name match {
+      case FailureDecisionKind.Retry => afterRetry.map(FailureDecision.Retry(backoff, attempts, _))
+      case other                     => Right(simple(other))
+    }
 
   private def afterRetry: Either[String, FailureDecision] =
-    simple(afterRetries).left.map(_ =>
-      s"has unknown after-retries '$afterRetries', expected restart, stop, skip, dead-letter or pause"
-    )
+    afterRetries match {
+      case FailureDecisionKind.Retry => Left("has after-retries retry, expected restart, stop, skip, dead-letter or pause")
+      case other                     => Right(simple(other))
+    }
 
-  private def simple(named: String): Either[String, FailureDecision] =
-    named match {
-      case "restart"     => Right(FailureDecision.Restart)
-      case "stop"        => Right(FailureDecision.Stop)
-      case "skip"        => Right(FailureDecision.Skip)
-      case "dead-letter" => Right(FailureDecision.DeadLetter)
-      case "pause"       => Right(FailureDecision.Pause(pause))
-      case other         => Left(s"has unknown decision '$other', expected restart, stop, skip, dead-letter, pause or retry")
+  private def simple(kind: FailureDecisionKind): FailureDecision =
+    kind match {
+      case FailureDecisionKind.Restart                           => FailureDecision.Restart
+      case FailureDecisionKind.Stop                              => FailureDecision.Stop
+      case FailureDecisionKind.Skip                              => FailureDecision.Skip
+      case FailureDecisionKind.DeadLetter                        => FailureDecision.DeadLetter
+      case FailureDecisionKind.Pause | FailureDecisionKind.Retry => FailureDecision.Pause(pause)
     }
 }
