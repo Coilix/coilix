@@ -4,6 +4,7 @@ import dev.coilix.annotation.EnumOther
 import dev.coilix.annotation.Enumerated
 import dev.coilix.annotation.ValueType
 import dev.coilix.common.edit.EditOption
+import dev.coilix.common.shape.ShapeDescription
 import dev.coilix.config.valuetype.Secret
 import io.circe.Decoder
 import io.circe.Encoder
@@ -18,20 +19,23 @@ import scala.quoted.Type
  */
 private[json] object JsonPlanner {
 
-  /** The plan of the type `A` that a handle is derived for. */
-  def root[A: Type](direction: JsonDirection)(using quotes: Quotes): JsonPlan = {
+  /** The plan of the type `A` that a handle is derived for, changed by `shape`. */
+  def root[A: Type](direction: JsonDirection, shape: ShapeDescription = ShapeDescription())(using quotes: Quotes): JsonPlan = {
     import quotes.reflect.*
     val tpe = TypeRepr.of[A]
-    rootOf(tpe, direction, tpe.typeSymbol.name)
+    rootOf(tpe, direction, tpe.typeSymbol.name, shape)
   }
 
-  private def rootOf(using quotes: Quotes)(tpe: quotes.reflect.TypeRepr, direction: JsonDirection, path: String): JsonPlan = {
+  private def rootOf(using
+    quotes: Quotes
+  )(tpe: quotes.reflect.TypeRepr, direction: JsonDirection, path: String, shape: ShapeDescription): JsonPlan = {
     import quotes.reflect.*
     checkSecret(tpe, direction, path)
     valueOf(tpe, tpe, direction, path)
       .orElse(namedOf(tpe))
-      .orElse(recordOf(tpe, tpe, direction, path))
-      .orElse(choiceOf(tpe, direction, path))
+      .map(unshaped(_, shape, path))
+      .orElse(recordOf(tpe, tpe, direction, path, shape))
+      .orElse(choiceOf(tpe, direction, path).map(sealedUnshaped(_, shape, path)))
       .getOrElse(
         report.errorAndAbort(
           s"${tpe.show} cannot derive a JSON handle: it must be a case class, a sealed trait, an enum or a @ValueType"
@@ -134,16 +138,90 @@ private[json] object JsonPlanner {
     root:      quotes.reflect.TypeRepr,
     tpe:       quotes.reflect.TypeRepr,
     direction: JsonDirection,
-    path:      String
+    path:      String,
+    shape:     ShapeDescription = ShapeDescription()
   ): Option[JsonPlan] = {
     import quotes.reflect.*
     val symbol = tpe.typeSymbol
-    Option.when(symbol.isClassDef && symbol.flags.is(Flags.Case) && !symbol.flags.is(Flags.Module))(
-      JsonPlan.Record(
-        tpe.asType,
-        symbol.caseFields.map(field => field.name -> planOf(root, tpe.memberType(field), direction, s"$path.${field.name}"))
+    Option.when(symbol.isClassDef && symbol.flags.is(Flags.Case) && !symbol.flags.is(Flags.Module)) {
+      val fields = symbol.caseFields.map(field => field.name -> fieldPlan(root, tpe, field, direction, path, shape))
+      checkRecord(tpe, fields, direction, path, shape)
+      JsonPlan.Record(tpe.asType, fields, shape)
+    }
+  }
+
+  private def fieldPlan(using
+    quotes:    Quotes
+  )(
+    root:      quotes.reflect.TypeRepr,
+    owner:     quotes.reflect.TypeRepr,
+    field:     quotes.reflect.Symbol,
+    direction: JsonDirection,
+    path:      String,
+    shape:     ShapeDescription
+  ): JsonPlan = {
+    val tpe = owner.memberType(field)
+    if (shape.removal(field.name).isDefined) JsonPlan.Omitted(tpe.asType) else planOf(root, tpe, direction, s"$path.${field.name}")
+  }
+
+  private def checkRecord(using
+    quotes:    Quotes
+  )(
+    tpe:       quotes.reflect.TypeRepr,
+    fields:    List[(String, JsonPlan)],
+    direction: JsonDirection,
+    path:      String,
+    shape:     ShapeDescription
+  ): Unit = {
+    import quotes.reflect.*
+    val written  = fields.filterNot(field => shape.removal(field._1).isDefined).map(field => shape.writtenName(field._1)) ++
+      shape.added.map(_.name)
+    val repeated = written.diff(written.distinct).distinct
+    if (repeated.nonEmpty) report.errorAndAbort(s"$path would write the field ${repeated.mkString(", ")} more than once")
+    if (direction == JsonDirection.Decoding)
+      fields.zipWithIndex.foreach((field, index) => checkReadable(tpe, field, index, path, shape))
+  }
+
+  private def checkReadable(using
+    quotes: Quotes
+  )(tpe: quotes.reflect.TypeRepr, field: (String, JsonPlan), index: Int, path: String, shape: ShapeDescription): Unit = {
+    import quotes.reflect.*
+    val (name, plan) = field
+    val filled       = shape.removal(name).forall(_.readAs.isDefined) || isEmptiable(plan) || hasDefault(tpe, index)
+    if (!filled) {
+      report.errorAndAbort(
+        s"$path.$name is removed from the JSON of a type that is also read, so reading cannot fill it: give the field a " +
+          s"default value, make it an Option or an EditOption, or write removeField(_.$name, readAs = ...)"
       )
-    )
+    }
+  }
+
+  private def isEmptiable(using quotes: Quotes)(plan: JsonPlan): Boolean =
+    plan.tpe match {
+      case '[Option[?]]     => true
+      case '[EditOption[?]] => true
+      case _                => false
+    }
+
+  private def hasDefault(using quotes: Quotes)(tpe: quotes.reflect.TypeRepr, index: Int): Boolean =
+    tpe.typeSymbol.companionModule.declaredMethod(s"$$lessinit$$greater$$default$$${index + 1}").nonEmpty
+
+  private def unshaped(using quotes: Quotes)(plan: JsonPlan, shape: ShapeDescription, path: String): JsonPlan = {
+    import quotes.reflect.*
+    if (shape.changesFields) {
+      report.errorAndAbort(s"$path is written as a single value: a shape applies to case classes")
+    }
+    plan
+  }
+
+  private def sealedUnshaped(using quotes: Quotes)(plan: JsonPlan, shape: ShapeDescription, path: String): JsonPlan = {
+    import quotes.reflect.*
+    if (shape.changesFields) {
+      report.errorAndAbort(
+        s"$path is a sealed type: a shape applies to case classes, and @Discriminator and @TypeName name the cases"
+      )
+    }
+    plan
   }
 
   private def choiceOf(using
@@ -157,7 +235,12 @@ private[json] object JsonPlanner {
     val symbol = tpe.typeSymbol
     val closed = symbol.flags.is(Flags.Sealed) || symbol.flags.is(Flags.Enum)
     Option.when(closed && symbol.children.nonEmpty)(
-      JsonPlan.Choice(tpe.asType, symbol.children.map(child => caseOf(tpe, child, direction, path)))
+      ChoicePlanner.choice(
+        tpe,
+        symbol.children.map(child => child -> caseOf(tpe, child, direction, path)),
+        path,
+        key => planOf(tpe, key, direction, s"$path.discriminator")
+      )
     )
   }
 
@@ -168,12 +251,11 @@ private[json] object JsonPlanner {
     child:     quotes.reflect.Symbol,
     direction: JsonDirection,
     path:      String
-  ): (String, JsonPlan) = {
+  ): JsonPlan = {
     import quotes.reflect.*
-    val name = child.name.stripSuffix("$")
-    if (!child.isClassDef) name -> JsonPlan.Singleton(child.termRef.asType)
-    else if (child.flags.is(Flags.Module)) name -> JsonPlan.Singleton(child.companionModule.termRef.asType)
-    else name                                   -> caseRecord(root, child.typeRef, direction, s"$path.$name")
+    if (!child.isClassDef) JsonPlan.Singleton(child.termRef.asType)
+    else if (child.flags.is(Flags.Module)) JsonPlan.Singleton(child.companionModule.termRef.asType)
+    else caseRecord(root, child.typeRef, direction, s"$path.${child.name}")
   }
 
   private def caseRecord(using

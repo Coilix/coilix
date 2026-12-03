@@ -102,6 +102,39 @@ object JsonCodecs {
   def wrapped(name: String, json: Json): Json =
     Json.obj(name -> json)
 
+  /** The object `json` with the field `field` naming its case by `key` first, which is how a discriminated case is written. */
+  def discriminated(field: String, key: Json, json: Json): Json =
+    json.mapObject(fields => (field -> key) +: fields)
+
+  /**
+   * Reads a case of the sealed type `name` from an object whose field `field` names the case: `key` reads the field, and the
+   * case with an equal key reads the object; `show` writes the keys in the message about an unknown case.
+   */
+  def discriminatedDecoder[T, K](
+    name:  String,
+    field: String,
+    key:   Decoder[K],
+    cases: List[(K, Decoder[T])],
+    show:  K => String
+  ): Decoder[T] =
+    Decoder.instance(cursor =>
+      key
+        .tryDecode(cursor.downField(field))
+        .flatMap(found => cases.find(_._1 == found).toRight(unknownDiscriminator(name, field, cases.map(c => show(c._1)), cursor)))
+        .flatMap(_._2(cursor))
+    )
+
+  /** Writes with `base` after the changes of `before`, adding the fields of `added` computed from the changed value. */
+  def shapedEncoder[T](base: Encoder[T], before: List[T => T], added: List[(String, T => Json)]): Encoder[T] =
+    Encoder.instance { value =>
+      val changed = before.foldLeft(value)((current, change) => change(current))
+      base(changed).mapObject(fields => added.foldLeft(fields)((current, field) => current.add(field._1, field._2(changed))))
+    }
+
+  /** Reads with `base` and applies the changes of `after`. */
+  def shapedDecoder[T](base: Decoder[T], after: List[T => T]): Decoder[T] =
+    base.map(value => after.foldLeft(value)((current, change) => change(current)))
+
   /** Writes a case object as an empty object. */
   def emptyEncoder[T]: Encoder[T] =
     Encoder.instance(_ => Json.obj())
@@ -143,6 +176,14 @@ object JsonCodecs {
       s"$name must be an object with one field named after its case: ${cases.map(_._1).mkString(", ")}",
       cursor.history
     )
+
+  private def unknownDiscriminator[T](
+    name:   String,
+    field:  String,
+    names:  List[String],
+    cursor: HCursor
+  ): DecodingFailure =
+    DecodingFailure(s"$name must have the field $field naming its case: ${names.mkString(", ")}", cursor.history)
 
   private def notObject(cursor: HCursor): DecodingFailure =
     DecodingFailure(s"Expected an object, but got ${cursor.value.name.toLowerCase(Locale.ROOT)}", cursor.history)

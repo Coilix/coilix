@@ -51,11 +51,11 @@ object Vehicle extends JsonObject[Vehicle] {
 - `removeField(_.f)`, `renameField(_.f, "nazwa")`, `addField("nazwa", stała albo A => V)`, `beforeEncode(A => A)`, `afterDecode(A => A)`.
 - Pola wskazuje się selektorem `_.field` sprawdzanym makrem; string tylko dla pól, których klasa nie ma.
 - Symetria: gdy uchwyt dekoduje, a pole usunięto albo przemianowano przy kodowaniu, makro wymaga wartości domyślnej, `Option`/`EditOption` albo uzupełnienia. Inaczej błąd kompilacji.
-- `Shape` leży w `common` (bez zależności), bo czytają go `json` i moduł GraphQL, które nie mogą zależeć od siebie.
+- `Shape` leży w `common` (bez zależności), bo czytają go `json` i moduł GraphQL, które nie mogą zależeć od siebie. `ShapeReader` w `common` czyta opis w czasie kompilacji dla makr obu modułów (ADR 0093).
 
 ### 4. Sealed traity
 
-`TypeEncoding.Wrapped` (domyślnie, `{"Electric": {...}}`, odpowiada `@oneOf` w GraphQL) i `TypeEncoding.Discriminator("type")` dla klientów REST.
+`TypeEncoding.Wrapped` (domyślnie, `{"Electric": {...}}`, odpowiada `@oneOf` w GraphQL) i `TypeEncoding.Discriminator("type")` dla klientów REST. Zrobione inaczej (ADR 0093): `@Discriminator("type")` na traicie albo na członku typu `String`/enum, nazwy przypadków przez `@TypeName`.
 
 ### 5. Most do HTTP (`web-circe`)
 
@@ -65,14 +65,14 @@ object Vehicle extends JsonObject[Vehicle] {
 
 | Moduł | Poziom | Zawartość |
 |---|---|---|
-| `common` | rdzeń | `Shape`, makro selektora pól, `TypeEncoding` |
+| `common` | rdzeń | `Shape`, makro selektora pól (`ShapeReader`) |
 | `json` | funkcja | uchwyty `EncoderObject`, `DecoderObject`, `JsonObject` na circe, kodeki typów rdzenia |
 | `web-circe` | integracja (`web`, `json`) | most do HTTP |
 
 ## Kroki (osobne PR-y)
 
 1. Uchwyty `EncoderObject`/`DecoderObject`/`JsonObject` przez `derives`, kodeki typów rdzenia z pkt 2 i most `web-circe` (krok 2 COILIX-00023). Zrobione (ADR 0075); sealed traity w formie `Wrapped` już w tym kroku.
-2. `Shape` z companionem `extends <Uchwyt>[A]` i sprawdzaniem symetrii, sealed traity w obu strategiach.
+2. `Shape` ze sprawdzaniem symetrii, sealed traity w obu strategiach. Zrobione (ADR 0093): uchwyt z kształtem to `given` z `JsonObject.shaped(Shape[A]...)` (makro czyta opis w czasie kompilacji), a nie companion `extends <Uchwyt>[A]`; dyskryminator przez `@Discriminator` na traicie albo na członku `String`/enum i `@TypeName`. Kształt pól przypadków typu zamkniętego poza zakresem.
 
 ## Kryteria akceptacji
 

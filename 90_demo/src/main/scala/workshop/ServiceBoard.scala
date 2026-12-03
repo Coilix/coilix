@@ -39,5 +39,8 @@ case class ServiceBoard(ledger: ServiceJobLedger, translator: Translator) extend
   override def editNotes(job: String, change: JobNotesChange): EitherIO[ServiceJobError, Response[JobNotes]] =
     EitherT(ledger.editNotes(job, change)).map(Response.ok(_))
 
+  override def recordEvent(job: String, event: JobEvent): EitherIO[ServiceJobError, Response[JobNotes]] =
+    EitherT(ledger.record(job, event)).map(Response.ok(_))
+
   override def openingHours(): IO[String] = IO.pure("Mon-Fri 7:00-18:00")
 }

@@ -1,5 +1,10 @@
 package dev.coilix.json
 
+import dev.coilix.common.edit.EditOption
+import dev.coilix.common.shape.AddedField
+import dev.coilix.common.shape.Shape
+import dev.coilix.common.shape.ShapeDescription
+import dev.coilix.common.shape.ShapeReader
 import io.circe.ACursor
 import io.circe.Decoder
 import io.circe.DecodingFailure
@@ -20,25 +25,43 @@ import scala.reflect.TypeTest
  */
 private[json] object JsonMacro {
 
-  def encoderObject[A: Type](using Quotes): Expr[EncoderObject[A]] = {
-    val plan = JsonPlanner.root[A](JsonDirection.Encoding)
+  def encoderObject[A: Type](using Quotes): Expr[EncoderObject[A]] =
+    encoderWith[A](ShapeDescription())
+
+  def shapedEncoderObject[A: Type](shape: Expr[Shape[A]])(using Quotes): Expr[EncoderObject[A]] =
+    encoderWith[A](ShapeReader.read(shape))
+
+  def decoderObject[A: Type](using Quotes): Expr[DecoderObject[A]] =
+    decoderWith[A](ShapeDescription())
+
+  def shapedDecoderObject[A: Type](shape: Expr[Shape[A]])(using Quotes): Expr[DecoderObject[A]] =
+    decoderWith[A](ShapeReader.read(shape))
+
+  def jsonObject[A: Type](using Quotes): Expr[JsonObject[A]] =
+    jsonWith[A](ShapeDescription())
+
+  def shapedJsonObject[A: Type](shape: Expr[Shape[A]])(using Quotes): Expr[JsonObject[A]] =
+    jsonWith[A](ShapeReader.read(shape))
+
+  private def encoderWith[A: Type](shape: ShapeDescription)(using Quotes): Expr[EncoderObject[A]] = {
+    val plan = JsonPlanner.root[A](JsonDirection.Encoding, shape)
     '{
       lazy val self: EncoderObject[A] = EncoderObject.instance[A](${ encoderOf[A](plan, 'self) })
       self
     }
   }
 
-  def decoderObject[A: Type](using Quotes): Expr[DecoderObject[A]] = {
-    val plan = JsonPlanner.root[A](JsonDirection.Decoding)
+  private def decoderWith[A: Type](shape: ShapeDescription)(using Quotes): Expr[DecoderObject[A]] = {
+    val plan = JsonPlanner.root[A](JsonDirection.Decoding, shape)
     '{
       lazy val self: DecoderObject[A] = DecoderObject.instance[A](${ decoderOf[A](plan, 'self) })
       self
     }
   }
 
-  def jsonObject[A: Type](using Quotes): Expr[JsonObject[A]] = {
-    val writing = JsonPlanner.root[A](JsonDirection.Encoding)
-    val reading = JsonPlanner.root[A](JsonDirection.Decoding)
+  private def jsonWith[A: Type](shape: ShapeDescription)(using Quotes): Expr[JsonObject[A]] = {
+    val writing = JsonPlanner.root[A](JsonDirection.Encoding, shape)
+    val reading = JsonPlanner.root[A](JsonDirection.Decoding, shape)
     '{
       lazy val self: JsonObject[A] = JsonObject.instance[A](${ encoderOf[A](writing, 'self) }, ${ decoderOf[A](reading, 'self) })
       self
@@ -55,8 +78,9 @@ private[json] object JsonMacro {
       case JsonPlan.Many(_, inner)             => wrappedEncoder[T](inner, self)
       case JsonPlan.Keyed(_, inner)            => wrappedEncoder[T](inner, self)
       case JsonPlan.Edit(_, inner)             => wrappedEncoder[T](inner, self)
-      case JsonPlan.Record(_, fields)          => recordEncoder[T](fields, self)
-      case JsonPlan.Choice(_, cases)           => choiceEncoder[T](cases, self)
+      case JsonPlan.Record(_, fields, shape)   => shapedEncoder[T](recordEncoder[T](fields, shape, self), shape)
+      case JsonPlan.Omitted(_)                 => omitted(plan)
+      case JsonPlan.Choice(_, cases, encoding) => choiceEncoder[T](cases, encoding, self)
       case JsonPlan.Singleton(_)               => '{ JsonCodecs.emptyEncoder[T] }
     }
 
@@ -71,8 +95,9 @@ private[json] object JsonMacro {
       case JsonPlan.Many(_, inner)             => wrappedDecoder[T](inner, self)
       case JsonPlan.Keyed(_, inner)            => wrappedDecoder[T](inner, self)
       case JsonPlan.Edit(_, inner)             => wrappedDecoder[T](inner, self)
-      case JsonPlan.Record(_, fields)          => recordDecoder[T](fields, self)
-      case JsonPlan.Choice(_, cases)           => choiceDecoder[T](cases, self)
+      case JsonPlan.Record(_, fields, shape)   => shapedDecoder[T](recordDecoder[T](fields, shape, self), shape)
+      case JsonPlan.Omitted(_)                 => omitted(plan)
+      case JsonPlan.Choice(_, cases, encoding) => choiceDecoder[T](cases, encoding, self)
       case JsonPlan.Singleton(single)          => '{ Decoder.const[T](${ singletonOf[T](single) }) }
     }
 
@@ -132,44 +157,99 @@ private[json] object JsonMacro {
       case '[i] => '{ JsonCodecs.valueDecoder[T, i](${ decoderOf[i](inner, self) }, (value: i) => ${ created[T](List('value)) }) }
     }
 
-  private def recordEncoder[T: Type](fields: List[(String, JsonPlan)], self: Expr[Any])(using Quotes): Expr[Encoder[T]] =
-    bound[Encoder[T]](fields.map((_, plan) => encoderOfAny(plan, self)), Nil) { encoders =>
-      '{ JsonCodecs.recordEncoder[T]((record: T) => ${ Expr.ofList(fields.zip(encoders).map(fieldOf[T]('record, _, _))) }) }
+  private def recordEncoder[T: Type](fields: List[(String, JsonPlan)], shape: ShapeDescription, self: Expr[Any])(using
+    Quotes
+  ): Expr[Encoder[T]] = {
+    val written = fields.filterNot(isOmitted)
+    bound[Encoder[T]](written.map((_, plan) => encoderOfAny(plan, self)), Nil) { encoders =>
+      '{ JsonCodecs.recordEncoder[T]((record: T) => ${ Expr.ofList(written.zip(encoders).map(fieldOf[T]('record, _, _, shape))) }) }
     }
+  }
 
-  private def fieldOf[T: Type](record: Expr[T], field: (String, JsonPlan), encoder: Expr[Any])(using
+  private def fieldOf[T: Type](record: Expr[T], field: (String, JsonPlan), encoder: Expr[Any], shape: ShapeDescription)(using
     quotes: Quotes
   ): Expr[(String, Json)] = {
     import quotes.reflect.*
     field._2.tpe match {
       case '[f] =>
         val value = Select.unique(record.asTerm, field._1).asExprOf[f]
-        '{ (${ Expr(field._1) }, ${ encoder.asExprOf[Encoder[f]] }.apply($value)) }
+        '{ (${ Expr(shape.writtenName(field._1)) }, ${ encoder.asExprOf[Encoder[f]] }.apply($value)) }
     }
   }
 
-  private def recordDecoder[T: Type](fields: List[(String, JsonPlan)], self: Expr[Any])(using Quotes): Expr[Decoder[T]] =
-    bound[Decoder[T]](fields.map((_, plan) => decoderOfAny(plan, self)), Nil) { decoders =>
-      '{ JsonCodecs.recordDecoder[T]((cursor: HCursor) => ${ fieldsOf[T](fields.zip(decoders), Nil, 'cursor) }) }
+  private def shapedEncoder[T: Type](base: Expr[Encoder[T]], shape: ShapeDescription)(using Quotes): Expr[Encoder[T]] =
+    if (shape.beforeEncode.isEmpty && shape.added.isEmpty) base
+    else
+      '{
+        JsonCodecs.shapedEncoder[T](
+          $base,
+          ${ Expr.ofList(shape.beforeEncode.map(_.asExprOf[T => T])) },
+          ${ Expr.ofList(shape.added.map(addedOf[T])) }
+        )
+      }
+
+  private def addedOf[T: Type](field: AddedField)(using quotes: Quotes): Expr[(String, T => Json)] = {
+    import quotes.reflect.*
+    field.valueType match {
+      case '[v] =>
+        val encoder = Expr
+          .summon[Encoder[v]]
+          .getOrElse(report.errorAndAbort(s"The added field ${field.name} of type ${TypeRepr.of[v].show} has no circe Encoder"))
+        '{ (${ Expr(field.name) }, (value: T) => $encoder.apply(${ field.value.asExprOf[T => v] }(value))) }
+    }
+  }
+
+  private def shapedDecoder[T: Type](base: Expr[Decoder[T]], shape: ShapeDescription)(using Quotes): Expr[Decoder[T]] =
+    if (shape.afterDecode.isEmpty) base
+    else '{ JsonCodecs.shapedDecoder[T]($base, ${ Expr.ofList(shape.afterDecode.map(_.asExprOf[T => T])) }) }
+
+  private def recordDecoder[T: Type](fields: List[(String, JsonPlan)], shape: ShapeDescription, self: Expr[Any])(using
+    Quotes
+  ): Expr[Decoder[T]] = {
+    val read = fields.filterNot(isOmitted)
+    bound[Decoder[T]](read.map((_, plan) => decoderOfAny(plan, self)), Nil) { decoders =>
+      val withDecoders = fieldsWithDecoders(fields, decoders)
+      '{ JsonCodecs.recordDecoder[T]((cursor: HCursor) => ${ fieldsOf[T](withDecoders, Nil, 'cursor, shape) }) }
+    }
+  }
+
+  private def fieldsWithDecoders(
+    fields:   List[(String, JsonPlan)],
+    decoders: List[Expr[Any]]
+  ): List[(String, JsonPlan, Option[Expr[Any]])] =
+    fields match {
+      case Nil                                             => Nil
+      case (name, plan) :: rest if isOmitted(name -> plan) => (name, plan, None) :: fieldsWithDecoders(rest, decoders)
+      case (name, plan) :: rest                            =>
+        (name, plan, decoders.headOption) :: fieldsWithDecoders(rest, decoders.drop(1))
+    }
+
+  private def isOmitted(field: (String, JsonPlan)): Boolean =
+    field._2 match {
+      case JsonPlan.Omitted(_) => true
+      case _                   => false
     }
 
   private def fieldsOf[T: Type](
-    remaining: List[((String, JsonPlan), Expr[Any])],
+    remaining: List[(String, JsonPlan, Option[Expr[Any]])],
     values:    List[Expr[Any]],
-    cursor:    Expr[HCursor]
+    cursor:    Expr[HCursor],
+    shape:     ShapeDescription
   )(using Quotes): Expr[Either[DecodingFailure, T]] =
     remaining match {
-      case Nil                             => '{ Right[DecodingFailure, T](${ created[T](values.reverse) }) }
-      case ((name, plan), decoder) :: rest => nextField[T](name, plan, decoder, rest, values, cursor)
+      case Nil                                 => '{ Right[DecodingFailure, T](${ created[T](values.reverse) }) }
+      case (name, plan, Some(decoder)) :: rest => nextField[T](name, plan, decoder, rest, values, cursor, shape)
+      case (name, plan, None) :: rest          => filledField[T](name, plan, rest, values, cursor, shape)
     }
 
   private def nextField[T: Type](
     name:      String,
     plan:      JsonPlan,
     decoder:   Expr[Any],
-    remaining: List[((String, JsonPlan), Expr[Any])],
+    remaining: List[(String, JsonPlan, Option[Expr[Any]])],
     values:    List[Expr[Any]],
-    cursor:    Expr[HCursor]
+    cursor:    Expr[HCursor],
+    shape:     ShapeDescription
   )(using Quotes): Expr[Either[DecodingFailure, T]] =
     plan.tpe match {
       case '[f] =>
@@ -180,8 +260,50 @@ private[json] object JsonMacro {
               else ${ decoder.asExprOf[Decoder[f]] }.tryDecode(field)
             }
         }
-        '{ $read($cursor.downField(${ Expr(name) })).flatMap((value: f) => ${ fieldsOf[T](remaining, 'value :: values, cursor) }) }
+        '{
+          $read($cursor.downField(${ Expr(shape.writtenName(name)) })).flatMap((value: f) =>
+            ${ fieldsOf[T](remaining, 'value :: values, cursor, shape) }
+          )
+        }
     }
+
+  private def filledField[T: Type](
+    name:      String,
+    plan:      JsonPlan,
+    remaining: List[(String, JsonPlan, Option[Expr[Any]])],
+    values:    List[Expr[Any]],
+    cursor:    Expr[HCursor],
+    shape:     ShapeDescription
+  )(using quotes: Quotes): Expr[Either[DecodingFailure, T]] = {
+    import quotes.reflect.*
+    plan.tpe match {
+      case '[f] =>
+        val filling = shape
+          .removal(name)
+          .flatMap(_.readAs)
+          .orElse(defaultOf[T](values.length))
+          .getOrElse(emptyOf[f])
+          .asExprOf[f]
+        '{
+          val value: f = $filling
+          ${ fieldsOf[T](remaining, 'value :: values, cursor, shape) }
+        }
+    }
+  }
+
+  private def emptyOf[F: Type](using quotes: Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    Type.of[F] match {
+      case '[Option[?]]     => '{ None }
+      case '[EditOption[?]] => '{ EditOption.NoEdit }
+      case _                => report.errorAndAbort(s"No value to read a removed field of type ${TypeRepr.of[F].show}")
+    }
+  }
+
+  private def omitted[C: Type](plan: JsonPlan)(using quotes: Quotes): Expr[C] = {
+    import quotes.reflect.*
+    report.errorAndAbort(s"A removed field of type ${plan.tpe match { case '[t] => TypeRepr.of[t].show }} has no codec")
+  }
 
   private def defaultOf[T: Type](index: Int)(using quotes: Quotes): Option[Expr[Any]] = {
     import quotes.reflect.*
@@ -196,52 +318,125 @@ private[json] object JsonMacro {
     }
   }
 
-  private def choiceEncoder[T: Type](cases: List[(String, JsonPlan)], self: Expr[Any])(using Quotes): Expr[Encoder[T]] =
-    bound[Encoder[T]](cases.map((_, plan) => encoderOfAny(plan, self)), Nil) { encoders =>
-      '{ JsonCodecs.choiceEncoder[T](${ Expr.ofList(cases.zip(encoders).map(caseEncoder[T](_, _))) }) }
+  private def choiceEncoder[T: Type](cases: List[JsonCase], encoding: ChoiceEncoding, self: Expr[Any])(using
+    Quotes
+  ): Expr[Encoder[T]] =
+    bound[Encoder[T]](cases.map(choice => encoderOfAny(choice.plan, self)) ++ keyPlanOf(encoding).map(encoderOfAny(_, self)), Nil) {
+      encoders =>
+        val key = encoders.drop(cases.size).headOption
+        '{ JsonCodecs.choiceEncoder[T](${ Expr.ofList(cases.zip(encoders).map(caseEncoder[T](_, _, encoding, key))) }) }
     }
 
-  private def caseEncoder[T: Type](choice: (String, JsonPlan), encoder: Expr[Any])(using
+  private def keyPlanOf(encoding: ChoiceEncoding): Option[JsonPlan] =
+    encoding match {
+      case ChoiceEncoding.Field(_, key) => key
+      case ChoiceEncoding.Wrapped       => None
+    }
+
+  private def caseEncoder[T: Type](choice: JsonCase, encoder: Expr[Any], encoding: ChoiceEncoding, key: Option[Expr[Any]])(using
     quotes: Quotes
-  ): Expr[T => Option[Json]] = {
-    import quotes.reflect.*
-    val (name, plan) = choice
-    plan match {
+  ): Expr[T => Option[Json]] =
+    choice.plan match {
       case JsonPlan.Singleton(single) =>
-        '{ (value: T) => Option.when(value == ${ singletonOf[T](single) })(JsonCodecs.wrapped(${ Expr(name) }, Json.obj())) }
-      case _                          => typeTested[T](name, plan, encoder)
+        '{ (value: T) => Option.when(value == ${ singletonOf[T](single) })(${ labelled(choice, '{ Json.obj() }, encoding, key) }) }
+      case _                          => typeTested[T](choice, encoder, encoding, key)
     }
-  }
 
-  private def typeTested[T: Type](name: String, plan: JsonPlan, encoder: Expr[Any])(using
+  private def labelled(choice: JsonCase, json: Expr[Json], encoding: ChoiceEncoding, key: Option[Expr[Any]])(using
+    Quotes
+  ): Expr[Json] =
+    encoding match {
+      case ChoiceEncoding.Wrapped            => '{ JsonCodecs.wrapped(${ Expr(choice.name) }, $json) }
+      case ChoiceEncoding.Field(field, plan) =>
+        '{ JsonCodecs.discriminated(${ Expr(field) }, ${ keyJson(choice, plan, key) }, $json) }
+    }
+
+  private def keyJson(choice: JsonCase, plan: Option[JsonPlan], key: Option[Expr[Any]])(using Quotes): Expr[Json] =
+    (choice.key, plan, key) match {
+      case (Some(single), Some(keyPlan), Some(encoder)) => keyPlan.tpe match {
+          case '[k] => '{ ${ encoder.asExprOf[Encoder[k]] }.apply(${ singletonOf[k](single) }) }
+        }
+      case _                                            => '{ Json.fromString(${ Expr(choice.name) }) }
+    }
+
+  private def typeTested[T: Type](choice: JsonCase, encoder: Expr[Any], encoding: ChoiceEncoding, key: Option[Expr[Any]])(using
     quotes: Quotes
   ): Expr[T => Option[Json]] = {
     import quotes.reflect.*
-    plan.tpe match {
+    choice.plan.tpe match {
       case '[c] =>
-        val test =
-          Expr.summon[TypeTest[T, c]].getOrElse(report.errorAndAbort(s"No type test for the case $name of ${TypeRepr.of[T].show}"))
+        val test = Expr
+          .summon[TypeTest[T, c]]
+          .getOrElse(report.errorAndAbort(s"No type test for the case ${choice.name} of ${TypeRepr.of[T].show}"))
         '{ (value: T) =>
-          $test.unapply(value).map(matched => JsonCodecs.wrapped(${ Expr(name) }, ${ encoder.asExprOf[Encoder[c]] }.apply(matched)))
+          $test.unapply(value).map(matched =>
+            ${ labelled(choice, '{ ${ encoder.asExprOf[Encoder[c]] }.apply(matched) }, encoding, key) }
+          )
         }
     }
   }
 
-  private def choiceDecoder[T: Type](cases: List[(String, JsonPlan)], self: Expr[Any])(using quotes: Quotes): Expr[Decoder[T]] = {
+  private def choiceDecoder[T: Type](cases: List[JsonCase], encoding: ChoiceEncoding, self: Expr[Any])(using
+    quotes: Quotes
+  ): Expr[Decoder[T]] = {
     import quotes.reflect.*
-    bound[Decoder[T]](cases.map((_, plan) => decoderOfAny(plan, self)), Nil) { decoders =>
-      '{
-        JsonCodecs.choiceDecoder[T](
-          ${ Expr(TypeRepr.of[T].typeSymbol.name) },
-          ${ Expr.ofList(cases.zip(decoders).map(caseDecoder[T](_, _))) }
-        )
-      }
+    val name = Expr(TypeRepr.of[T].typeSymbol.name)
+    bound[Decoder[T]](cases.map(choice => decoderOfAny(choice.plan, self)) ++ keyPlanOf(encoding).map(decoderOfAny(_, self)), Nil) {
+      decoders =>
+        val pairs = cases.zip(decoders)
+        (encoding, decoders.drop(cases.size).headOption) match {
+          case (ChoiceEncoding.Wrapped, _)                          => '{ JsonCodecs.choiceDecoder[T]($name, ${ namedDecoders[T](pairs) }) }
+          case (ChoiceEncoding.Field(field, _), None)               =>
+            '{
+              JsonCodecs.discriminatedDecoder[T, String](
+                $name,
+                ${ Expr(field) },
+                Decoder.decodeString,
+                ${ namedDecoders[T](pairs) },
+                identity
+              )
+            }
+          case (ChoiceEncoding.Field(field, Some(plan)), Some(key)) => keyedDecoder[T](name, field, plan, key, pairs)
+          case (ChoiceEncoding.Field(_, None), Some(_))             => report.errorAndAbort("A discriminator without an enum has no decoder")
+        }
     }
   }
 
-  private def caseDecoder[T: Type](choice: (String, JsonPlan), decoder: Expr[Any])(using Quotes): Expr[(String, Decoder[T])] =
-    choice._2.tpe match {
-      case '[c] => '{ (${ Expr(choice._1) }, ${ decoder.asExprOf[Decoder[c]] }.map((matched: c) => ${ 'matched.asExprOf[T] })) }
+  private def namedDecoders[T: Type](pairs: List[(JsonCase, Expr[Any])])(using Quotes): Expr[List[(String, Decoder[T])]] =
+    Expr.ofList(pairs.flatMap((choice, decoder) =>
+      choice.names.map(name => caseDecoder[T, String](Expr(name), choice.plan, decoder))
+    ))
+
+  private def keyedDecoder[T: Type](
+    name:  Expr[String],
+    field: String,
+    plan:  JsonPlan,
+    key:   Expr[Any],
+    pairs: List[(JsonCase, Expr[Any])]
+  )(using quotes: Quotes): Expr[Decoder[T]] = {
+    import quotes.reflect.*
+    plan.tpe match {
+      case '[k] =>
+        val keyed = pairs.map((choice, decoder) =>
+          choice.key.fold(report.errorAndAbort(s"The case ${choice.name} has no value of its discriminator"))(single =>
+            caseDecoder[T, k](singletonOf[k](single), choice.plan, decoder)
+          )
+        )
+        '{
+          JsonCodecs.discriminatedDecoder[T, k](
+            $name,
+            ${ Expr(field) },
+            ${ key.asExprOf[Decoder[k]] },
+            ${ Expr.ofList(keyed) },
+            _.toString
+          )
+        }
+    }
+  }
+
+  private def caseDecoder[T: Type, K: Type](key: Expr[K], plan: JsonPlan, decoder: Expr[Any])(using Quotes): Expr[(K, Decoder[T])] =
+    plan.tpe match {
+      case '[c] => '{ ($key, ${ decoder.asExprOf[Decoder[c]] }.map((matched: c) => ${ 'matched.asExprOf[T] })) }
     }
 
   private def encoderOfAny(plan: JsonPlan, self: Expr[Any])(using Quotes): Expr[Any] =

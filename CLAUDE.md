@@ -19,7 +19,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 
 | Katalog | Projekt sbt | Pakiet | Język | Zawartość |
 |---|---|---|---|---|
-| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065), walidacja, `Message` i katalogi komunikatów z generatorem i kontrolą plików tłumaczeń (ADR 0088, 0089) |
+| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065), walidacja, `Message` i katalogi komunikatów z generatorem i kontrolą plików tłumaczeń (ADR 0088, 0089), opis kształtu `Shape` czytany makrem (ADR 0093) |
 | `02_annotations` | `annotations` | `dev.coilix.annotation` | Java | adnotacje runtime |
 | `03_slf4s_plugin` | `slf4s-plugin` | `dev.coilix.slf4s` | Scala | plugin kompilatora `@Slf4s` (pola `log` i `logF`) |
 | `04_config` | `config` | `dev.coilix.config` | Scala | ładowanie konfiguracji i nadpisywanie komponentów |
@@ -41,7 +41,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `28_logging` | `logging` | `dev.coilix.logging` | Scala | backend SLF4J 2: poziomy per pakiet z `coilix.logging`, `LogLevels` w runtime, format i mosty JUL, Log4j 2, JCL (ADR 0046) |
 | `29_kafka` | `kafka` | `dev.coilix.kafka` | Scala | Kafka na fs2-kafka: nazwani klienci kilku klastrów, tematy z kodekami, zatwierdzanie paczkami i klient administracyjny (ADR 0059) |
 | `30_processing_kafka` | `processing-kafka` | `dev.coilix.processing.kafka` | Scala | procesory tła czytające Kafkę: partycje jako sloty shardów, zatwierdzanie przed zamknięciem konsumenta (ADR 0060) |
-| `31_json` | `json` | `dev.coilix.json` | Scala | JSON na circe: uchwyty `EncoderObject`/`DecoderObject`/`JsonObject` z `derives`, kodeki `@ValueType`, enumów, `EditOption` i `Secret` tylko do odczytu (ADR 0072, 0075) |
+| `31_json` | `json` | `dev.coilix.json` | Scala | JSON na circe: uchwyty `EncoderObject`/`DecoderObject`/`JsonObject` z `derives`, kodeki `@ValueType`, enumów, `EditOption` i `Secret` tylko do odczytu, uchwyty z kształtem przez `shaped` i dyskryminator typów zamkniętych (ADR 0072, 0075, 0093) |
 | `32_web_circe` | `web-circe` | `dev.coilix.web.circe` | Scala | ciała endpointów `web` jako JSON z uchwytów `json` (ADR 0075) |
 | `33_keycloak` | `keycloak` | `dev.coilix.keycloak` | Scala | tokeny Keycloaka wielu realmów sprawdzane lokalnie kluczami JWKS (nimbus-jose-jwt) i zamieniane na `Principal` przez `KeycloakAuthenticator`, `KeycloakTestRealm` do testów (ADR 0077) |
 | `34_keycloak_admin` | `keycloak-admin` | `dev.coilix.keycloak.admin` | Scala | klient Admin API Keycloaka: nazwani klienci z tokenami serwisowymi, `AdminPath`/`AdminRequest` z szablonem operacji, `KeycloakError`, użytkownicy i role dowolnego realmu, modele z OpenAPI Keycloaka 26 (ADR 0078) |

@@ -97,6 +97,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0090](0090-cacheable-methods.md) | `@Cacheable` i `@CacheEvict` przez proxy traitu | proponowana |
 | [0091](0091-open-enums.md) | Otwarte enumy i enumy zamiast tekstu o stałym zbiorze wartości | proponowana |
 | [0092](0092-metrics-opentelemetry.md) | Metryki na API OpenTelemetry i własny endpoint Prometheusa | proponowana |
+| [0093](0093-json-shape.md) | Opis kształtu (`Shape`) czytany makrem i dyskryminator typów zamkniętych | proponowana |
 
 ## Nowa decyzja
 
