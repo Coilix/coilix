@@ -4,6 +4,7 @@ import cats.effect.IO
 import com.typesafe.config.ConfigFactory
 import dev.coilix.config.Environment
 import dev.coilix.config.TypesafeConfigTree
+import dev.coilix.context.CoilixModules
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixTestSetup
 import munit.CatsEffectSuite
@@ -38,6 +39,6 @@ final class CacheModuleTest extends CatsEffectSuite with CoilixIOSuite {
   }
 
   test("names the module cache") {
-    assertEquals(CacheModule().name, "cache")
+    assertEquals(CoilixModules.keyOf(CacheModule), Some("cache"))
   }
 }

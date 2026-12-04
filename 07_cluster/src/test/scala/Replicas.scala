@@ -49,11 +49,11 @@ object Replicas {
     ContextError
       .raised(
         ApplicationContextBuilder.default.create(
-          (ConcurrencyModule().components ++ ClusterModule().components ++ beans).distinct.flatMap(
+          (ConcurrencyModule.components ++ ClusterModule.components ++ beans).distinct.flatMap(
             BeanDefinitionFactory.default.create
           ),
           RegisteredBean.of[Environment]("environment", environment) :: singletons,
-          ConcurrencyModule().effectInterpreter
+          ConcurrencyModule.effectInterpreter
         )
       )
       .evalTap(_.start)

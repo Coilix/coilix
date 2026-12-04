@@ -1,5 +1,6 @@
 package dev.coilix.cluster
 
+import dev.coilix.annotation.Registered
 import dev.coilix.context.CoilixModule
 
 /**
@@ -8,9 +9,8 @@ import dev.coilix.context.CoilixModule
  * Modules that split work between replicas depend on `coilix-cluster`, so an application gets it with them. It can be
  * disabled with `coilix.modules.cluster.enabled = false`.
  */
-final class ClusterModule extends CoilixModule {
-
-  override def name: String = "cluster"
+@Registered
+object ClusterModule extends CoilixModule {
 
   override def components: List[Class[?]] = List(classOf[ClusterConfiguration])
 }

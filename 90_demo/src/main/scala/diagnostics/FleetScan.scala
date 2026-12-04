@@ -13,7 +13,7 @@ import scala.concurrent.duration.DurationInt
 /**
  * Checks every vehicle of the workshop at the same time on the Coilix [[dev.coilix.concurrency.TaskExecutor]].
  *
- * It is added by [[dev.coilix.demo.diagnostics.DiagnosticsModule]], not found by scanning.
+ * It is added by [[dev.coilix.demo.diagnostics.FleetDiagnosticsModule]], not found by scanning.
  */
 @Component
 final class FleetScan(registry: VehicleRegistry, executor: TaskExecutor) {

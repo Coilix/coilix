@@ -30,7 +30,7 @@ body:
         - coilix-context
         - coilix-config
         - coilix-annotations
-        - coilix-slf4s-plugin
+        - coilix-compiler-plugin
         - coilix-testkit
         - not sure
     validations:

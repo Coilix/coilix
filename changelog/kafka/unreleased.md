@@ -9,4 +9,5 @@
 
 ### Changed
 
+- **BREAKING** `KafkaModule` is an object in the registry `CoilixModules` instead of a class listed in `META-INF/services`; code that created the module with `()` uses the object (COILIX-00050).
 - **BREAKING** `KafkaProducerSettings.acks` is an `Acks` (`all`, `leader` or `none`, also `1` and `0`) and `compression` a `Compression`, so an unknown value stops the startup; `KafkaAuthSettings.saslMechanism` is a `SaslMechanism` and the store types are `StoreType`s, both open, so a mechanism or type of a plugin is passed to Kafka as it is. Code that builds the settings passes `Acks.All` instead of `"all"` (COILIX-00043).

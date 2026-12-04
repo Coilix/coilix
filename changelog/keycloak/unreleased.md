@@ -15,5 +15,6 @@
 
 ### Changed
 
+- **BREAKING** `KeycloakModule` and `KeycloakAdminModule` are objects in the registry `CoilixModules` instead of a class listed in `META-INF/services`; code that created the module with `()` uses the object (COILIX-00050).
 - **BREAKING** `KeycloakSettings.algorithms` is a `List[JwsAlgorithm]` and `KeycloakTokenVerifier` takes a `Set[JwsAlgorithm]`; the configuration still names them as in JOSE, such as `RS256`, now in any letter case, and an unknown name stops the startup (COILIX-00043).
 - **BREAKING** `keycloak-admin`: fields and parameters with a known set of values are open enums instead of text, for example `requiredActions: List[RequiredActionAlias]`, `Event.type: EventType`, `AdminEvent.operationType`, `protocol: Protocol`, `requirement: AuthenticationRequirement`, `Realm.sslRequired`, the OTP and WebAuthn policies, the keys of a realm, `Credential.type`, policy types, `LdapConnectionTest.action` and the queries of events and policies. A value from a newer Keycloak or an extension is read as `Other` and sent back unchanged. Replace texts such as `"UPDATE_PASSWORD"` with `RequiredActionAlias.UpdatePassword`, or `RequiredActionAlias.Other("MY_ACTION")` for a custom one (COILIX-00043).

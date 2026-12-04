@@ -33,7 +33,7 @@ final class FatalErrorSettingsTest extends FunSuite {
 
   private def handlerClass(config: String): Class[?] = {
     val context = ApplicationContextBuilder.default.build(
-      ConcurrencyModule().components.flatMap(BeanDefinitionFactory.default.create),
+      ConcurrencyModule.components.flatMap(BeanDefinitionFactory.default.create),
       List(RegisteredBean.of[Environment]("environment", environment(config)))
     )
     try {

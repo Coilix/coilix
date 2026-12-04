@@ -3,6 +3,7 @@ package i18n
 
 import cats.effect.IO
 import cats.effect.Resource
+import dev.coilix.common.validation.StandardViolations
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -96,12 +97,10 @@ class MessageFilesTest extends CatsEffectSuite {
       )
   }
 
-  directory.test("generates the files of the catalogs listed in a resources directory") { root =>
-    val listing = root.resolve(MessageCatalog.listing)
+  directory.test("generates the files of the registered catalogs of a package") { root =>
     for {
-      _       <- IO.blocking(Files.createDirectories(listing.getParent))
-      _       <- IO.blocking(Files.writeString(listing, "# Catalogs\ndev.coilix.common.i18n.ShopMessages\n", StandardCharsets.UTF_8))
-      paths   <- MessageFilesGenerator.generate(root, "shop/messages", List(polish), getClass.getClassLoader)
+      paths   <-
+        MessageFilesGenerator.generate(root, "shop/messages", MessageCatalogs.inPackage("dev.coilix.common.i18n"), List(polish))
       content <- IO.blocking(Files.readString(paths.head, StandardCharsets.UTF_8))
     } yield {
       assertEquals(paths, List(root.resolve(Path.of("shop", "messages_pl.properties"))))
@@ -109,7 +108,8 @@ class MessageFilesTest extends CatsEffectSuite {
     }
   }
 
-  test("refuses a listed name that is not a catalog") {
-    MessageCatalogs.load("java.lang.String", getClass.getClassLoader).attempt.map(result => assert(result.isLeft, result))
+  test("finds the registered catalogs of a package") {
+    assert(MessageCatalogs.inPackage("dev.coilix.common").contains(StandardViolations))
+    assertEquals(MessageCatalogs.inPackage("dev.coilix.common.i18n"), List(ShopMessages))
   }
 }

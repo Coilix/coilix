@@ -7,16 +7,16 @@ import dev.coilix.config.ComponentProvider
 import dev.coilix.config.Environment
 import dev.coilix.context.ApplicationContextBuilder
 import dev.coilix.context.BeanDefinitionFactory
+import dev.coilix.context.CoilixModules
 import dev.coilix.context.ConfigurableApplicationContext
 import dev.coilix.context.RegisteredBean
-import dev.coilix.context.ServiceLoaderModuleLoader
 import munit.FunSuite
 
 final class ConcurrencyModuleTest extends FunSuite {
   private given ComponentProvider = ComponentProvider.builtIn
 
   test("is found on the classpath") {
-    assert(ServiceLoaderModuleLoader(getClass.getClassLoader, Environment.empty).load().exists(_.name == "concurrency"))
+    assert(CoilixModules.entries.exists(_.key == "concurrency"))
   }
 
   test("injects the executors") {
@@ -42,7 +42,7 @@ final class ConcurrencyModuleTest extends FunSuite {
 
   test("uses the default settings in a context without an environment") {
     val context =
-      ApplicationContextBuilder.default.build(ConcurrencyModule().components.flatMap(BeanDefinitionFactory.default.create))
+      ApplicationContextBuilder.default.build(ConcurrencyModule.components.flatMap(BeanDefinitionFactory.default.create))
     try {
       assertEquals(context.getBean[ConcurrencySettings], ConcurrencySettings())
     } finally {
@@ -63,7 +63,7 @@ final class ConcurrencyModuleTest extends FunSuite {
   }
 
   private def contextOf(classes: Class[?]*): ConfigurableApplicationContext = {
-    val components = ConcurrencyModule().components ++ classes
+    val components = ConcurrencyModule.components ++ classes
     ApplicationContextBuilder.default.build(
       components.flatMap(BeanDefinitionFactory.default.create),
       List(RegisteredBean.of[Environment]("environment", Environment.empty))

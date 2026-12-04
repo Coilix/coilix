@@ -53,6 +53,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00047 | [Klient HTTP i klient GraphQL](COILIX-00047_http_and_graphql_client.md) | średni | do zrobienia |
 | COILIX-00048 | [Batching zapytań i persisted queries w GraphQL](COILIX-00048_graphql_batching_persisted_queries.md) | niski | do zrobienia |
 | COILIX-00049 | [Warstwa danych, Elasticsearch i dynamiczne zapytania](COILIX-00049_data_layer.md) | wysoki | do omówienia |
+| COILIX-00050 | [Rejestry obiektów oznaczonych adnotacją](COILIX-00050_registries.md) | wysoki | zrobione (ADR 0095) |
 
 Zależności między taskami:
 

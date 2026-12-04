@@ -19,9 +19,9 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 
 | Katalog | Projekt sbt | Pakiet | Język | Zawartość |
 |---|---|---|---|---|
-| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065), walidacja, `Message` i katalogi komunikatów z generatorem i kontrolą plików tłumaczeń (ADR 0088, 0089), opis kształtu `Shape` czytany makrem (ADR 0093) |
+| `01_common` | `common` | `dev.coilix.common` | Scala | wspólne typy i rozszerzenia, aliasy `ResourceIO` i `EitherIO`, `IOLogger` dla `logF` (ADR 0046), kodek protobuf `ProtoCodec` (ADR 0065), walidacja, `Message` i katalogi komunikatów z generatorem i kontrolą plików tłumaczeń (ADR 0088, 0089), rejestry obiektów `@Registered` (`Registry`, `Registries`, ADR 0095), opis kształtu `Shape` czytany makrem (ADR 0093) |
 | `02_annotations` | `annotations` | `dev.coilix.annotation` | Java | adnotacje runtime |
-| `03_slf4s_plugin` | `slf4s-plugin` | `dev.coilix.slf4s` | Scala | plugin kompilatora `@Slf4s` (pola `log` i `logF`) |
+| `03_compiler_plugin` | `compiler-plugin` | `dev.coilix.compiler` | Scala | plugin kompilatora `coilix-compiler-plugin` w każdym module Scali: `@Slf4s` (pola `log` i `logF`) i lista obiektów `@Registered` dla rejestrów (ADR 0095) |
 | `04_config` | `config` | `dev.coilix.config` | Scala | ładowanie konfiguracji i nadpisywanie komponentów |
 | `05_context` | `context` | `dev.coilix.context` | Scala | kontener IoC |
 | `06_concurrency` | `concurrency` | `dev.coilix.concurrency` | Scala | `IORuntime` cats-effect jako jedyna pula obliczeniowa (ADR 0031, 0042), fs2 (ADR 0043), wykonawca blokujący, harmonogram i beany w `IO` (ADR 0020, 0032) |
@@ -53,7 +53,7 @@ Plugin IntelliJ dla frameworka (`@Slf4s` w edytorze) jest w osobnym repozytorium
 
 `99_docs` nie jest publikowany. Kod Scali leży w `examples/next/scala` (a nie w `src/main/scala`) i jest w pakiecie `com.example`, bo pokazuje kod aplikacji użytkownika. Strona Docusaurus jest w `99_docs/website/` i podlega zasadom z `docs/process/documentation.md`.
 
-Moduły `data`, `web`, `processing`, `logging`, `kafka`, `json`, `keycloak` i `opentelemetry` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się przez `CoilixModule` w `META-INF/services` i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
+Moduły `data`, `web`, `processing`, `logging`, `kafka`, `json`, `keycloak` i `opentelemetry` są opcjonalne: rdzeń (`01`–`16`) nie zależy od nich ani od ich klas, moduły funkcji nie zależą od siebie nawzajem (połączenie idzie do modułu integracyjnego), a moduł funkcji podłącza się jako `@Registered object XModule extends CoilixModule` (rejestr `CoilixModules`, nazwa z klasy bez `Module` w kebab case) i wyłącza kluczem `coilix.modules.<nazwa>.enabled = false`. Ciężkie biblioteki zewnętrzne (serwer HTTP, JDBC, kryptografia) tylko w modułach funkcji. Pilnuje tego `checkModuleLayers` przy `sbt testFull`, szczegóły w `docs/architecture/modularity.md`.
 
 Nowy moduł dodaje się w `build.sbt` przez `scalaModule`, `slf4sModule` (z loggerem `@Slf4s`) albo `javaModule`. Artefakt dostaje nazwę `coilix-<projekt sbt>`, a każdy moduł potrzebuje `description` (trafia do POM-a). Moduł, którego nie publikujemy (`demo` i puste moduły funkcji do czasu pierwszej implementacji), dostaje `.settings(unpublished)`, czyli `publish / skip := true` bez bazy MiMa.
 Moduły używają `idePackagePrefix`, więc pliki leżą bezpośrednio w `src/main/scala`, bez katalogów pakietu.
@@ -118,7 +118,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 - Nowa zależność musi mieć licencję zgodną z Apache-2.0 (lista w `docs/legal/dependency-licenses.md`). GPL i AGPL są zakazane. Sprawdza to `sbt checkLicenses`.
 - Nie kopiuje się kodu, dokumentacji, komunikatów ani testów ze Springa i innych frameworków, także w parafrazie. Nazwy adnotacji i pojęć mogą odpowiadać Springowi, teksty piszemy od nowa.
 - Z prywatnych projektów opiekuna wolno przenosić koncepcje, algorytmy i podział na komponenty, ale nie kod 1:1. Przeniesiony kod dostaje formę Coilix: własne nazwy typów, metod, parametrów i kluczy configu, formatowanie i zasady z tego pliku (klamry, bez `var` i `null`, jeden typ na plik, Scaladoc po angielsku) i model efektów Coilix (ADR 0042, 0043): framework i komponenty na `IO`, `Resource` i fs2, kontener synchroniczny. Testy pisze się od nowa. Commity, PR-y, ADR-y, taski, przewodniki, changelog i Scaladoc nie wspominają, z jakiego projektu pochodzi funkcja ani że jest przenoszona: opisują ją samodzielnie (co robi i dlaczego).
-- Komunikat widoczny dla ludzi (błąd typowany, naruszenie, tekst odpowiedzi) definiuje się w katalogu modułu (`object XMessages extends MessageCatalog("coilix.<moduł>")`) jako `MessageText`, `MessageTemplate`, `Violation` albo `ViolationTemplate`, a nie jako tekst w `match` (ADR 0089). Katalog jest wymieniony w `src/main/resources/META-INF/coilix/message-catalogs`, moduł ma test `MessageFilesCheck` dla polskiego, a po zmianie komunikatów uruchamia się `sbt generateMessages` i tłumaczy puste linie w `coilix/messages_pl.properties`.
+- Komunikat widoczny dla ludzi (błąd typowany, naruszenie, tekst odpowiedzi) definiuje się w katalogu modułu (`object XMessages extends MessageCatalog("coilix.<moduł>")`) jako `MessageText`, `MessageTemplate`, `Violation` albo `ViolationTemplate`, a nie jako tekst w `match` (ADR 0089). Katalog ma adnotację `@Registered` (rejestr `MessageCatalogs`), moduł ma test `MessageFilesCheck` dla polskiego, a po zmianie komunikatów uruchamia się `sbt generateMessages` i tłumaczy puste linie w `coilix/messages_pl.properties`.
 - Słowa „Spring” nie używa się w nazwach typów, pakietów, modułów, artefaktów, kluczy configu ani tytułów dokumentacji. W opisach tylko opisowo („API modeled on Spring”), bez sugerowania powiązania z Broadcom (`docs/legal/spring-similarity.md`).
 
 ## Dokumentacja
@@ -176,7 +176,7 @@ Taski mają identyfikatory `COILIX-NNNNN` (plik `tasks/COILIX-NNNNN_nazwa.md`). 
 - `sbt checkLicenses` sprawdza licencje zależności `compile` i `runtime`.
 - `sbt doc` generuje dokumentację API (zepsute linki: sekcja „Dokumentacja”).
 - Gdy działa sbt uruchomione przez IntelliJ, sbt z terminala trzeba odpalać z `-Dsbt.server.autostart=false`.
-- Pokrycie (`testCoverage`), strona dokumentacji (`docs/apiSite`, `npm` w `99_docs/website`), wersje i wydania (`releaseVerify`, MiMa), konfiguracja IntelliJ (`.run/`, `No plugin in path ...coilix-slf4s-plugin.jar`) i sbt w workflowach GitHuba (`--server`, `sbt-retry.sh`) są w `docs/process/tooling.md`. Czytaj go, gdy task tego dotyczy.
+- Pokrycie (`testCoverage`), strona dokumentacji (`docs/apiSite`, `npm` w `99_docs/website`), wersje i wydania (`releaseVerify`, MiMa), konfiguracja IntelliJ (`.run/`, `No plugin in path ...coilix-compiler-plugin.jar`) i sbt w workflowach GitHuba (`--server`, `sbt-retry.sh`) są w `docs/process/tooling.md`. Czytaj go, gdy task tego dotyczy.
 
 ## Praca agenta
 

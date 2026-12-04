@@ -1,9 +1,11 @@
 package dev.coilix.boot
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 
 /** The messages of [[dev.coilix.boot.StartupError]], with keys under `coilix.boot`. */
+@Registered
 object StartupMessages extends MessageCatalog("coilix.boot") {
 
   /** The message of [[dev.coilix.boot.StartupError.NotABootApplication]]. */
@@ -33,4 +35,8 @@ object StartupMessages extends MessageCatalog("coilix.boot") {
     MessageTemplate[StartupError.CollectedComponentRequired](
       "Bean '%s' requires '%s', which is marked with @%s and collected by a module, so it is not a bean. Inject the module bean that manages it instead"
     )(_.beanName, _.componentClass.getName, _.annotations)
+
+  /** The message of [[dev.coilix.boot.StartupError.InvalidRegistries]]. */
+  val invalidRegistries: MessageTemplate[StartupError.InvalidRegistries] =
+    MessageTemplate[StartupError.InvalidRegistries]("Registries cannot be loaded: %s")(_.errors.map(_.text.default).mkString("; "))
 }

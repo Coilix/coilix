@@ -18,33 +18,32 @@ import org.slf4j.LoggerFactory
  * its sources, the base name of the files and the languages:
  *
  * ```
- * sbt "shop/runMain dev.coilix.common.i18n.MessageFilesGenerator shop/src/main/resources messages pl de"
+ * sbt "shop/runMain dev.coilix.common.i18n.MessageFilesGenerator shop/src/main/resources messages com.example.shop pl de"
  * ```
  *
- * The catalogs are those listed in `META-INF/coilix/message-catalogs` of the resources directory.
+ * The catalogs are those of [[dev.coilix.common.i18n.MessageCatalogs]] in the package of the module and its subpackages.
  */
 object MessageFilesGenerator extends IOApp {
 
   private val log = LoggerFactory.getLogger(getClass)
 
-  /** Writes the files for the arguments `<resources directory> <base name> <language>...`, or fails with other arguments. */
+  /**
+   * Writes the files for the arguments `<resources directory> <base name> <package> <language>...`, or fails with other
+   * arguments.
+   */
   override def run(arguments: List[String]): IO[ExitCode] =
     arguments match {
-      case resources :: baseName :: languages if languages.nonEmpty =>
-        generate(Path.of(resources), baseName, languages.map(Locale.forLanguageTag), getClass.getClassLoader)
+      case resources :: baseName :: packageName :: languages if languages.nonEmpty =>
+        generate(Path.of(resources), baseName, MessageCatalogs.inPackage(packageName), languages.map(Locale.forLanguageTag))
           .flatTap(paths => IO(log.info("Wrote {}", paths.mkString(", "))))
           .as(ExitCode.Success)
-      case _                                                        =>
-        IO(log.error("Expected arguments: <resources directory> <base name> <language>...")).as(ExitCode.Error)
+      case _                                                                       =>
+        IO(log.error("Expected arguments: <resources directory> <base name> <package> <language>...")).as(ExitCode.Error)
     }
 
-  /** Writes the file of each of `locales` under `resources` and returns their paths. */
-  def generate(resources: Path, baseName: String, locales: List[Locale], classLoader: ClassLoader): IO[List[Path]] =
-    for {
-      listing  <- readIfPresent(resources.resolve(MessageCatalog.listing))
-      catalogs <- MessageCatalogs.load(listing.getOrElse(""), classLoader)
-      paths    <- locales.traverse(locale => write(resources, baseName, locale, catalogs.flatMap(_.definitions)))
-    } yield paths
+  /** Writes the file of each of `locales` under `resources` with the messages of `catalogs` and returns their paths. */
+  def generate(resources: Path, baseName: String, catalogs: List[MessageCatalog], locales: List[Locale]): IO[List[Path]] =
+    locales.traverse(locale => write(resources, baseName, locale, catalogs.flatMap(_.definitions)))
 
   private def write(resources: Path, baseName: String, locale: Locale, definitions: List[MessageDefinition]): IO[Path] = {
     val path = resources.resolve(MessageFilesCheck.fileName(baseName, locale))

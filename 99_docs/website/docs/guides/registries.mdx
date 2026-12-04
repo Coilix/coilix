@@ -1,0 +1,70 @@
+---
+id: registries
+title: Registries
+description: Annotate objects with @Registered and find them in a typed registry, without lists, also outside the context.
+sidebar_position: 25
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import ServicePlan from '!!raw-loader!@examples/scala/registries/ServicePlan.scala';
+import ServicePlans from '!!raw-loader!@examples/scala/registries/ServicePlans.scala';
+import OilChangePlan from '!!raw-loader!@examples/scala/registries/OilChangePlan.scala';
+import BrakeServicePlan from '!!raw-loader!@examples/scala/registries/BrakeServicePlan.scala';
+import WinterPlans from '!!raw-loader!@examples/scala/registries/WinterPlans.scala';
+import ServicePlansTest from '!!raw-loader!@examples/test/registries/ServicePlansTest.scala';
+
+This page shows how to collect objects of one type in a registry. An object annotated with `@Registered` lands in every registry of its type, also from the jars of dependencies, so no list has to name it. A registry works statically, for example in a codec or a test without a context, and the startup of an application checks all registries before anything runs.
+
+## Enable the compiler plugin
+
+The Coilix compiler plugin writes down the annotated objects while it compiles them. It is the same plugin that adds the loggers of `@Slf4s`:
+
+```scala
+addCompilerPlugin("dev.coilix" %% "coilix-compiler-plugin" % "<version>")
+```
+
+Registries are in `coilix-common`, so any library can define one.
+
+## Define a registry
+
+A registry is an object that extends `Registry[E]` with a `KeyBuilder`, which names each element after its class and gives the pattern of the keys. The registry is an object with `@Registered` too, so the startup finds it:
+
+<CodeBlock language="scala" title="ServicePlan.scala">{ServicePlan}</CodeBlock>
+
+<CodeBlock language="scala" title="ServicePlans.scala">{ServicePlans}</CodeBlock>
+
+`KeyBuilder.kebabCase("Plan")` turns `OilChangePlan` into `oil-change`. `KeyBuilder.lowerCamel` gives `oilChangePlan` and `KeyBuilder.className` keeps `OilChangePlan`.
+
+## Register the elements
+
+Annotate each object with `@Registered`. A name in the annotation replaces the name built from the class, and it must match the pattern of the registry:
+
+<CodeBlock language="scala" title="OilChangePlan.scala">{OilChangePlan}</CodeBlock>
+
+<CodeBlock language="scala" title="BrakeServicePlan.scala">{BrakeServicePlan}</CodeBlock>
+
+Only objects can be registered: the annotation on a class or a trait does not compile. An object that is of several types lands in several registries. Objects compiled without the plugin can be added by overriding `declaredElements` in the registry.
+
+A registry gives its elements with `get`, `getUnsafe`, `all` and `keys`, sorted by key, `contains` and `keyOf`.
+
+## Filter the elements
+
+A bean that extends `RegistryFilter[E]` leaves elements out of every registry of type `E`. With a profile it removes what one installation does not offer:
+
+<CodeBlock language="scala" title="WinterPlans.scala">{WinterPlans}</CodeBlock>
+
+A registry can also override `loadFilter(context)`, which sees the configuration and the profiles. Filters apply before the keys are checked, so a filter can resolve two elements with the same key.
+
+<CodeBlock language="scala" title="ServicePlansTest.scala">{ServicePlansTest}</CodeBlock>
+
+## Startup and errors
+
+The startup initializes the registries in two phases. A registry whose `phase` is `RegistryPhase.Bootstrap`, such as the registry of modules, is loaded before the context is built, with the configuration and the profiles. Every other registry is loaded after the context is built and before the runners and the servers start, with the filter beans of the context. Each registry is also a bean, named after its object, such as `servicePlans`.
+
+Two elements with the same key, or a key that does not match the pattern, stop the start with a `StartupError` that lists every problem of every registry. Used before the startup, for example in a test without a context, a registry loads itself without filters and throws a `RegistryException` when it has errors.
+
+A registry keeps the result of its last initialization, which is global for the JVM: a test context with a filter bean leaves the registry filtered until the next context starts.
+
+## Modules and message catalogs
+
+The modules of Coilix and of the application are registered objects too: a `CoilixModule` with `@Registered` is in the registry `CoilixModules`, under the name of its class without `Module` in kebab case, which is also the name in `coilix.modules.<name>.enabled`. Message catalogs are in the registry `MessageCatalogs` (see [Translations](translations.mdx)).

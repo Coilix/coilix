@@ -98,10 +98,10 @@ final class DiagnosticsModuleTest extends FunSuite {
       TypesafeConfigTree(ConfigFactory.parseString(s"coilix.fatal-errors.action = log\n$config"))
     )
     ApplicationContextBuilder.default.build(
-      (ConcurrencyModule().components ++ EventsModule().components ++ DiagnosticsModule().components)
+      (ConcurrencyModule.components ++ EventsModule.components ++ DiagnosticsModule.components)
         .flatMap(BeanDefinitionFactory.default.create),
       List(RegisteredBean.of[Environment]("environment", environment)),
-      ConcurrencyModule().effectInterpreter
+      ConcurrencyModule.effectInterpreter
     )
   }
 }

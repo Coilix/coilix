@@ -5,14 +5,14 @@ import java.lang.annotation.Annotation
 /**
  * An optional part of Coilix, such as database or web support, that adds its beans when it is on the classpath.
  *
- * A module lists its implementation in `META-INF/services/dev.coilix.context.CoilixModule`, so adding the module to the
- * dependencies of an application is enough to enable it. The application can still disable it with
- * `coilix.modules.<name>.enabled = false`.
+ * A module is an object annotated with `@Registered`, so it is in the registry [[dev.coilix.context.CoilixModules]] and
+ * adding the module to the dependencies of an application is enough to enable it. Its name is its key in the registry, the
+ * simple name without `Module` in kebab case, such as `cache`, or the name given in the annotation. The application can
+ * still disable it with `coilix.modules.<name>.enabled = false`.
  *
  * ```scala
- * final class CacheModule extends CoilixModule {
- *   override def name: String = "cache"
- *
+ * @Registered
+ * object CacheModule extends CoilixModule {
  *   override def components: List[Class[?]] = List(classOf[CacheManager], classOf[CacheConfiguration])
  * }
  * ```
@@ -26,9 +26,8 @@ import java.lang.annotation.Annotation
  * [[dev.coilix.context.CollectedComponents]]:
  *
  * ```scala
- * final class JobsModule extends CoilixModule {
- *   override def name: String = "jobs"
- *
+ * @Registered
+ * object JobsModule extends CoilixModule {
  *   override def components: List[Class[?]] = List(classOf[JobRunner])
  *
  *   override def collects: List[Class[? <: Annotation]] = List(classOf[Job])
@@ -36,9 +35,6 @@ import java.lang.annotation.Annotation
  * ```
  */
 trait CoilixModule {
-
-  /** The name used in log messages and in the `coilix.modules.<name>.enabled` key, in kebab case. */
-  def name: String
 
   /** The component classes this module adds to the context. */
   def components: List[Class[?]]

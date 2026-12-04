@@ -10,8 +10,7 @@ import dev.coilix.concurrency.CoilixIORuntime
 import dev.coilix.concurrency.ExecutorServiceTaskExecutor
 import dev.coilix.concurrency.IORuntimeTaskExecutor
 import dev.coilix.concurrency.TaskExecutor
-import dev.coilix.config.Environment
-import dev.coilix.context.ServiceLoaderModuleLoader
+import dev.coilix.context.CoilixModules
 import dev.coilix.testkit.CoilixContextOps
 import dev.coilix.testkit.CoilixTestSetup
 import dev.coilix.testkit.effects.fixture.CurrentTenant
@@ -24,7 +23,7 @@ final class CatsEffectModuleTest extends FunSuite with CoilixContextOps {
     CoilixTestSetup.forPackages("dev.coilix.testkit.effects.fixture").withProperties("coilix.concurrency.compute.threads" -> "2")
 
   test("the concurrency and boot modules are found on the classpath") {
-    val names = ServiceLoaderModuleLoader(getClass.getClassLoader, Environment.empty).load().map(_.name)
+    val names = CoilixModules.entries.map(_.key)
     assert(Set("concurrency", "boot").subsetOf(names.toSet), names)
   }
 

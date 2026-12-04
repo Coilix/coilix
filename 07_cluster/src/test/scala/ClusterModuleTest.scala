@@ -1,14 +1,13 @@
 package dev.coilix.cluster
 
 import cats.effect.IO
-import dev.coilix.config.Environment
-import dev.coilix.context.ServiceLoaderModuleLoader
+import dev.coilix.context.CoilixModules
 import munit.CatsEffectSuite
 
 final class ClusterModuleTest extends CatsEffectSuite {
 
   test("is found on the classpath") {
-    assert(ServiceLoaderModuleLoader(getClass.getClassLoader, Environment.empty).load().exists(_.name == "cluster"))
+    assert(CoilixModules.entries.exists(_.key == "cluster"))
   }
 
   test("a context without settings runs as the only replica without a transport") {

@@ -1,9 +1,11 @@
 package dev.coilix.keycloak.admin
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 
 /** The messages of [[dev.coilix.keycloak.admin.KeycloakError]], with keys under `coilix.keycloak`. */
+@Registered
 object KeycloakMessages extends MessageCatalog("coilix.keycloak") {
 
   /** The message of [[dev.coilix.keycloak.admin.KeycloakError.Unreachable]]. */

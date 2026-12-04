@@ -10,10 +10,10 @@ import dev.coilix.config.Environment
 import dev.coilix.config.TypesafeConfigTree
 import dev.coilix.context.ApplicationContextBuilder
 import dev.coilix.context.BeanDefinitionFactory
+import dev.coilix.context.CoilixModules
 import dev.coilix.context.ConfigurableApplicationContext
 import dev.coilix.context.ContextError
 import dev.coilix.context.RegisteredBean
-import dev.coilix.context.ServiceLoaderModuleLoader
 import java.util.Locale
 import munit.CatsEffectSuite
 
@@ -24,15 +24,15 @@ final class I18nModuleTest extends CatsEffectSuite {
     val environment = Environment.of(TypesafeConfigTree(ConfigFactory.parseString(config)))
     ContextError.raised(
       ApplicationContextBuilder.default.create(
-        (ConcurrencyModule().components ++ I18nModule().components).flatMap(BeanDefinitionFactory.default.create),
+        (ConcurrencyModule.components ++ I18nModule.components).flatMap(BeanDefinitionFactory.default.create),
         RegisteredBean.of[Environment]("environment", environment) :: singletons,
-        ConcurrencyModule().effectInterpreter
+        ConcurrencyModule.effectInterpreter
       )
     )
   }
 
   test("is found on the classpath") {
-    assert(ServiceLoaderModuleLoader(getClass.getClassLoader, Environment.empty).load().exists(_.name == "i18n"))
+    assert(CoilixModules.entries.exists(_.key == "i18n"))
   }
 
   test("reads the languages and message files from coilix.i18n") {

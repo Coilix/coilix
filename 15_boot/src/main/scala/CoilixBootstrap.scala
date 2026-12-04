@@ -26,7 +26,8 @@ trait CoilixBootstrap {
    *   the context, or a [[dev.coilix.boot.StartupError]] when it cannot be built: a
    *   [[dev.coilix.boot.StartupError.ConflictingEffectInterpreters]] when several modules give an effect interpreter, and a
    *   [[dev.coilix.boot.StartupError.Context]] with the [[dev.coilix.context.ContextError]] of the container, for example when a
-   *   required dependency has no matching bean
+   *   required dependency has no matching bean, and a [[dev.coilix.boot.StartupError.InvalidRegistries]] when registries of
+   *   [[dev.coilix.common.registry.Registries]] have errors
    */
   final def start(
     basePackages:     List[String],
@@ -67,7 +68,8 @@ object CoilixBootstrap {
         ApplicationContextBuilder.default,
         ModuleLoader.default,
         BeanDefinitionFactory.default,
-        ComponentCollector.default
+        ComponentCollector.default,
+        components.environment
       )
     )
 }

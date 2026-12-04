@@ -1,10 +1,12 @@
 package dev.coilix.security
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 import dev.coilix.common.i18n.MessageText
 
 /** The messages of [[dev.coilix.security.AuthenticationError]], with keys under `coilix.security`. */
+@Registered
 object SecurityMessages extends MessageCatalog("coilix.security") {
 
   /** The message of [[dev.coilix.security.AuthenticationError.MissingCredentials]]. */
