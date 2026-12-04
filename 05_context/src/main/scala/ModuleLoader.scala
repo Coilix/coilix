@@ -1,13 +1,14 @@
 package dev.coilix.context
 
+import dev.coilix.common.registry.RegistryEntry
 import dev.coilix.config.ComponentProvider
 import dev.coilix.config.ConfigPath
 
 /** Finds the enabled [[dev.coilix.context.CoilixModule]]s of the application. */
 trait ModuleLoader {
 
-  /** The enabled modules, sorted by name. */
-  def load(): List[CoilixModule]
+  /** The enabled modules with their names, sorted by name. */
+  def load(): List[RegistryEntry[CoilixModule]]
 }
 
 /** Configuration path and default implementation of [[dev.coilix.context.ModuleLoader]]. */
@@ -17,11 +18,9 @@ object ModuleLoader {
   given ConfigPath[ModuleLoader] = ConfigPath[ModuleLoader]("coilix.context.module-loader")
 
   /**
-   * The configured implementation, or a [[dev.coilix.context.ServiceLoaderModuleLoader]] that uses the context class loader of
-   * the current thread when `coilix.context.module-loader` is not set.
+   * The configured implementation, or a [[dev.coilix.context.RegistryModuleLoader]] of [[dev.coilix.context.CoilixModules]] when
+   * `coilix.context.module-loader` is not set.
    */
   def default(using components: ComponentProvider): ModuleLoader =
-    components.get[ModuleLoader](
-      ServiceLoaderModuleLoader(Thread.currentThread().getContextClassLoader, components.environment)
-    )
+    components.get[ModuleLoader](RegistryModuleLoader(CoilixModules, components.environment))
 }

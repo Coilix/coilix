@@ -1,5 +1,6 @@
 package dev.coilix.logging
 
+import dev.coilix.annotation.Registered
 import dev.coilix.context.CoilixModule
 
 /**
@@ -8,9 +9,8 @@ import dev.coilix.context.CoilixModule
  * with the levels of `coilix.logging`. It can be disabled with `coilix.modules.logging.enabled = false`, which keeps the
  * provider with the levels read at startup.
  */
-final class LoggingModule extends CoilixModule {
-
-  override def name: String = "logging"
+@Registered
+object LoggingModule extends CoilixModule {
 
   override def components: List[Class[?]] = List(classOf[LoggingConfiguration])
 }

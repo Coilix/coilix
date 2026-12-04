@@ -2,6 +2,7 @@ package dev.coilix.keycloak.admin
 
 import cats.effect.IO
 import dev.coilix.config.valuetype.Secret
+import dev.coilix.context.CoilixModules
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
@@ -76,7 +77,7 @@ final class KeycloakAdminModuleTest extends CatsEffectSuite with CoilixIOSuite {
   }
 
   test("names the module keycloak-admin") {
-    assertEquals(KeycloakAdminModule().name, "keycloak-admin")
+    assertEquals(CoilixModules.keyOf(KeycloakAdminModule), Some("keycloak-admin"))
   }
 
   private def rootMessage(failure: Throwable): String =

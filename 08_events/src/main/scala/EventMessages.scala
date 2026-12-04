@@ -1,9 +1,11 @@
 package dev.coilix.events
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 
 /** The messages of [[dev.coilix.events.EventListenerError]] and [[dev.coilix.events.PublishError]], with keys under `coilix.events`. */
+@Registered
 object EventMessages extends MessageCatalog("coilix.events") {
 
   /** The message of [[dev.coilix.events.EventListenerError.OverloadedMethod]]. */

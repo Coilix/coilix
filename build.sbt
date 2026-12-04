@@ -124,18 +124,19 @@ def scalaModule(id: String, directory: String, packageName: String): Project =
     wartremoverErrors ++= forbiddenWarts     ++ coilixWarts,
     wartremover.WartRemover.dependsOnLocalProjectWarts(warts),
     Compile / doc / scalacOptions            := scaladocOptions(scalacOptions.value, scalaBinaryVersion.value, version.value)
+  ).settings(if (id == "compiler-plugin") Nil else compilerPluginOptions)
+
+lazy val compilerPluginOptions: Seq[Setting[?]] = Seq(
+  scalacOptions ++= Seq(
+    s"-Xplugin:${fileConverter.value.toPath((LocalProject("compiler-plugin") / Compile / packageBin).value)}",
+    "-Xplugin-require:coilix"
   )
+)
 
 def slf4sModule(id: String, directory: String, packageName: String): Project =
   scalaModule(id, directory, packageName)
     .dependsOn(annotations)
-    .settings(
-      scalacOptions ++= Seq(
-        s"-Xplugin:${fileConverter.value.toPath((slf4sPlugin / Compile / packageBin).value)}",
-        "-Xplugin-require:slf4s"
-      ),
-      libraryDependencies ++= Seq(Dependencies.slf4jApi, Dependencies.slf4jSimple % Test)
-    )
+    .settings(libraryDependencies ++= Seq(Dependencies.slf4jApi, Dependencies.slf4jSimple % Test))
 
 lazy val warts = Project("warts", file("tools/warts"))
   .settings(unpublished)
@@ -156,7 +157,7 @@ lazy val coreModules: Seq[Project] =
   Seq(
     common,
     annotations,
-    slf4sPlugin,
+    coilixCompilerPlugin,
     config,
     context,
     concurrency,
@@ -176,6 +177,7 @@ def featureGroup(id: String): Seq[Setting[?]] =
     ReleaseGroups.featureSettings(coreModules.map(_ / moduleName).join, coreModules.map(_ / baseDirectory).join)
 
 lazy val common = scalaModule("common", "01_common", "dev.coilix.common")
+  .dependsOn(annotations)
   .settings(coreGroup)
   .settings(
     description := "Shared types and extensions for Coilix, with the logger in IO that @Slf4s adds as logF",
@@ -186,11 +188,12 @@ lazy val annotations = javaModule("annotations", "02_annotations", "dev[.]coilix
   .settings(coreGroup)
   .settings(description := "Runtime annotations for Coilix components, configuration and logging")
 
-lazy val slf4sPlugin = scalaModule("slf4s-plugin", "03_slf4s_plugin", "dev.coilix.slf4s")
+lazy val coilixCompilerPlugin = scalaModule("compiler-plugin", "03_compiler_plugin", "dev.coilix.compiler")
   .dependsOn(common % Test)
   .settings(coreGroup)
   .settings(
-    description                         := "Scala 3 compiler plugin that adds an SLF4J logger to classes annotated with @Slf4s",
+    description                         :=
+      "Scala 3 compiler plugin of Coilix: an SLF4J logger for classes annotated with @Slf4s and the list of objects annotated with @Registered",
     libraryDependencies ++= Seq(
       Dependencies.scalaCompiler(scalaVersion.value) % Provided,
       Dependencies.slf4jApi                          % Test
@@ -198,7 +201,7 @@ lazy val slf4sPlugin = scalaModule("slf4s-plugin", "03_slf4s_plugin", "dev.coili
     Test / fork                         := true,
     coverageEnabled                     := false,
     Compile / packageBin / artifactPath :=
-      fileConverter.value.toVirtualFile(((Compile / target).value / "coilix-slf4s-plugin.jar").toPath)
+      fileConverter.value.toVirtualFile(((Compile / target).value / "coilix-compiler-plugin.jar").toPath)
   )
 
 lazy val config = slf4sModule("config", "04_config", "dev.coilix.config")
@@ -432,7 +435,8 @@ lazy val boot = slf4sModule("boot", "15_boot", "dev.coilix.boot")
   .settings(coreGroup)
   .settings(
     description                                        := "Application startup for Coilix",
-    libraryDependencies += Dependencies.munitCatsEffect % Test
+    libraryDependencies += Dependencies.munitCatsEffect % Test,
+    Test / parallelExecution                           := false
   )
 
 lazy val testkit = slf4sModule("testkit", "16_testkit", "dev.coilix.testkit")
@@ -523,13 +527,14 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     run / fork                             := true,
     run / outputStrategy                   := Some(StdoutOutput),
     Test / fork                            := true,
+    Test / parallelExecution               := false,
     Test / javaOptions += s"-Dcoilix.docs.resources=${baseDirectory.value / "examples" / "next" / "resources"}",
     Test / javaOptions ++= Seq("-Dcoilix.web.enabled=false", "-Dcoilix.web.management.enabled=false"),
     Test / javaOptions += "-Dcats.effect.trackFiberContext=true",
     Compile / doc / tastyFiles             := Def.uncached(
       Seq(
         (common / Compile / tastyFiles).value,
-        (slf4sPlugin / Compile / tastyFiles).value,
+        (coilixCompilerPlugin / Compile / tastyFiles).value,
         (config / Compile / tastyFiles).value,
         (context / Compile / tastyFiles).value,
         (concurrency / Compile / tastyFiles).value,
@@ -554,7 +559,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (openTelemetry / Compile / tastyFiles).value
       ).flatten
     ),
-    Compile / doc / dependencyClasspath ++= (slf4sPlugin / Compile / dependencyClasspath).value,
+    Compile / doc / dependencyClasspath ++= (coilixCompilerPlugin / Compile / dependencyClasspath).value,
     Compile / doc / dependencyClasspath ++= (testkit / Compile / dependencyClasspath).value,
     Compile / doc / scalacOptions += javadocMapping(documentationLine(version.value)),
     apiSite                                := Def.uncached(
@@ -570,7 +575,7 @@ lazy val modules: Seq[ProjectReference] =
   Seq[ProjectReference](
     common,
     annotations,
-    slf4sPlugin,
+    coilixCompilerPlugin,
     config,
     context,
     concurrency,
@@ -627,15 +632,15 @@ addCommandAlias(
 // Writes the message files of the modules and the demo from their message catalogs (MessageFilesGenerator).
 addCommandAlias(
   "generateMessages",
-  " ; common/runMain dev.coilix.common.i18n.MessageFilesGenerator 01_common/src/main/resources coilix/messages pl" +
-    " ; config/runMain dev.coilix.common.i18n.MessageFilesGenerator 04_config/src/main/resources coilix/messages pl" +
-    " ; context/runMain dev.coilix.common.i18n.MessageFilesGenerator 05_context/src/main/resources coilix/messages pl" +
-    " ; cluster/runMain dev.coilix.common.i18n.MessageFilesGenerator 07_cluster/src/main/resources coilix/messages pl" +
-    " ; events/runMain dev.coilix.common.i18n.MessageFilesGenerator 08_events/src/main/resources coilix/messages pl" +
-    " ; security/runMain dev.coilix.common.i18n.MessageFilesGenerator 11_security/src/main/resources coilix/messages pl" +
-    " ; boot/runMain dev.coilix.common.i18n.MessageFilesGenerator 15_boot/src/main/resources coilix/messages pl" +
-    " ; processing/runMain dev.coilix.common.i18n.MessageFilesGenerator 27_processing/src/main/resources coilix/messages pl" +
-    " ; web/runMain dev.coilix.common.i18n.MessageFilesGenerator 21_web/src/main/resources coilix/messages pl" +
-    " ; keycloak-admin/runMain dev.coilix.common.i18n.MessageFilesGenerator 34_keycloak_admin/src/main/resources coilix/messages pl" +
-    " ; demo/runMain dev.coilix.common.i18n.MessageFilesGenerator 90_demo/src/main/resources messages pl en"
+  " ; common/runMain dev.coilix.common.i18n.MessageFilesGenerator 01_common/src/main/resources coilix/messages dev.coilix.common pl" +
+    " ; config/runMain dev.coilix.common.i18n.MessageFilesGenerator 04_config/src/main/resources coilix/messages dev.coilix.config pl" +
+    " ; context/runMain dev.coilix.common.i18n.MessageFilesGenerator 05_context/src/main/resources coilix/messages dev.coilix.context pl" +
+    " ; cluster/runMain dev.coilix.common.i18n.MessageFilesGenerator 07_cluster/src/main/resources coilix/messages dev.coilix.cluster pl" +
+    " ; events/runMain dev.coilix.common.i18n.MessageFilesGenerator 08_events/src/main/resources coilix/messages dev.coilix.events pl" +
+    " ; security/runMain dev.coilix.common.i18n.MessageFilesGenerator 11_security/src/main/resources coilix/messages dev.coilix.security pl" +
+    " ; boot/runMain dev.coilix.common.i18n.MessageFilesGenerator 15_boot/src/main/resources coilix/messages dev.coilix.boot pl" +
+    " ; processing/runMain dev.coilix.common.i18n.MessageFilesGenerator 27_processing/src/main/resources coilix/messages dev.coilix.processing pl" +
+    " ; web/runMain dev.coilix.common.i18n.MessageFilesGenerator 21_web/src/main/resources coilix/messages dev.coilix.web pl" +
+    " ; keycloak-admin/runMain dev.coilix.common.i18n.MessageFilesGenerator 34_keycloak_admin/src/main/resources coilix/messages dev.coilix.keycloak.admin pl" +
+    " ; demo/runMain dev.coilix.common.i18n.MessageFilesGenerator 90_demo/src/main/resources messages dev.coilix.demo pl en"
 )

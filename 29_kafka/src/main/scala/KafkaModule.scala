@@ -1,5 +1,6 @@
 package dev.coilix.kafka
 
+import dev.coilix.annotation.Registered
 import dev.coilix.context.CoilixModule
 
 /**
@@ -7,9 +8,8 @@ import dev.coilix.context.CoilixModule
  *
  * It can be disabled with `coilix.modules.kafka.enabled = false`.
  */
-final class KafkaModule extends CoilixModule {
-
-  override def name: String = "kafka"
+@Registered
+object KafkaModule extends CoilixModule {
 
   override def components: List[Class[?]] = List(classOf[KafkaConfiguration])
 }

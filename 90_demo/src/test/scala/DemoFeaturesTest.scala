@@ -79,7 +79,7 @@ final class DemoFeaturesTest extends FunSuite with CoilixContextOps {
   }
 
   test("leaves the diagnostics module out when it is disabled") {
-    workshop.withProperties("coilix.modules.diagnostics.enabled" -> "false").use {
+    workshop.withProperties("coilix.modules.fleet-diagnostics.enabled" -> "false").use {
       assertEquals(beanOption[FleetScan], None)
     }
   }

@@ -89,7 +89,7 @@ final class MdcPropagationTest extends FunSuite {
     ApplicationContextBuilder
       .default(using ComponentProvider.from(environment))
       .build(
-        ConcurrencyModule().components.flatMap(BeanDefinitionFactory.default.create),
+        ConcurrencyModule.components.flatMap(BeanDefinitionFactory.default.create),
         List(RegisteredBean.of[Environment]("environment", environment))
       )
   }

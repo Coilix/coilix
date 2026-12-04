@@ -1,9 +1,11 @@
 package dev.coilix.processing
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 
 /** The messages of [[dev.coilix.processing.ProcessingSetupError]] and [[dev.coilix.processing.ProcessorError]], with keys under `coilix.processing`. */
+@Registered
 object ProcessingMessages extends MessageCatalog("coilix.processing") {
 
   /** The message of [[dev.coilix.processing.ProcessingSetupError.InvalidSettings]]. */

@@ -35,9 +35,9 @@ Wymagania według [central.sonatype.org/publish/requirements](https://central.so
 - [ ] narzędzie publikujące zgodne z sbt 2 (sbt-ci-release ma build dla sbt 2, wersję trzeba sprawdzić przy wdrożeniu),
 - [ ] sekrety w GitHub Actions: `PGP_SECRET`, `PGP_PASSPHRASE`, `SONATYPE_USERNAME`, `SONATYPE_PASSWORD` (token z Central Portal),
 - [ ] `publish / skip := true` dla `root` i `demo`,
-- [ ] `scala3-compiler` w `slf4s-plugin` jako `Provided`.
+- [ ] `scala3-compiler` w `compiler-plugin` jako `Provided`.
 
-Publikowane artefakty: `common`, `annotations`, `slf4s-plugin`, `config`, `context`, `boot`, później `data`, `web`, `security`. Nie publikujemy `demo`.
+Publikowane artefakty: `common`, `annotations`, `compiler-plugin`, `config`, `context`, `boot`, później `data`, `web`, `security`. Nie publikujemy `demo`.
 
 ## JetBrains Marketplace
 

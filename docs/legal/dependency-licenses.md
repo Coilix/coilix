@@ -49,7 +49,7 @@
 
 `sbt dependencyLicenseInfo` pokazuje tylko pierwszą licencję z POM-a (dla javassist MPL 1.1, dla reflections WTFPL). Pełne listy z POM-ów potwierdzają, że obie biblioteki dają też Apache-2.0.
 
-## Zależności pluginu kompilatora `@Slf4s` (`slf4s-plugin`)
+## Zależności pluginu kompilatora `@Slf4s` (`compiler-plugin`)
 
 | Zależność | Licencja |
 |---|---|

@@ -1,10 +1,12 @@
 package dev.coilix.common
 package i18n
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.validation.Person
 import dev.coilix.common.validation.Violation
 
 /** A catalog of the tests, listed in the test resources. */
+@Registered
 object ShopMessages extends MessageCatalog("shop") {
 
   val closed: MessageText = MessageText("The shop is closed")

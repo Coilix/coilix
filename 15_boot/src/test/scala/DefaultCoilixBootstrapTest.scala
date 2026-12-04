@@ -130,7 +130,7 @@ final class DefaultCoilixBootstrapTest extends FunSuite {
   }
 
   test("a module with an effect interpreter does not change a context without effectful beans") {
-    assertEquals(withModules(List(EffectModule("io"))).opened(List("dev.coilix.boot.fixture"), Nil, Nil).getBean[Clock].now, 42L)
+    assertEquals(withModules(List(EffectModule())).opened(List("dev.coilix.boot.fixture"), Nil, Nil).getBean[Clock].now, 42L)
   }
 
   test("a module has no effect interpreter by default") {
@@ -145,9 +145,10 @@ final class DefaultCoilixBootstrapTest extends FunSuite {
     DefaultCoilixBootstrap(
       ClassPathScanner.default,
       ApplicationContextBuilder.default,
-      FixedModuleLoader(modules),
+      FixedModuleLoader(FixedModuleLoader.named(modules)),
       BeanDefinitionFactory.default,
-      ComponentCollector.default
+      ComponentCollector.default,
+      ComponentProvider.builtIn.environment
     )
 
   extension (bootstrap: CoilixBootstrap) {

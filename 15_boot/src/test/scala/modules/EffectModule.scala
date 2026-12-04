@@ -10,7 +10,7 @@ import dev.coilix.context.BeanRegistry
 import dev.coilix.context.CoilixModule
 import dev.coilix.context.EffectInterpreter
 
-final class EffectModule(override val name: String) extends CoilixModule {
+final class EffectModule extends CoilixModule {
   override def components: List[Class[?]] = Nil
 
   override def effectInterpreter: Option[EffectInterpreter] = Some(EffectModule.Unused)

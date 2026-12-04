@@ -181,7 +181,7 @@ Nowy termin trafia do słownika w PR, w którym pojawia się pierwszy raz.
 
 ## Dokumentacja API
 
-- Scaladoc wszystkich publikowanych modułów Scali (`common`, `slf4s-plugin`, `config`, `context`, `boot`) jest budowany jako jedna strona przez projekt sbt `docs`, a Javadoc `02_annotations` obok niej w katalogu `javadoc/`. Robi to `sbt docs/apiSite`, wynik jest w `target/out/jvm/scala-<wersja>/coilix-docs/api-site/`.
+- Scaladoc wszystkich publikowanych modułów Scali (`common`, `compiler-plugin`, `config`, `context`, `boot`) jest budowany jako jedna strona przez projekt sbt `docs`, a Javadoc `02_annotations` obok niej w katalogu `javadoc/`. Robi to `sbt docs/apiSite`, wynik jest w `target/out/jvm/scala-<wersja>/coilix-docs/api-site/`.
 - Projekt `docs` podaje do Scaladoc pliki TASTy tych modułów (`Compile / doc / tastyFiles`), więc nie potrzebuje sbt-unidoc. Nowy publikowany moduł Scali dopisuje się do tej listy w `build.sbt`.
 - Linki Scaladoc do adnotacji z `dev.coilix.annotation` prowadzą do Javadoc tej samej linii (`-external-mappings`).
 - Adresy: `/api/<grupa>/X.Y/` dla każdej wydanej linii grupy, budowane z commitu tagu i nadpisywane przy każdym wydaniu poprawkowym tej linii. `/api/core/next/` istnieje tylko jako cel linków w niewydanych przewodnikach i nie jest publikowany.

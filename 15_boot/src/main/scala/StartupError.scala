@@ -7,6 +7,8 @@ import dev.coilix.common.GenericType
 import dev.coilix.common.ResourceIO
 import dev.coilix.common.i18n.Message
 import dev.coilix.common.i18n.Translatable
+import dev.coilix.common.registry.RegistryError
+import dev.coilix.common.registry.RegistryException
 import dev.coilix.config.ConfigError
 import dev.coilix.context.ContextError
 import dev.coilix.context.NoSuchBeanException
@@ -70,6 +72,15 @@ enum StartupError extends Translatable {
   case CollectedComponentRequired(beanName: String, componentClass: Class[?], annotations: String)
 
   /**
+   * Registries of [[dev.coilix.common.registry.Registries]] cannot be loaded, for example because two elements have the same
+   * key.
+   *
+   * @param errors
+   *   the errors of all registries of the phase, at least one
+   */
+  case InvalidRegistries(errors: List[RegistryError])
+
+  /**
    * The configuration of the application cannot be loaded.
    *
    * @param error
@@ -93,6 +104,7 @@ enum StartupError extends Translatable {
       case UnmatchedBeanReplacement(types)                             => UnmatchedBeanReplacementException(types)
       case CollectedComponentConflict(componentClass, names)           => CollectedComponentConflictException(componentClass, names)
       case CollectedComponentRequired(beanName, componentClass, names) => notABean(beanName, componentClass, names)
+      case InvalidRegistries(errors)                                   => RegistryException(errors)
       case Configuration(error)                                        => error.exception
       case Context(error)                                              => error.exception
     }
@@ -105,6 +117,7 @@ enum StartupError extends Translatable {
       case error: UnmatchedBeanReplacement      => StartupMessages.unmatchedBeanReplacement(error)
       case error: CollectedComponentConflict    => StartupMessages.collectedComponentConflict(error)
       case error: CollectedComponentRequired    => StartupMessages.collectedComponentRequired(error)
+      case error: InvalidRegistries             => StartupMessages.invalidRegistries(error)
       case Configuration(error) => error.text
       case Context(error)       => error.text
     }

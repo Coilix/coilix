@@ -51,7 +51,7 @@ object App extends CoilixIOApp
 |---|---|
 | `coilix-common` | shared types |
 | `coilix-annotations` | runtime annotations (Java) |
-| `coilix-slf4s-plugin` | `@Slf4s` compiler plugin |
+| `coilix-compiler-plugin` | `@Slf4s` compiler plugin |
 | `coilix-config` | configuration loading and component overrides |
 | `coilix-context` | the IoC container |
 | `coilix-boot` | application startup |

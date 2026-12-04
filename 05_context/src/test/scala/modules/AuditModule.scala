@@ -1,8 +1,9 @@
 package dev.coilix.context
 package modules
 
-final class AuditModule extends CoilixModule {
-  override def name: String = "audit"
+import dev.coilix.annotation.Registered
 
+@Registered
+object AuditModule extends CoilixModule {
   override def components: List[Class[?]] = Nil
 }

@@ -153,7 +153,7 @@ final class AsyncDefinitionProcessorTest extends CatsEffectSuite {
 
   private def contextOf(): ConfigurableApplicationContext =
     ApplicationContextBuilder.default.build(
-      (ConcurrencyModule().components ++ List(classOf[PdfReportRenderer], classOf[ReportDesk]))
+      (ConcurrencyModule.components ++ List(classOf[PdfReportRenderer], classOf[ReportDesk]))
         .flatMap(BeanDefinitionFactory.default.create)
         .map(processor.process)
     )

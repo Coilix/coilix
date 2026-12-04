@@ -1,9 +1,11 @@
 package dev.coilix.config
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 
 /** The messages of [[dev.coilix.config.ConfigError]], with keys under `coilix.config`. */
+@Registered
 object ConfigMessages extends MessageCatalog("coilix.config") {
 
   /** The message of [[dev.coilix.config.ConfigError.Unparsable]]. */

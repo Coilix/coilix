@@ -7,13 +7,15 @@ package i18n
  * [[dev.coilix.common.validation.ViolationTemplate]]. Their keys start with `keyPrefix`:
  *
  * ```scala
+ * @Registered
  * object ShopMessages extends MessageCatalog("shop") {
  *   val closed: MessageText = MessageText("The shop is closed")                          // shop.closed
  *   val tooMany: ViolationTemplate[Int] = ViolationTemplate[Int]("At most %s items")(_.toString)  // shop.too.many
  * }
  * ```
  *
- * A catalog is listed by its full name in `META-INF/coilix/message-catalogs` of the resources of its module. From there
+ * A catalog is an object annotated with `@Registered`, which puts it into the registry
+ * [[dev.coilix.common.i18n.MessageCatalogs]]. From there
  * [[dev.coilix.common.i18n.MessageFilesGenerator]] writes the message files of each language, with the English text above
  * each key and empty texts to translate, and [[dev.coilix.common.i18n.MessageFilesCheck]] fails a test when the files no
  * longer match the code.
@@ -40,9 +42,6 @@ abstract class MessageCatalog(val keyPrefix: String) {
 
 /** Keys of the messages of catalogs. */
 object MessageCatalog {
-
-  /** The path of the resource that lists the catalogs of a module, one full object name in each line. */
-  val listing: String = "META-INF/coilix/message-catalogs"
 
   /** The key of the message `name` in a catalog with `prefix`. */
   def keyOf(prefix: String, name: String): String = if (prefix.isEmpty) name else s"$prefix.$name"

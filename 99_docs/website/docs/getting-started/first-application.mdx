@@ -19,7 +19,7 @@ Coilix needs Scala 3.9 or newer and JDK 17 or newer. Add the startup module and 
 ```scala
 libraryDependencies += "dev.coilix" %% "coilix-boot" % "<version>"
 libraryDependencies += "org.slf4j" % "slf4j-simple" % "<version>"
-addCompilerPlugin("dev.coilix" %% "coilix-slf4s-plugin" % "<version>")
+addCompilerPlugin("dev.coilix" %% "coilix-compiler-plugin" % "<version>")
 ```
 
 `slf4j-simple` prints log messages to the console. You can use any other SLF4J provider instead.

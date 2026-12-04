@@ -39,18 +39,14 @@ Katalog komunikatów to obiekt, który rozszerza `MessageCatalog` z przedrostkie
 
 Klucz to przedrostek i nazwa `val` w słowach rozdzielonych kropkami, tu `garage.pickup.ready`. Kompilator odrzuca szablon, w którym liczba `%s` różni się od liczby funkcji, szablon z innym specyfikatorem formatu, dwie różne funkcje czytające to samo pole i komunikat, który nie jest przypisany wprost do `val`.
 
-Katalogi modułu są wymienione pełnymi nazwami, po jednym w linii, w `src/main/resources/META-INF/coilix/message-catalogs`:
-
-```text
-com.example.translations.GarageMessages
-```
+Katalog ma adnotację `@Registered`, więc trafia do rejestru `MessageCatalogs` bez wymieniania go gdziekolwiek (zob. [Rejestry](registries.mdx)).
 
 ## Wygeneruj pliki komunikatów
 
-`MessageFilesGenerator` pisze plik każdego języka z katalogów wymienionych w katalogu zasobów, z nazwą bazową plików:
+`MessageFilesGenerator` pisze plik każdego języka z katalogów z pakietu i jego podpakietów do katalogu zasobów, z nazwą bazową plików:
 
 ```bash
-sbt "garage/runMain dev.coilix.common.i18n.MessageFilesGenerator garage/src/main/resources garage/messages pl en"
+sbt "garage/runMain dev.coilix.common.i18n.MessageFilesGenerator garage/src/main/resources garage/messages com.example pl en"
 ```
 
 Każdy komunikat dostaje swój tekst angielski jako komentarz i linię do przetłumaczenia. Komunikat, którego argumenty zawierają `count`, dostaje linię dla każdej formy liczby mnogiej języka, z nazwami z Unicode CLDR: `one`, `few`, `many` i `other`. Generator zachowuje przetłumaczone teksty, dopisuje puste linie dla nowych komunikatów i pomija klucze, których nie ma już w kodzie, więc można go uruchamiać po każdej zmianie komunikatów:
@@ -67,7 +63,7 @@ Plik komunikatów to plik `.properties` w UTF-8, nazwany od nazwy bazowej i jęz
 
 <CodeBlock language="scala" title="GarageMessagesTest.scala">{GarageMessagesTest}</CodeBlock>
 
-Test pada z jedną linią na każdy problem: klucz z kodu, którego brakuje w pliku, klucz z pliku, którego nie ma już w kodzie, tekst angielski zmieniony w kodzie od wygenerowania pliku, tekst jeszcze nieprzetłumaczony, placeholder, który nie jest argumentem komunikatu, i katalog niewymieniony w `message-catalogs`. Pierwsze trzy naprawia uruchomienie generatora, pozostałe tłumacz. Coilix sprawdza tak własne pliki.
+Test pada z jedną linią na każdy problem: klucz z kodu, którego brakuje w pliku, klucz z pliku, którego nie ma już w kodzie, tekst angielski zmieniony w kodzie od wygenerowania pliku, tekst jeszcze nieprzetłumaczony, placeholder, który nie jest argumentem komunikatu, i katalog bez adnotacji `@Registered`. Pierwsze trzy naprawia uruchomienie generatora, pozostałe tłumacz. Coilix sprawdza tak własne pliki.
 
 ## Języki
 

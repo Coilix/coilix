@@ -52,13 +52,13 @@ final class StartupEventsTest extends CatsEffectSuite {
   }
 
   private def withEvents(beanClasses: Class[?]*): List[Class[?]] =
-    ConcurrencyModule().components ++ EventsModule().components ++ beanClasses
+    ConcurrencyModule.components ++ EventsModule.components ++ beanClasses
 
   private def contextOf(beanClasses: List[Class[?]]): Resource[IO, ConfigurableApplicationContext] =
     ContextError.raised(ApplicationContextBuilder.default.create(
       beanClasses.flatMap(BeanDefinitionFactory.default.create),
       Nil,
-      ConcurrencyModule().effectInterpreter
+      ConcurrencyModule.effectInterpreter
     ))
       .evalTap(_.start)
 }

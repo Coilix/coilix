@@ -6,6 +6,9 @@ import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.GenericType
+import dev.coilix.common.registry.RegistryEntry
+import dev.coilix.common.registry.RegistryPhase
+import dev.coilix.config.Environment
 import dev.coilix.context.ApplicationContextBuilder
 import dev.coilix.context.BeanDefinition
 import dev.coilix.context.BeanDefinitionFactory
@@ -21,10 +24,13 @@ import dev.coilix.context.ResourceT
 import java.lang.annotation.Annotation
 
 /**
- * Scans each base package, drops the beans of classes found in more than one package (while `@Bean` methods of one class
+ * Initializes the registries of [[dev.coilix.common.registry.Registries]] in the phase
+ * [[dev.coilix.common.registry.RegistryPhase.Bootstrap]], scans each base package, drops the beans of classes found in more than one package (while `@Bean` methods of one class
  * that return the same type stay separate beans), adds the components of the enabled modules, applies
  * the [[dev.coilix.context.DefinitionProcessor]]s of the modules, leaves out the replaced beans, adds the extra definitions, and
- * builds the context. The names of replaced beans are dropped from [[dev.coilix.context.BeanDefinition.dependsOn]] of the
+ * builds the context with every registry as a bean, named by the name of the registry, and then initializes the registries
+ * in the phase [[dev.coilix.common.registry.RegistryPhase.Context]] with the beans of the context. Errors of the registries
+ * of a phase stop the start with a [[dev.coilix.boot.StartupError.InvalidRegistries]] that lists them all. The names of replaced beans are dropped from [[dev.coilix.context.BeanDefinition.dependsOn]] of the
  * others, because the replacement is a ready instance. The [[dev.coilix.context.EffectInterpreter]] of the enabled module that
  * gives one creates the beans made by effects; two such modules stop the start with a
  * [[dev.coilix.boot.StartupError.ConflictingEffectInterpreters]].
@@ -45,14 +51,17 @@ import java.lang.annotation.Annotation
  *   creates the definitions of module components
  * @param collector
  *   creates the definition of the `collectedComponents` bean
+ * @param environment
+ *   the configuration and profiles that the registries see
  */
 @Slf4s
 case class DefaultCoilixBootstrap(
-  scanner:   ClassPathScanner,
-  builder:   ApplicationContextBuilder,
-  modules:   ModuleLoader,
-  factory:   BeanDefinitionFactory,
-  collector: ComponentCollector
+  scanner:     ClassPathScanner,
+  builder:     ApplicationContextBuilder,
+  modules:     ModuleLoader,
+  factory:     BeanDefinitionFactory,
+  collector:   ComponentCollector,
+  environment: Environment
 ) extends CoilixBootstrap {
 
   override def start(
@@ -61,9 +70,21 @@ case class DefaultCoilixBootstrap(
     singletons:       List[RegisteredBean],
     replacements:     BeanReplacements
   ): ResourceT[StartupError, ConfigurableApplicationContext] =
-    EitherT(Resource.eval(IO.blocking(planned(basePackages, extraDefinitions, singletons, replacements))))
-      .flatMap((definitions, interpreter) => builder.create(definitions, singletons, interpreter).leftMap(StartupError.Context(_)))
+    registries(RegistryPhase.Bootstrap, EnvironmentRegistryContext(environment))
+      .flatMap(_ => EitherT(Resource.eval(IO.blocking(planned(basePackages, extraDefinitions, singletons, replacements)))))
+      .flatMap((definitions, interpreter) => created(definitions, singletons, interpreter))
+      .flatTap(context => registries(RegistryPhase.Context, EnvironmentRegistryContext(environment, context)))
       .semiflatTap(context => Resource.eval(logF.info(s"Context ready with beans: ${context.beanNames.mkString(", ")}")))
+
+  private def registries(phase: RegistryPhase, context: EnvironmentRegistryContext): ResourceT[StartupError, Unit] =
+    EitherT(Resource.eval(StartupRegistries.initialized(phase, context)))
+
+  private def created(
+    definitions: List[BeanDefinition],
+    singletons:  List[RegisteredBean],
+    interpreter: Option[EffectInterpreter]
+  ): ResourceT[StartupError, ConfigurableApplicationContext] =
+    builder.create(definitions, singletons ++ StartupRegistries.beans, interpreter).leftMap(StartupError.Context(_))
 
   private def planned(
     basePackages:     List[String],
@@ -71,7 +92,8 @@ case class DefaultCoilixBootstrap(
     singletons:       List[RegisteredBean],
     replacements:     BeanReplacements
   ): Either[StartupError, (List[BeanDefinition], Option[EffectInterpreter])] = {
-    val loaded      = modules.load()
+    val entries     = modules.load()
+    val loaded      = entries.map(_.element)
     val annotations = loaded.flatMap(_.collects).distinct
     val collected   = collectedClasses(basePackages, loaded, annotations)
     val processed   = processedBy(loaded)(discovered(basePackages) ++ fromModules(loaded, annotations))
@@ -79,15 +101,15 @@ case class DefaultCoilixBootstrap(
       discovered  <- kept(processed, replacements)
       beans        = discovered ++ extraDefinitions
       _           <- checkCollected(beans, singletons, collected, annotations)
-      interpreter <- effectInterpreter(loaded)
+      interpreter <- effectInterpreter(entries)
     } yield (beans ++ collectedDefinition(collected, annotations), interpreter)
   }
 
-  private def effectInterpreter(loaded: List[CoilixModule]): Either[StartupError, Option[EffectInterpreter]] =
-    loaded.filter(_.effectInterpreter.isDefined) match {
+  private def effectInterpreter(entries: List[RegistryEntry[CoilixModule]]): Either[StartupError, Option[EffectInterpreter]] =
+    entries.filter(_.element.effectInterpreter.isDefined) match {
       case Nil           => Right(None)
-      case module :: Nil => Right(module.effectInterpreter)
-      case modules       => Left(StartupError.ConflictingEffectInterpreters(modules.map(_.name)))
+      case module :: Nil => Right(module.element.effectInterpreter)
+      case modules       => Left(StartupError.ConflictingEffectInterpreters(modules.map(_.key)))
     }
 
   private def processedBy(loaded: List[CoilixModule])(definitions: List[BeanDefinition]): List[BeanDefinition] =

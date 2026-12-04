@@ -8,6 +8,7 @@ import dev.coilix.boot.jobs.JobsModule
 import dev.coilix.boot.modules.EffectModule
 import dev.coilix.boot.modules.FixedModuleLoader
 import dev.coilix.common.GenericType
+import dev.coilix.common.registry.RegistryEntry
 import dev.coilix.config.ComponentProvider
 import dev.coilix.context.ApplicationContextBuilder
 import dev.coilix.context.BeanDefinitionFactory
@@ -37,7 +38,11 @@ final class DefaultCoilixBootstrapErrorTest extends CatsEffectSuite {
   }
 
   test("gives an error when two modules give an effect interpreter") {
-    errorOf(List(EffectModule("io"), EffectModule("zio")), List("dev.coilix.boot.fixture"))
+    errorOf(
+      Nil,
+      List("dev.coilix.boot.fixture"),
+      named = List(RegistryEntry("io", EffectModule()), RegistryEntry("zio", EffectModule()))
+    )
       .map(error => assertEquals(error, Some(StartupError.ConflictingEffectInterpreters(List("io", "zio")))))
   }
 
@@ -55,16 +60,20 @@ final class DefaultCoilixBootstrapErrorTest extends CatsEffectSuite {
   private def errorOf(
     modules:      List[CoilixModule],
     basePackages: List[String],
-    replacements: BeanReplacements = BeanReplacements.none
+    replacements: BeanReplacements                  = BeanReplacements.none,
+    named:        List[RegistryEntry[CoilixModule]] = Nil
   ): IO[Option[StartupError]] =
-    bootstrapWith(modules).start(basePackages, Nil, Nil, replacements).value.use(result => IO.pure(result.left.toOption))
+    bootstrapWith(FixedModuleLoader.named(modules) ++ named).start(basePackages, Nil, Nil, replacements).value.use(result =>
+      IO.pure(result.left.toOption)
+    )
 
-  private def bootstrapWith(modules: List[CoilixModule]): CoilixBootstrap =
+  private def bootstrapWith(modules: List[RegistryEntry[CoilixModule]]): CoilixBootstrap =
     DefaultCoilixBootstrap(
       ClassPathScanner.default,
       ApplicationContextBuilder.default,
       FixedModuleLoader(modules),
       BeanDefinitionFactory.default,
-      ComponentCollector.default
+      ComponentCollector.default,
+      ComponentProvider.builtIn.environment
     )
 }

@@ -1,9 +1,11 @@
 package dev.coilix.cluster
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 
 /** The messages of [[dev.coilix.cluster.ClusterError]], with keys under `coilix.cluster`. */
+@Registered
 object ClusterMessages extends MessageCatalog("coilix.cluster") {
 
   /** The message of [[dev.coilix.cluster.ClusterError.Unreachable]]. */

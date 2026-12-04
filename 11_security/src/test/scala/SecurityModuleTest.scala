@@ -24,7 +24,7 @@ final class SecurityModuleTest extends CatsEffectSuite {
     ContextError
       .raised(
         ApplicationContextBuilder.default.create(
-          SecurityModule().components.flatMap(BeanDefinitionFactory.default.create),
+          SecurityModule.components.flatMap(BeanDefinitionFactory.default.create),
           RegisteredBean.of[Environment]("environment", environment) :: singletons.toList,
           None
         )

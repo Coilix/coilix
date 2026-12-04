@@ -1,10 +1,12 @@
 package dev.coilix.web
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 import dev.coilix.common.i18n.MessageText
 
 /** The messages of the problems that Coilix answers itself, with keys under `coilix.web`. */
+@Registered
 object WebMessages extends MessageCatalog("coilix.web") {
 
   /** The request failed with an unexpected error. */

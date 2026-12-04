@@ -10,7 +10,7 @@ import dev.coilix.boot.CoilixIOApp
  * other vehicle, or any `--key=value` option to override the configuration in `application.yaml`.
  *
  * Only the `access`, `vehicle` and `workshop` packages are scanned. The `diagnostics` package is an optional module added
- * through `META-INF/services`, and `--workshop.telematics.enabled=true` turns on the telematics uplink.
+ * through the registry of modules, and `--workshop.telematics.enabled=true` turns on the telematics uplink.
  *
  * The workshop is a `CoilixIOApp`: its context lives in the main fiber of cats-effect, whose runtime is the `ioRuntime` bean.
  * It serves its HTTP endpoints on port 8080 and its health on port 8081 and runs until it is stopped, with Ctrl+C or a

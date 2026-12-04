@@ -1,5 +1,6 @@
 package dev.coilix.concurrency
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.ResourceIO
 import dev.coilix.context.CoilixModule
 import dev.coilix.context.DefinitionProcessor
@@ -16,9 +17,8 @@ import dev.coilix.context.EffectInterpreter
  * The module is part of the core and is on the classpath of `coilix-boot`. It can be disabled with
  * `coilix.modules.concurrency.enabled = false`.
  */
-final class ConcurrencyModule extends CoilixModule {
-
-  override def name: String = "concurrency"
+@Registered
+object ConcurrencyModule extends CoilixModule {
 
   override def components: List[Class[?]] = List(classOf[ConcurrencyConfiguration], classOf[CatsEffectConfiguration])
 

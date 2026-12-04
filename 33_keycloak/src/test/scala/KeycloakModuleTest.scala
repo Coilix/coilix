@@ -2,6 +2,7 @@ package dev.coilix.keycloak
 
 import cats.effect.IO
 import dev.coilix.config.valuetype.Secret
+import dev.coilix.context.CoilixModules
 import dev.coilix.keycloak.shop.ShopRealm
 import dev.coilix.security.Authenticator
 import dev.coilix.security.Credentials
@@ -92,6 +93,6 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
   }
 
   test("names the module keycloak") {
-    assertEquals(KeycloakModule().name, "keycloak")
+    assertEquals(CoilixModules.keyOf(KeycloakModule), Some("keycloak"))
   }
 }

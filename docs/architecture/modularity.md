@@ -13,14 +13,14 @@ Użytkownik dodaje tylko te moduły, których potrzebuje. Aplikacja konsolowa u�
 | testy | `testkit` | nie (tylko w zależnościach testowych) | rdzenia i `boot` |
 | funkcje | `data`, `web` | nie | rdzenia, nigdy od `boot` ani od innej funkcji |
 | integracje | np. `web-circe` | nie | rdzenia i dokładnie tych funkcji, które łączy |
-| narzędzia | `slf4s-plugin` | nie (tylko przy `@Slf4s`) | niczego z frameworka w runtime |
+| narzędzia | `compiler-plugin` | nie (tylko przy `@Slf4s` i `@Registered`) | niczego z frameworka w runtime |
 | przykłady | `demo` | nie, niepublikowane | czegokolwiek |
 
 ## Zasady
 
 1. **Rdzeń i `boot` nie znają modułów funkcji.** Nie zależą od nich w `build.sbt` i nie odwołują się do ich klas, nawet przez nazwę w stringu.
 2. **Moduły funkcji nie zależą od siebie nawzajem.** Połączenie dwóch funkcji (np. JSON dla endpointów HTTP) idzie do osobnego modułu integracyjnego, który zależy od obu. Model wspólny dla wielu funkcji, jak autoryzacja (`security`, ADR 0073), leży w rdzeniu, więc integracje nie są potrzebne.
-3. **Moduł funkcji podłącza się przez SPI.** Udostępnia implementację traitu `CoilixModule` z `context` i rejestruje ją w `META-INF/services/dev.coilix.context.CoilixModule`. `boot` wczytuje moduły z classpath przez `java.util.ServiceLoader` i dodaje ich definicje beanów do kontekstu.
+3. **Moduł funkcji podłącza się przez rejestr.** Udostępnia obiekt z `@Registered` rozszerzający trait `CoilixModule` z `context`, więc trafia do rejestru `CoilixModules` (ADR 0095). `boot` wczytuje moduły z rejestru i dodaje ich definicje beanów do kontekstu.
 4. **Moduł można wyłączyć w configu** (`coilix.modules.<nazwa>.enabled = false`) mimo obecności na classpath.
 5. **Ciężkie zależności zewnętrzne tylko w modułach funkcji.** Rdzeń zależy wyłącznie od biblioteki Scali, `slf4j-api`, bibliotek configu i skanera classpath. Serwer HTTP, JDBC i kryptografia nie mogą trafić do rdzenia.
 6. **Adnotacje.** Adnotacje rdzenia są w `annotations`. Adnotacje konkretnej funkcji (np. mapowania HTTP) trafiają do osobnego modułu Java tej funkcji (np. `web-annotations`), żeby `annotations` nie rosło o rzeczy niepotrzebne aplikacji bez tej funkcji.
@@ -34,7 +34,7 @@ common ← config ← context ← boot ← testkit ← demo (testy)
 annotations ↗        ↖ data
                      ↖ web
 security (rdzeń) ← web, GraphQL
-slf4s-plugin (plugin kompilatora dla modułów z @Slf4s)
+compiler-plugin (plugin kompilatora: @Slf4s i @Registered, w każdym module Scali)
 ```
 
 - `boot` zależy tylko od `context`, `concurrency` i `events` (moduły rdzenia, które podłączają się przez `CoilixModule` jak moduły funkcji, ADR 0020 i 0025), a `data` i `web` tylko od rdzenia (`web` od `concurrency`, `diagnostics` i `security`, COILIX-00010). Pilnuje tego `checkModuleLayers` w buildzie.
@@ -46,20 +46,18 @@ slf4s-plugin (plugin kompilatora dla modułów z @Slf4s)
 
 ```scala
 trait CoilixModule {
-  def name: String
-
   def components: List[Class[?]]
 
   def collects: List[Class[? <: Annotation]] = Nil
 }
 
 trait ModuleLoader {
-  def load(): List[CoilixModule]
+  def load(): List[RegistryEntry[CoilixModule]]
 }
 ```
 
 - Moduł podaje klasy komponentów, a nie gotowe definicje. `DefaultCoilixBootstrap` tworzy z nich definicje tym samym `BeanDefinitionFactory` co dla klas ze skanowania, więc działają adnotacje komponentów, `@Bean` w klasach `@Configuration` i metody cyklu życia.
-- `ServiceLoaderModuleLoader` (w `context`) wczytuje moduły przez `ServiceLoader` z classloadera kontekstowego wątku, sortuje je po nazwie i pomija te z `coilix.modules.<nazwa>.enabled = false`. Każdy wczytany i pominięty moduł trafia do logu.
+- `RegistryModuleLoader` (w `context`) bierze moduły z rejestru `CoilixModules` (posortowane po kluczu) i pomija te z `coilix.modules.<nazwa>.enabled = false`, gdzie nazwa to klucz modułu w rejestrze: prosta nazwa klasy bez `Module` w kebab case albo nazwa z `@Registered(name = ...)`. Każdy wczytany i pominięty moduł trafia do logu.
 - `ModuleLoader` ma `given ConfigPath` (`coilix.context.module-loader`) i `default`, więc można go podmienić, np. w testach.
 - Moduł może zbierać klasy z własną adnotacją zamiast robić z nich beany (`collects`, ADR 0017). Dostaje je przez bean `CollectedComponents` i sam decyduje, kiedy je tworzy. Adnotację trzyma moduł adnotacji tej funkcji (np. `processing-annotations`), więc rdzeń jej nie zna.
 - Definicje z modułów idą razem z definicjami ze skanowania, bez usuwania duplikatów. Konflikt (ten sam typ z modułu i z aplikacji) rozstrzygają istniejące reguły `@Primary` i `CandidateSelector`, a nie kolejność.

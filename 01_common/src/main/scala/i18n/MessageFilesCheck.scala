@@ -19,8 +19,8 @@ import scala.jdk.CollectionConverters.*
  * }
  * ```
  *
- * The module is the classpath entry (a directory or a jar) of the catalog passed in: the check reads its listing of catalogs
- * and its files of `baseName`, not those of other modules.
+ * The module is the classpath entry (a directory or a jar) of the catalog passed in: the check reads the catalogs of
+ * [[dev.coilix.common.i18n.MessageCatalogs]] in it and its files of `baseName`, not those of other modules.
  */
 object MessageFilesCheck {
 
@@ -29,12 +29,11 @@ object MessageFilesCheck {
     val classLoader = catalog.getClass.getClassLoader
     val module      = catalog.getClass.getProtectionDomain.getCodeSource.getLocation.toString
     for {
-      listing  <- resource(classLoader, module, MessageCatalog.listing).map(_.getOrElse(""))
-      catalogs <- MessageCatalogs.load(listing, classLoader)
+      catalogs <- IO.blocking(MessageCatalogs.besides(catalog))
       files    <- locales.traverse(locale => resource(classLoader, module, fileName(baseName, locale)).tupleLeft(locale))
     } yield {
       val definitions = catalogs.flatMap(_.definitions)
-      unlisted(catalog, listing) ++ repeated(definitions) ++ files.flatMap((locale, content) =>
+      unregistered(catalog) ++ repeated(definitions) ++ files.flatMap((locale, content) =>
         problemsOfFile(definitions, fileName(baseName, locale), locale, content)
       )
     }
@@ -80,10 +79,12 @@ object MessageFilesCheck {
     else
       (Placeholders.names(text) -- definition.placeholders).toList.sorted.map(name => s"$key has the unknown placeholder {$name}")
 
-  private def unlisted(catalog: MessageCatalog, listing: String): List[String] = {
-    val name = catalog.getClass.getName.stripSuffix("$")
-    Option.when(!MessageCatalogs.names(listing).contains(name))(s"$name is not listed in ${MessageCatalog.listing}").toList
-  }
+  private def unregistered(catalog: MessageCatalog): List[String] =
+    Option
+      .when(
+        MessageCatalogs.keyOf(catalog).isEmpty
+      )(s"${catalog.getClass.getName.stripSuffix("$")} is not annotated with @Registered")
+      .toList
 
   private def repeated(definitions: List[MessageDefinition]): List[String] =
     definitions.groupBy(_.key).collect { case (key, same) if same.size > 1 => s"$key is defined ${same.size} times" }.toList.sorted

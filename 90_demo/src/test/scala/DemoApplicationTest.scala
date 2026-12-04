@@ -9,6 +9,7 @@ import dev.coilix.demo.vehicle.Action
 import dev.coilix.demo.vehicle.ModuleKind
 import dev.coilix.demo.vehicle.VehicleRegistry
 import dev.coilix.demo.workshop.BayMonitor
+import dev.coilix.demo.workshop.PackageMenu
 import dev.coilix.demo.workshop.TelematicsUplink
 import dev.coilix.demo.workshop.WorkshopProperties
 import dev.coilix.testkit.CoilixSuite
@@ -58,6 +59,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "clusterSettings",
         "clusterTransport",
         "coilixIORuntime",
+        "coilixModules",
         "collectedComponents",
         "collectingMetricReader",
         "concurrencyConfiguration",
@@ -118,6 +120,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "loggingSettings",
         "longBlockedCheck",
         "mdcContextPropagator",
+        "messageCatalogs",
         "metrics",
         "metricsConfiguration",
         "metricsExposition",
@@ -130,6 +133,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "openTelemetryConfiguration",
         "openTelemetrySettings",
         "ownerApp",
+        "packageMenu",
         "partsDesk",
         "partsQuote",
         "permissionIndex",
@@ -150,6 +154,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "recallBriefing",
         "recallBulletin",
         "recallCheck",
+        "registries",
         "replicaIdentity",
         "scheduledMethodRegistrar",
         "securityConfiguration",
@@ -159,6 +164,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "serviceDesk",
         "serviceJobErrors",
         "serviceJobLedger",
+        "servicePackages",
         "shiftStatistics",
         "silentNotifier",
         "staffAccounts",
@@ -190,6 +196,12 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "workshopShift"
       )
     )
+  }
+
+  shared.test("offers the registered service packages and adds up their hours") {
+    val menu = bean[PackageMenu]
+    assertEquals(menu.offered, List("basic-service", "full-service", "tyres"))
+    assertEquals(menu.hours(List("full-service", "tyres", "paint")), 6)
   }
 
   shared.test("binds the workshop from application.yaml") {

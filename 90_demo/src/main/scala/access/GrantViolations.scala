@@ -1,11 +1,13 @@
 package dev.coilix.demo
 package access
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.validation.Violation
 import dev.coilix.common.validation.ViolationTemplate
 
 /** Reasons an access request is invalid. The codes come from the names of the values. */
+@Registered
 object GrantViolations extends MessageCatalog("access") {
 
   /** The request has no grants. */

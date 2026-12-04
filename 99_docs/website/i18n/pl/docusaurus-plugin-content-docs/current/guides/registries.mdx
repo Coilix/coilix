@@ -1,0 +1,70 @@
+---
+id: registries
+title: Rejestry
+description: Oznacz obiekty adnotacją @Registered i znajdź je w typowanym rejestrze, bez list, także poza kontekstem.
+sidebar_position: 25
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import ServicePlan from '!!raw-loader!@examples/scala/registries/ServicePlan.scala';
+import ServicePlans from '!!raw-loader!@examples/scala/registries/ServicePlans.scala';
+import OilChangePlan from '!!raw-loader!@examples/scala/registries/OilChangePlan.scala';
+import BrakeServicePlan from '!!raw-loader!@examples/scala/registries/BrakeServicePlan.scala';
+import WinterPlans from '!!raw-loader!@examples/scala/registries/WinterPlans.scala';
+import ServicePlansTest from '!!raw-loader!@examples/test/registries/ServicePlansTest.scala';
+
+Ta strona pokazuje, jak zebrać obiekty jednego typu w rejestrze. Obiekt z adnotacją `@Registered` trafia do każdego rejestru swojego typu, także z jarów zależności, więc żadna lista nie musi go wymieniać. Rejestr działa statycznie, np. w kodeku albo w teście bez kontekstu, a start aplikacji sprawdza wszystkie rejestry, zanim cokolwiek ruszy.
+
+## Włącz plugin kompilatora
+
+Plugin kompilatora Coilix zapisuje oznaczone obiekty w trakcie kompilacji. To ten sam plugin, który dodaje loggery `@Slf4s`:
+
+```scala
+addCompilerPlugin("dev.coilix" %% "coilix-compiler-plugin" % "<version>")
+```
+
+Rejestry są w `coilix-common`, więc każda biblioteka może zdefiniować własny.
+
+## Zdefiniuj rejestr
+
+Rejestr to obiekt rozszerzający `Registry[E]` z `KeyBuilder`, który nazywa każdy element od jego klasy i podaje wzorzec kluczy. Rejestr też jest obiektem z `@Registered`, więc start go znajduje:
+
+<CodeBlock language="scala" title="ServicePlan.scala">{ServicePlan}</CodeBlock>
+
+<CodeBlock language="scala" title="ServicePlans.scala">{ServicePlans}</CodeBlock>
+
+`KeyBuilder.kebabCase("Plan")` zamienia `OilChangePlan` na `oil-change`. `KeyBuilder.lowerCamel` daje `oilChangePlan`, a `KeyBuilder.className` zostawia `OilChangePlan`.
+
+## Zarejestruj elementy
+
+Oznacz każdy obiekt adnotacją `@Registered`. Nazwa w adnotacji zastępuje nazwę z klasy i musi pasować do wzorca rejestru:
+
+<CodeBlock language="scala" title="OilChangePlan.scala">{OilChangePlan}</CodeBlock>
+
+<CodeBlock language="scala" title="BrakeServicePlan.scala">{BrakeServicePlan}</CodeBlock>
+
+Zarejestrować można tylko obiekt: adnotacja na klasie albo traicie się nie kompiluje. Obiekt kilku typów trafia do kilku rejestrów. Obiekty skompilowane bez pluginu dodaje się, nadpisując `declaredElements` w rejestrze.
+
+Rejestr podaje elementy przez `get`, `getUnsafe`, `all` i `keys` (posortowane po kluczu), `contains` i `keyOf`.
+
+## Filtruj elementy
+
+Bean rozszerzający `RegistryFilter[E]` wycina elementy z każdego rejestru typu `E`. Z profilem usuwa to, czego dana instalacja nie oferuje:
+
+<CodeBlock language="scala" title="WinterPlans.scala">{WinterPlans}</CodeBlock>
+
+Rejestr może też nadpisać `loadFilter(context)`, który widzi konfigurację i profile. Filtry działają przed sprawdzeniem kluczy, więc filtr może rozstrzygnąć dwa elementy o tym samym kluczu.
+
+<CodeBlock language="scala" title="ServicePlansTest.scala">{ServicePlansTest}</CodeBlock>
+
+## Start i błędy
+
+Start inicjalizuje rejestry w dwóch fazach. Rejestr z `phase` równym `RegistryPhase.Bootstrap`, np. rejestr modułów, wczytuje się przed budową kontekstu, z konfiguracją i profilami. Każdy inny rejestr wczytuje się po zbudowaniu kontekstu, a przed runnerami i startem serwerów, z beanami filtrów z kontekstu. Każdy rejestr jest też beanem nazwanym od swojego obiektu, np. `servicePlans`.
+
+Dwa elementy z tym samym kluczem albo klucz niezgodny ze wzorcem zatrzymują start błędem `StartupError`, który wymienia wszystkie problemy wszystkich rejestrów. Użyty przed startem, np. w teście bez kontekstu, rejestr wczytuje się sam, bez filtrów, i rzuca `RegistryException`, gdy ma błędy.
+
+Rejestr pamięta wynik ostatniej inicjalizacji, wspólny dla całej JVM: kontekst testowy z beanem filtra zostawia rejestr przefiltrowany do startu kolejnego kontekstu.
+
+## Moduły i katalogi komunikatów
+
+Moduły Coilix i aplikacji też są zarejestrowanymi obiektami: `CoilixModule` z `@Registered` jest w rejestrze `CoilixModules` pod nazwą swojej klasy bez `Module` w kebab case, która jest też nazwą w `coilix.modules.<nazwa>.enabled`. Katalogi komunikatów są w rejestrze `MessageCatalogs` (zob. [Tłumaczenia](translations.mdx)).

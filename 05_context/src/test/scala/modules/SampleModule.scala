@@ -1,8 +1,9 @@
 package dev.coilix.context
 package modules
 
-final class SampleModule extends CoilixModule {
-  override def name: String = "sample"
+import dev.coilix.annotation.Registered
 
+@Registered
+object SampleModule extends CoilixModule {
   override def components: List[Class[?]] = List(classOf[SampleService])
 }

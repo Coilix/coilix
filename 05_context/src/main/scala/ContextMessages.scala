@@ -1,9 +1,11 @@
 package dev.coilix.context
 
+import dev.coilix.annotation.Registered
 import dev.coilix.common.i18n.MessageCatalog
 import dev.coilix.common.i18n.MessageTemplate
 
 /** The messages of [[dev.coilix.context.ContextError]], with keys under `coilix.context`. */
+@Registered
 object ContextMessages extends MessageCatalog("coilix.context") {
 
   /** The message of [[dev.coilix.context.ContextError.MissingBean]]: its description. */

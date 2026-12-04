@@ -78,7 +78,7 @@ final class ScheduledMethodRegistrarTest extends FunSuite {
   private def contextOf(beanClasses: Class[?]*): ConfigurableApplicationContext = {
     val environment = Environment.of(TypesafeConfigTree(ConfigFactory.parseString("refresher.delay = 5ms")))
     ApplicationContextBuilder.default.build(
-      (ConcurrencyModule().components ++ beanClasses).flatMap(BeanDefinitionFactory.default.create),
+      (ConcurrencyModule.components ++ beanClasses).flatMap(BeanDefinitionFactory.default.create),
       List(RegisteredBean.of[Environment]("environment", environment))
     )
   }

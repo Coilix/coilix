@@ -1,5 +1,6 @@
 package dev.coilix.processing
 
+import dev.coilix.annotation.Registered
 import dev.coilix.context.CoilixModule
 import dev.coilix.processing.annotation.Processor
 import java.lang.annotation.Annotation
@@ -10,9 +11,8 @@ import java.lang.annotation.Annotation
  *
  * It can be disabled with `coilix.modules.processing.enabled = false`.
  */
-final class ProcessingModule extends CoilixModule {
-
-  override def name: String = "processing"
+@Registered
+object ProcessingModule extends CoilixModule {
 
   override def components: List[Class[?]] = List(classOf[ProcessingConfiguration])
 

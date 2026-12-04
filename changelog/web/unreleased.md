@@ -9,4 +9,5 @@
 
 ### Changed
 
+- **BREAKING** `WebModule` is an object in the registry `CoilixModules` instead of a class listed in `META-INF/services`; code that created the module with `()` uses the object (COILIX-00050).
 - **BREAKING** `WebSettings.corsMethods` is a `List[HttpMethod]`, and `HttpMethod` is `@Enumerated` with its HTTP names in any letter case, so an unknown method in `coilix.web.cors.allowed-methods` stops the startup. Code that builds `WebSettings` passes `HttpMethod.Get` instead of `"GET"` (COILIX-00043).

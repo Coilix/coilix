@@ -1,26 +1,24 @@
 package dev.coilix.common
 package i18n
 
-import cats.effect.IO
-import cats.syntax.all.*
+import dev.coilix.annotation.Registered
+import dev.coilix.common.registry.KeyBuilder
+import dev.coilix.common.registry.Registry
 
-/** Loads the [[dev.coilix.common.i18n.MessageCatalog]] objects named in a listing of catalogs. */
-object MessageCatalogs {
+/**
+ * The registry of message catalogs: every [[dev.coilix.common.i18n.MessageCatalog]] annotated with `@Registered`, named by
+ * its simple name, such as `ShopMessages`.
+ */
+@Registered
+object MessageCatalogs extends Registry[MessageCatalog](KeyBuilder.className) {
 
-  /** The catalog objects named in `listing`, one full object name in each line; empty lines and `#` comments are left out. */
-  def load(listing: String, classLoader: ClassLoader): IO[List[MessageCatalog]] =
-    names(listing).traverse(name => catalog(name, classLoader))
+  /** The catalogs whose objects are in the package or its subpackages, such as `dev.coilix.web`. */
+  def inPackage(packageName: String): List[MessageCatalog] =
+    all.filter(_.getClass.getName.startsWith(s"$packageName."))
 
-  /** The object names of `listing`. */
-  def names(listing: String): List[String] =
-    listing.linesIterator.map(_.trim).filter(line => line.nonEmpty && !line.startsWith("#")).toList
+  /** The catalogs in the same classpath entry, a directory or a jar, as the catalog. */
+  def besides(catalog: MessageCatalog): List[MessageCatalog] =
+    all.filter(other => locationOf(other) == locationOf(catalog))
 
-  private def catalog(name: String, classLoader: ClassLoader): IO[MessageCatalog] =
-    IO.blocking(moduleOf(Class.forName(s"$name$$", true, classLoader))).flatMap {
-      case catalog: MessageCatalog => IO.pure(catalog)
-      case _ => IO.raiseError(CoilixException(s"$name is not an object that extends MessageCatalog"))
-    }
-
-  /** The single instance of an object, read from its static `MODULE$` field, which takes its class as an ignored receiver. */
-  private def moduleOf(objectClass: Class[?]): Any = objectClass.getField("MODULE$").get(objectClass)
+  private def locationOf(catalog: MessageCatalog): String = catalog.getClass.getProtectionDomain.getCodeSource.getLocation.toString
 }

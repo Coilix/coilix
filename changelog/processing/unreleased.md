@@ -15,4 +15,5 @@
 
 ### Changed
 
+- **BREAKING** `ProcessingModule` is an object in the registry `CoilixModules` instead of a class listed in `META-INF/services`; code that created the module with `()` uses the object (COILIX-00050).
 - **BREAKING** The named settings of processors are enums of the configuration: `ProcessorSettings.assignment` is a `ShardAssignmentKind` and `onCompletion` a `CompletionAction`, `FailureDecisionSettings.name` and `afterRetries` are a `FailureDecisionKind`, and `FailureRuleSettings.errorClass` and `stage` are an `ErrorClass` and a `FailureStage`. Names are read ignoring case and an unknown name stops the startup with the known names; `ShardAssignment.of(kind, replica)` replaces `ShardAssignment.named`, and `ProcessingSetupError.UnknownAssignment` is removed. Code that builds these settings passes the enum values instead of texts (COILIX-00043).

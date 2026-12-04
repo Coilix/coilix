@@ -249,11 +249,11 @@ final class DefaultEventBusTest extends CatsEffectSuite {
     ContextError
       .raised(
         ApplicationContextBuilder.default.create(
-          (ConcurrencyModule().components ++ EventsModule().components ++ beanClasses ++ dependencies(beanClasses))
+          (ConcurrencyModule.components ++ EventsModule.components ++ beanClasses ++ dependencies(beanClasses))
             .distinct
             .flatMap(BeanDefinitionFactory.default.create),
           List(RegisteredBean.of[Environment]("environment", environment)),
-          ConcurrencyModule().effectInterpreter
+          ConcurrencyModule.effectInterpreter
         )
       )
       .evalTap(_.start)

@@ -6,8 +6,6 @@ import dev.coilix.context.CoilixModule
 import dev.coilix.context.DefinitionProcessor
 
 final class RenamingModule extends CoilixModule {
-  override def name: String = "renaming"
-
   override def components: List[Class[?]] = Nil
 
   override def definitionProcessors: List[DefinitionProcessor] =

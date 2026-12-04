@@ -39,18 +39,14 @@ A message catalog is an object that extends `MessageCatalog` with the prefix of 
 
 The key is the prefix and the name of the `val` in words separated by dots, here `garage.pickup.ready`. The compiler refuses a template whose number of `%s` differs from the number of functions, a template with another format specifier, two different functions that read the same field, and a message that is not assigned directly to a `val`.
 
-The catalogs of a module are listed by their full names, one in each line, in `src/main/resources/META-INF/coilix/message-catalogs`:
-
-```text
-com.example.translations.GarageMessages
-```
+A catalog is annotated with `@Registered`, so it is in the registry `MessageCatalogs` without being listed anywhere (see [Registries](registries.mdx)).
 
 ## Generate the message files
 
-`MessageFilesGenerator` writes the file of each language from the catalogs listed in a resources directory, with the base name of the files:
+`MessageFilesGenerator` writes the file of each language from the catalogs in a package and its subpackages, into a resources directory, with the base name of the files:
 
 ```bash
-sbt "garage/runMain dev.coilix.common.i18n.MessageFilesGenerator garage/src/main/resources garage/messages pl en"
+sbt "garage/runMain dev.coilix.common.i18n.MessageFilesGenerator garage/src/main/resources garage/messages com.example pl en"
 ```
 
 Each message gets its English text as a comment and a line to translate. A message whose arguments include `count` gets a line for each plural form of the language, with the names of the Unicode CLDR: `one`, `few`, `many` and `other`. The generator keeps the texts already translated, adds empty lines for new messages and leaves out the keys no longer in the code, so it can run after every change of the messages:
@@ -67,7 +63,7 @@ A message file is a `.properties` file in UTF-8, named after its base name and l
 
 <CodeBlock language="scala" title="GarageMessagesTest.scala">{GarageMessagesTest}</CodeBlock>
 
-The test fails with one line for each problem: a key of the code missing from a file, a key of a file no longer in the code, an English text changed in the code since the file was generated, a text not translated yet, a placeholder that is not an argument of its message, and a catalog not listed in `message-catalogs`. The first three are fixed by running the generator, the others by the translator. Coilix checks its own files this way.
+The test fails with one line for each problem: a key of the code missing from a file, a key of a file no longer in the code, an English text changed in the code since the file was generated, a text not translated yet, a placeholder that is not an argument of its message, and a catalog not annotated with `@Registered`. The first three are fixed by running the generator, the others by the translator. Coilix checks its own files this way.
 
 ## Languages
 
