@@ -54,7 +54,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00048 | [Batching zapytań i persisted queries w GraphQL](COILIX-00048_graphql_batching_persisted_queries.md) | niski | do zrobienia |
 | COILIX-00049 | [Warstwa danych, Elasticsearch i dynamiczne zapytania](COILIX-00049_data_layer.md) | wysoki | do omówienia |
 | COILIX-00050 | [Rejestry obiektów oznaczonych adnotacją](COILIX-00050_registries.md) | wysoki | zrobione (ADR 0095) |
-| COILIX-00051 | [Taśma komend CQRS (`cqrs`)](COILIX-00051_cqrs_command_line.md) | najwyższy | do zrobienia: projekt uzgodniony (ADR 0096), moduł `36_cqrs` |
+| COILIX-00051 | [Taśma komend CQRS (`cqrs`)](COILIX-00051_cqrs_command_line.md) | najwyższy | zrobione (ADR 0096), moduł `36_cqrs` |
 | COILIX-00052 | [Komendy CQRS przez Kafkę (`cqrs-kafka`)](COILIX-00052_cqrs_kafka.md) | wysoki | do zrobienia, po COILIX-00051 |
 | COILIX-00053 | [Opóźnione wykonanie zadań (`DelayedTasks`)](COILIX-00053_delayed_tasks.md) | wysoki | do zrobienia, po COILIX-00051 |
 

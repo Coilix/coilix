@@ -1,0 +1,87 @@
+---
+id: cqrs
+title: Command line (CQRS)
+description: Change the states of the application with typed commands that run through one line of stations, from loading and access checks to saving with retries and effects.
+sidebar_position: 26
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Book from '!!raw-loader!@examples/scala/cqrs/Book.scala';
+import AddBook from '!!raw-loader!@examples/scala/cqrs/AddBook.scala';
+import LendBook from '!!raw-loader!@examples/scala/cqrs/LendBook.scala';
+import Shelf from '!!raw-loader!@examples/scala/cqrs/Shelf.scala';
+import LibraryConfiguration from '!!raw-loader!@examples/scala/cqrs/LibraryConfiguration.scala';
+import LibraryTest from '!!raw-loader!@examples/test/cqrs/LibraryTest.scala';
+
+This page shows how an application changes its states with commands. A command holds only the logic of the change. The command line around it loads the state, checks access, saves the result with optimistic locking, retries after a conflict and runs the effects, the same way for every command of a type of state.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-cqrs" % "<version>"
+```
+
+## Commands
+
+A command extends one of four kinds, typed with the key `K`, the base type of the states of the line `B`, the type of its own state `S <: B`, the outcome `O`, the error `E` and the read-only context `RCtx`:
+
+| Kind | Logic | Without a state | With a state |
+|---|---|---|---|
+| `CreateCommand` | `create`, `update(existing)` | `create` | depends on `onExist`: `Abort` fails with `alreadyExists`, `UpdateIfExist` calls `update`, `Replace` calls `create` |
+| `UpdateCommand` | `update(existing)` | `notFound` | `update` |
+| `DeleteCommand` | `delete(existing)`, `whenMissing(key)` | `whenMissing`, by default `notFound` | `delete` |
+| `UpsertCommand` | `upsert(before)` | `upsert(None)` | `upsert(Some(state))` |
+
+<CodeBlock language="scala" title="Book.scala">{Book}</CodeBlock>
+
+<CodeBlock language="scala" title="AddBook.scala">{AddBook}</CodeBlock>
+
+<CodeBlock language="scala" title="LendBook.scala">{LendBook}</CodeBlock>
+
+The methods return a `Step[E, A]`, to which a plain value, an `IO` and an `EitherIO` convert, so the logic returns the plainest form that fits and `fail(error)` ends it with an error of the application. The rules of the command come from `violations`, all reported at once as `invalid`, and from `validate`, which may use the context. `conflictRetry` overrides the retries of the line for one command.
+
+Each command has a `CommandType` in its companion object, annotated with `@Registered`. It names the command in the registry `Commands`, and the start of a context with command lines stops when the states of a command have no command line or more than one. A context without command lines does not use commands, so it starts even with commands of libraries on the classpath.
+
+## The command line
+
+The line is a bean of the application, declared with `CommandLine(...)` from its stations:
+
+| Station | Trait | Default |
+|---|---|---|
+| contexts of the run | `CommandContextFactory[Ctx, RCtx]` | required; `pure` builds them from the `CommandOrigin` |
+| loading | `StateLoader[K, B, E]` | required |
+| access | `AccessGuard[K, B, E, RCtx]`, after the loading and before the logic | `allowAll` |
+| enrichment | `OutcomeEnricher[K, B, O, E, RCtx]`, after the logic | `identity` |
+| saving | `StateWriter[K, B, O, E]` with the expected `Version` | required |
+| effects | `OutcomeEffects[K, B, O, E, Ctx]` with `recover` | `none` |
+| change | `StateEquivalence[B]`, what counts as no change | `natural` |
+
+<CodeBlock language="scala" title="Shelf.scala">{Shelf}</CodeBlock>
+
+<CodeBlock language="scala" title="LibraryConfiguration.scala">{LibraryConfiguration}</CodeBlock>
+
+A state of another type than the command's counts as missing. The line compares the state before and after as a `Change` (`Created`, `Updated`, `Deleted` or `NoChange`) and does not save a `NoChange`. A `WriteFailure.Conflict` of the writer loads the state again and runs the logic again after a wait, while tries and time are left, and fails with `conflict` after that. The effects run once, after the saving. An error that `recover` does not handle becomes `effectsFailed`, because the state is already saved.
+
+## Outcomes of the application
+
+`Outcome[+S]` gives the line only `after`, the state after the command. `StateOutcome` is enough when the change is all there is. An application with events or follow-up commands defines its own outcome with more fields, handles them in its effects and adds a conversion from a bare state in the companion object of the outcome, so the commands return states directly.
+
+## Send commands
+
+The `commandBus` bean finds the line of the command by the base type of its states. `send(command, origin)` returns the `Processed` result with the key, the `Change` and the outcome, or the error of the application:
+
+<CodeBlock language="scala" title="LibraryTest.scala">{LibraryTest}</CodeBlock>
+
+`CommandOrigin.of(principal, source)` gives the command an identifier and a correlation identifier. `origin.followUp` makes the origin of a command sent by the effects, with the same correlation and the command before it as the cause.
+
+## Configuration and metrics
+
+| Key | Default | Meaning |
+|---|---|---|
+| `coilix.cqrs.conflict-retry.max-attempts` | `3` | tries of a command, the first included |
+| `coilix.cqrs.conflict-retry.initial-delay` | `20ms` | the wait after the first conflict, doubled after each next one |
+| `coilix.cqrs.conflict-retry.max-delay` | `50ms` | the longest wait |
+| `coilix.cqrs.conflict-retry.jitter` | `0.5` | the random part of each wait |
+| `coilix.cqrs.conflict-retry.max-time` | `500ms` | the time after which no try starts |
+
+`send(command, origin, retry)` overrides them for one call, and `conflictRetry` of a command wins over both. The bus records `coilix_cqrs_commands_total` and `coilix_cqrs_command_duration_seconds` with the tags `command` and `result` (`ok`, `rejected`, `failed`), `coilix_cqrs_conflicts_total` and `coilix_cqrs_effects_failures_total`.

@@ -4,6 +4,7 @@ package registry
 import cats.effect.IO
 import dev.coilix.common.registry.garage.DoubledTools
 import dev.coilix.common.registry.garage.Hammer
+import dev.coilix.common.registry.garage.LiftedTools
 import dev.coilix.common.registry.garage.LightTools
 import dev.coilix.common.registry.garage.PowerDrill
 import dev.coilix.common.registry.garage.StrictTools
@@ -44,6 +45,19 @@ final class RegistryTest extends CatsEffectSuite {
           "same",
           List("dev.coilix.common.registry.garage.Hammer$", "dev.coilix.common.registry.garage.Wrench$")
         )))
+      )
+    }
+  }
+
+  test("stops the initialization with the errors of its own check, shown as their reasons") {
+    for {
+      fits     <- LiftedTools.init(TestRegistryContext(Map("garage.lift-capacity" -> "5"))).attempt
+      tooSmall <- LiftedTools.init(TestRegistryContext(Map("garage.lift-capacity" -> "1"))).attempt
+    } yield {
+      assertEquals(fits, Right(()))
+      assertEquals(
+        tooSmall.left.toOption.collect { case error: RegistryException => error.errors.map(_.text.default) },
+        Some(List("The lift cannot hold drill", "The lift cannot hold wrench"))
       )
     }
   }

@@ -45,9 +45,16 @@ abstract class Registry[E](val keyBuilder: KeyBuilder)(using val elementType: Cl
   /** Which elements stay in the registry, besides the [[dev.coilix.common.registry.RegistryFilter]] beans; by default all. */
   protected def loadFilter(context: RegistryContext): E => Boolean = _ => true
 
+  /**
+   * Checks the loaded entries against the context, such as whether the beans the elements need are there; by default accepts
+   * them. The errors stop [[dev.coilix.common.registry.Registry.init]] together, as one
+   * [[dev.coilix.common.registry.RegistryException]].
+   */
+  protected def check(entries: List[RegistryEntry[E]], context: RegistryContext): List[RegistryError] = Nil
+
   /** Loads the registry for the context and keeps the result, or fails with a [[dev.coilix.common.registry.RegistryException]]. */
   def init(context: RegistryContext): IO[Unit] =
-    IO.blocking(RegistryLoader.load(this, context)).flatMap(
+    IO.blocking(RegistryLoader.load(this, context).flatMap(entries => checked(entries, context))).flatMap(
       _.fold(errors => IO.raiseError(RegistryException(errors)), entries => IO(keep(entries)))
     )
 
@@ -90,6 +97,15 @@ abstract class Registry[E](val keyBuilder: KeyBuilder)(using val elementType: Cl
         loaded.get().getOrElse(entries)
       }
     )
+
+  private def checked(
+    entries: List[RegistryEntry[E]],
+    context: RegistryContext
+  ): Either[List[RegistryError], List[RegistryEntry[E]]] =
+    check(entries, context) match {
+      case Nil    => Right(entries)
+      case errors => Left(errors)
+    }
 
   private def keep(entries: List[RegistryEntry[E]]): Unit = loaded.set(Some(entries))
 }

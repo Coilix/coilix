@@ -42,7 +42,8 @@ ReleaseGroups.buildSettings(Seq(
   "kafka",
   "json",
   "keycloak",
-  "opentelemetry"
+  "opentelemetry",
+  "cqrs"
 ))
 
 lazy val forbiddenWarts: Seq[wartremover.Wart] = Seq(
@@ -390,6 +391,18 @@ lazy val openTelemetry = slf4sModule("opentelemetry", "35_opentelemetry", "dev.c
     libraryDependencies ++= Dependencies.openTelemetrySdk :+ (Dependencies.munitCatsEffect % Test)
   )
 
+lazy val cqrs = slf4sModule("cqrs", "36_cqrs", "dev.coilix.cqrs")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(security, metrics, testkit % Test)
+  .settings(featureGroup("cqrs"))
+  .settings(
+    description                                        :=
+      "CQRS command line for Coilix: commands that change state pass the same stations of validation, loading, access, logic, saving and effects",
+    libraryDependencies += Dependencies.munitCatsEffect % Test,
+    Test / fork                                        := true,
+    Test / parallelExecution                           := false
+  )
+
 lazy val webCirce = slf4sModule("web-circe", "32_web_circe", "dev.coilix.web.circe")
   .dependsOn(web, json, testkit % Test)
   .settings(featureGroup("web"))
@@ -466,6 +479,7 @@ lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
     keycloak,
     keycloakAdmin,
     openTelemetry,
+    cqrs,
     testkit % Test
   )
   .settings(unpublished)
@@ -513,6 +527,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     keycloak,
     keycloakAdmin,
     openTelemetry,
+    cqrs,
     testkit % Test
   )
   .settings(unpublished)
@@ -556,7 +571,8 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (webCirce / Compile / tastyFiles).value,
         (keycloak / Compile / tastyFiles).value,
         (keycloakAdmin / Compile / tastyFiles).value,
-        (openTelemetry / Compile / tastyFiles).value
+        (openTelemetry / Compile / tastyFiles).value,
+        (cqrs / Compile / tastyFiles).value
       ).flatten
     ),
     Compile / doc / dependencyClasspath ++= (coilixCompilerPlugin / Compile / dependencyClasspath).value,
@@ -598,6 +614,7 @@ lazy val modules: Seq[ProjectReference] =
     keycloak,
     keycloakAdmin,
     openTelemetry,
+    cqrs,
     boot,
     testkit,
     demo,
@@ -613,7 +630,7 @@ lazy val root = (project in file("."))
       ModuleLayers.check(
         buildDependencies.value,
         coreModules.map(_.id),
-        Seq(data, web, processing, logging, json, keycloak).map(_.id)
+        Seq(data, web, processing, logging, json, keycloak, cqrs).map(_.id)
       )
     ),
     Compile / compile := Def.uncached((Compile / compile).dependsOn(checkModuleLayers).value)
@@ -642,5 +659,6 @@ addCommandAlias(
     " ; processing/runMain dev.coilix.common.i18n.MessageFilesGenerator 27_processing/src/main/resources coilix/messages dev.coilix.processing pl" +
     " ; web/runMain dev.coilix.common.i18n.MessageFilesGenerator 21_web/src/main/resources coilix/messages dev.coilix.web pl" +
     " ; keycloak-admin/runMain dev.coilix.common.i18n.MessageFilesGenerator 34_keycloak_admin/src/main/resources coilix/messages dev.coilix.keycloak.admin pl" +
+    " ; cqrs/runMain dev.coilix.common.i18n.MessageFilesGenerator 36_cqrs/src/main/resources coilix/messages dev.coilix.cqrs pl" +
     " ; demo/runMain dev.coilix.common.i18n.MessageFilesGenerator 90_demo/src/main/resources messages dev.coilix.demo pl en"
 )
