@@ -11,11 +11,23 @@ Aplikacja wystawia API GraphQL nad modułem HTTP. Typy GraphQL powstają z tego 
 - `11_security` daje `Principal`, `AccessPolicy` z domyślną odmową i adnotacje czytane makrem; `12_i18n` daje `Translator`, `13_metrics` metryki na OpenTelemetry.
 - Moduł GraphQL nie istnieje.
 
+## Zmiana po projekcie taśmy CQRS (2026-12-05)
+
+Proces komendy przechodzi do osobnego modułu `36_cqrs` (COILIX-00051, ADR 0096), więc ten task trzeba przeprojektować przed implementacją:
+
+- szkielet mutacji CQRS z punktu 5 (`InputResolver`, `execute`, `MutationPipeline`) znika: mutacja CQRS woła `CommandBus.send`, a odpowiedź rzutuje jawna metoda drugiej warstwy z `Processed[K, S, O]`;
+- walidacja wejścia, sprawdzenie dostępu do danych i reakcje na zapis należą do taśmy i drugiej warstwy aplikacji, nie do GraphQL;
+- `GraphQLContextFactory` buduje `CommandOrigin` dla taśmy obok kontekstów zapytań;
+- typy GraphQL to typy Sangrii wprost, bez własnego modelu pośredniego, pełne generyki bez `Any`, mało makr;
+- moduły przesuwają się na `38_graphql` i `39_web_graphql`; czy droga CQRS jest w `38_graphql` (zależność od `cqrs`), czy w osobnym module integracyjnym, ustalamy przy przeprojektowaniu.
+
+Transport (punkt 10), testkit (11), błędy (7), limity (8), metryki (9) i `BatchLoader` zostają bez zmian.
+
 ## Zakres
 
 Całość w jednym PR, w tej kolejności:
 
-1. **Moduł `36_graphql`** (tylko na rdzeniu: `common`, `concurrency`, `security`, `i18n`, `metrics`; Sangria i `sangria-circe`, bez `31_json`):
+1. **Moduł `38_graphql`** (tylko na rdzeniu: `common`, `concurrency`, `security`, `i18n`, `metrics`; Sangria i `sangria-circe`, bez `31_json`):
    - uchwyty `InputObject`, `OutputObject`, `ValueObject` z `derives` i `shaped(Shape[A]...)`, makro budujące typy Sangrii z planu typu i `Shape`;
    - skalary: każdy `@ValueType` jako nazwany skalar, gotowe skalary `Instant`, `OffsetDateTime`, `LocalDate`, `Duration` (także `FiniteDuration`, ISO-8601), `BigDecimal` i `Long` jako tekst, `UUID`, `Json`; własne przez `given GraphQLScalar[A]`;
    - enumy, `EditOption` w inputach (brak pola → `NoEdit`, `null` → `SetTo(None)`, wartość → `SetTo(Some(v))`);
@@ -33,7 +45,7 @@ Całość w jednym PR, w tej kolejności:
 7. **Błędy**: `GraphQLErrorMapper[E]` (given albo bean), gotowe mapowania dla `Message`, naruszeń walidacji i `FORBIDDEN`; `message` tłumaczony według `Accept-Language`, `extensions.code` z parametrami; nieprzewidziany błąd to `INTERNAL` z identyfikatorem korelacji, szczegóły tylko z `coilix.graphql.expose-internal-errors`.
 8. **Limity**: `coilix.graphql.max-depth = 15`, `max-complexity = 1000` (koszt pola domyślnie 1, lista mnoży, własny koszt w metadanych pola), `timeout = 30s`; kody `QUERY_TOO_DEEP`, `QUERY_TOO_COMPLEX`, `TIMEOUT`. Introspekcja włączona (`coilix.graphql.introspection.enabled`), pokazuje wariant użytkownika.
 9. **Metryki**: liczba i czas operacji według nazwy, błędy według `code`.
-10. **Moduł `37_web_graphql`** (`web` + `graphql`): endpoint POST i GET (GET tylko dla query, mutacja przez GET → 405) pod `coilix.graphql.path` (domyślnie `/graphql`), kody HTTP według GraphQL over HTTP (200 po wykonaniu, 400 przy błędzie parsowania lub walidacji), `Principal` z pipeline'u `web`, CORS z filtrów `web`, GraphiQL pod `/graphiql` przy `coilix.graphql.graphiql.enabled` (domyślnie wyłączony).
+10. **Moduł `39_web_graphql`** (`web` + `graphql`): endpoint POST i GET (GET tylko dla query, mutacja przez GET → 405) pod `coilix.graphql.path` (domyślnie `/graphql`), kody HTTP według GraphQL over HTTP (200 po wykonaniu, 400 przy błędzie parsowania lub walidacji), `Principal` z pipeline'u `web`, CORS z filtrów `web`, GraphiQL pod `/graphiql` przy `coilix.graphql.graphiql.enabled` (domyślnie wyłączony).
 11. **Testkit**: `GraphQLTestClient` na `WebTestClient`: `query[A](text, variables)` zwraca `GraphQLResult[A]` (rozróżnia `data` i `errors`, `errorCodes`), `as(principal)`, `run(operacja)` z dokumentem generowanym z pól widocznych w wariancie użytkownika.
 12. Przewodnik w obu językach, changelog grup `graphql` i `web-graphql`, wpisy w `overview.md` dla komponentów z `ConfigPath`.
 

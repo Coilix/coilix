@@ -28,7 +28,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00022 | [Typy wartości, enumy, walidacja i `EditOption`](COILIX-00022_value_types.md) | wysoki | zrobiony w rdzeniu, mapowanie kolumn czeka na moduł `data` |
 | COILIX-00023 | [Moduł HTTP (`web`)](COILIX-00023_http.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0074): moduł `21_web` na http4s i Emberze, kontrakt-trait z `derives HttpEndpoints` i `@Controller`, błędy z `HttpError` i `@ErrorConverter`, filtry, port zarządzania, domyślna odmowa, `WebTestClient`; krok 2 (JSON przez `web-circe`) zrobiony w COILIX-00024 (ADR 0075) |
 | COILIX-00024 | [Serializacja JSON: uchwyty, opis kształtu i most do HTTP](COILIX-00024_serialization.md) | wysoki | zrobiony (krok 1: uchwyty i `web-circe`, ADR 0075; krok 2: `Shape` i dyskryminator, ADR 0093) |
-| COILIX-00025 | [GraphQL na Sangrii](COILIX-00025_graphql.md) | wysoki | do zrobienia: projekt uzgodniony (ADR 0094), moduły `36_graphql` i `37_web_graphql` |
+| COILIX-00025 | [GraphQL na Sangrii](COILIX-00025_graphql.md) | wysoki | do przeprojektowania nad taśmą CQRS (ADR 0096), po COILIX-00051; moduły `38_graphql` i `39_web_graphql` |
 | COILIX-00026 | [Przetwarzanie w tle (`processing`)](COILIX-00026_background_processing.md) | wysoki | w trakcie: kroki 1–4 zrobione (ADR 0017 i 0037: moduł `27_processing`, shardy, nadzór i `ProcessorManager`); style procesorów przeszły na `IO` i fs2 w COILIX-00032 (`IOProcessor`, `StreamProcessor` ze źródłem jako `fs2.Stream` zamiast `InputSource`, ADR 0044 i 0048) i jest pierwszy konektor, `processing-kafka` (ADR 0060); statystyki shardów i zdarzenia procesorów (ADR 0063) zamykają krok 5, krok 6: `StatelessProcessor` z `FailureHandling` i dead letter (ADR 0067), klasy błędów i reguły z configu (ADR 0068), krok 7: `Concurrency` i `BatchProcessor` (ADR 0069), krok 8: `StatefulProcessor` (ADR 0070), krok 9: `pause`, `resume` i `ProcessingHealth` (ADR 0071); krok 10 odłożony do COILIX-00039/00023, krok 12 nieaktualny (ADR 0072), zostają przewodnik z manifestem (11) i konektory (13) |
 | COILIX-00027 | [Klaster replik (`cluster`)](COILIX-00027_cluster.md) | wysoki | w trakcie: krok 1 zrobiony (`07_cluster`, tożsamość repliki, ADR 0021), krok 2 część 1: wywołania między replikami z transportem `in-memory` (ADR 0064); członkostwo statyczne od operatora zamiast heartbeatu i epoki (ADR 0066); dalej `cluster-grpc` przy pierwszym użyciu |
 | COILIX-00028 | [Statyczne kontrole zasad kodu](COILIX-00028_static_code_checks.md) | wysoki | w trakcie: kroki 2 i 3 zrobione (ADR 0038: `tools/warts`, `ConsoleOutput`, `Wart.AsInstanceOf`, `ClassParameterInApi`, `ThreadPrimitives` z COILIX-00031), dalej krok 4 (reguły scalafix) |
@@ -54,6 +54,9 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00048 | [Batching zapytań i persisted queries w GraphQL](COILIX-00048_graphql_batching_persisted_queries.md) | niski | do zrobienia |
 | COILIX-00049 | [Warstwa danych, Elasticsearch i dynamiczne zapytania](COILIX-00049_data_layer.md) | wysoki | do omówienia |
 | COILIX-00050 | [Rejestry obiektów oznaczonych adnotacją](COILIX-00050_registries.md) | wysoki | zrobione (ADR 0095) |
+| COILIX-00051 | [Taśma komend CQRS (`cqrs`)](COILIX-00051_cqrs_command_line.md) | najwyższy | do zrobienia: projekt uzgodniony (ADR 0096), moduł `36_cqrs` |
+| COILIX-00052 | [Komendy CQRS przez Kafkę (`cqrs-kafka`)](COILIX-00052_cqrs_kafka.md) | wysoki | do zrobienia, po COILIX-00051 |
+| COILIX-00053 | [Opóźnione wykonanie zadań (`DelayedTasks`)](COILIX-00053_delayed_tasks.md) | wysoki | do zrobienia, po COILIX-00051 |
 
 Zależności między taskami:
 

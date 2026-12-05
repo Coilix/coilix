@@ -4,6 +4,7 @@
 - Data: 2026-12-03
 - Task: COILIX-00025
 - Rozwija: 0072 (uchwyty GraphQL), 0093 (`Shape`)
+- Częściowo zmieniona przez: 0096 (szkielet mutacji CQRS przechodzi do modułu `cqrs`, moduły GraphQL to `38_graphql` i `39_web_graphql`)
 
 ## Kontekst
 

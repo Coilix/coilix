@@ -100,6 +100,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0093](0093-json-shape.md) | Opis kształtu (`Shape`) czytany makrem i dyskryminator typów zamkniętych | proponowana |
 | [0094](0094-graphql-design.md) | Projekt GraphQL: Sangria, dwie drogi deklaracji, szkielet CQRS i schemat per użytkownik | proponowana |
 | [0095](0095-registries.md) | Rejestry obiektów z `@Registered` i plugin `coilix-compiler-plugin` | proponowana |
+| [0096](0096-cqrs-command-line.md) | Taśma komend CQRS jako osobny moduł z ogólnym szkieletem | proponowana |
 
 ## Nowa decyzja
 
