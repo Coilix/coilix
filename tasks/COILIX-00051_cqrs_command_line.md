@@ -85,3 +85,12 @@ commandBus.send(MoveVehicle(id, bay), origin)
 - Parametrów typów jest sporo (`K, B, S, O, E, RCtx`, plus `Ctx` w taśmie); widać je tylko w drugiej warstwie, ale komunikaty kompilatora przy złym spięciu mogą być długie.
 - Wyszukiwanie beanów po typie z parametrem wyższego rzędu (`O`) w `TypeInfo` do sprawdzenia na początku implementacji.
 - Format domyślnego `CommandCodec`.
+
+## Ustalenia z implementacji
+
+- Reguły komendy to jawna metoda `violations: List[Violation]` (komenda woła w niej swój `Validator`), a nie pole `validator: Validator[Self]`.
+- Metody komendy zwracają `Step[E, A]`. Konwersje z wartości, `IO` i `EitherIO` są w obiekcie towarzyszącym `Step`, więc kod aplikacji nie potrzebuje importu `scala.language.implicitConversions`; aplikacja dodaje własne konwersje (np. ze stanu do swojego wyniku) w obiekcie towarzyszącym swojego wyniku.
+- Taśma jest beanem aplikacji typu `CommandLine[...]`, a szyna dostaje wszystkie taśmy jako `List[AnyCommandLine]` i wybiera je po klasie typu bazowego stanów.
+- Rejestr `Commands` sprawdza przy starcie, że stany każdej komendy mają dokładnie jedną taśmę, przez nowy punkt `Registry.check` i błąd `RegistryError.RejectedElement` w `common`. Kontekst bez żadnej taśmy nie używa komend i nie jest sprawdzany, bo obiekty `@Registered` są widoczne na całym classpath (np. komendy bibliotek albo innych przykładów).
+- Efekty działają także przy `NoChange` (zapis jest pomijany), bo wynik może nieść zdarzenia albo komendy następcze bez zmiany stanu.
+- SPI `CommandCodec` przechodzi do COILIX-00052, gdzie pierwszy raz jest potrzebne.

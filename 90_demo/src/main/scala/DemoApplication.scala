@@ -16,5 +16,7 @@ import dev.coilix.boot.CoilixIOApp
  * It serves its HTTP endpoints on port 8080 and its health on port 8081 and runs until it is stopped, with Ctrl+C or a
  * termination signal, like a server; `--coilix.cats-effect.exit-after-runners=true` closes it after the shift instead.
  */
-@CoilixApplication(scanBasePackages = Array("dev.coilix.demo.access", "dev.coilix.demo.vehicle", "dev.coilix.demo.workshop"))
+@CoilixApplication(scanBasePackages =
+  Array("dev.coilix.demo.access", "dev.coilix.demo.repairs", "dev.coilix.demo.vehicle", "dev.coilix.demo.workshop")
+)
 object DemoApplication extends CoilixIOApp

@@ -43,10 +43,23 @@ enum RegistryError extends Translatable {
    */
   case MissingKey(registry: String, key: String)
 
+  /**
+   * The registry rejects an element in its own check, such as an element that needs a bean the application lacks.
+   *
+   * @param registry
+   *   the name of the registry
+   * @param key
+   *   the key of the element
+   * @param reason
+   *   the message of the registry that says why, shown as the text of the error
+   */
+  case RejectedElement(registry: String, key: String, reason: Message)
+
   override def text: Message =
     this match {
-      case error: DuplicateKey => RegistryMessages.duplicateKey(error)
-      case error: InvalidKey   => RegistryMessages.invalidKey(error)
-      case error: MissingKey   => RegistryMessages.missingKey(error)
+      case error: DuplicateKey    => RegistryMessages.duplicateKey(error)
+      case error: InvalidKey      => RegistryMessages.invalidKey(error)
+      case error: MissingKey      => RegistryMessages.missingKey(error)
+      case error: RejectedElement => error.reason
     }
 }

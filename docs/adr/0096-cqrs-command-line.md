@@ -27,3 +27,12 @@ ADR 0094 umieścił szkielet mutacji CQRS w module GraphQL: `InputResolver`, `ex
 - Aplikacja pisze drugą warstwę raz: typ wyniku, konwersje, store, efekty, kontekst.
 - Szkielet mutacji z ADR 0094 (`InputResolver`, `MutationPipeline`, reakcje poza frameworkiem) przestaje obowiązywać; GraphQL nad taśmą będzie projektowany od nowa w COILIX-00025.
 - Opóźnione wykonanie (zaplanowane komendy, ponowienia efektów) to osobny ogólny mechanizm (COILIX-00053).
+
+## Ustalenia z implementacji
+
+- Reguły komendy to jawna metoda `violations: List[Violation]` (komenda woła w niej swój `Validator`), a nie pole `validator: Validator[Self]`.
+- Metody komendy zwracają `Step[E, A]`. Konwersje z wartości, `IO` i `EitherIO` są w obiekcie towarzyszącym `Step`, więc kod aplikacji nie potrzebuje importu `scala.language.implicitConversions`; aplikacja dodaje własne konwersje (np. ze stanu do swojego wyniku) w obiekcie towarzyszącym swojego wyniku.
+- Taśma jest beanem aplikacji typu `CommandLine[...]`, a szyna dostaje wszystkie taśmy jako `List[AnyCommandLine]` i wybiera je po klasie typu bazowego stanów.
+- Rejestr `Commands` sprawdza przy starcie, że stany każdej komendy mają dokładnie jedną taśmę, przez nowy punkt `Registry.check` i błąd `RegistryError.RejectedElement` w `common`. Kontekst bez żadnej taśmy nie używa komend i nie jest sprawdzany, bo obiekty `@Registered` są widoczne na całym classpath (np. komendy bibliotek albo innych przykładów).
+- Efekty działają także przy `NoChange` (zapis jest pomijany), bo wynik może nieść zdarzenia albo komendy następcze bez zmiany stanu.
+- SPI `CommandCodec` przechodzi do COILIX-00052, gdzie pierwszy raz jest potrzebne.

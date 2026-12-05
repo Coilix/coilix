@@ -1,0 +1,87 @@
+---
+id: cqrs
+title: Taśma komend (CQRS)
+description: Zmieniaj stany aplikacji typowanymi komendami, które przechodzą przez jedną taśmę stanowisk, od wczytania i kontroli dostępu po zapis z ponowieniami i efekty.
+sidebar_position: 26
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Book from '!!raw-loader!@examples/scala/cqrs/Book.scala';
+import AddBook from '!!raw-loader!@examples/scala/cqrs/AddBook.scala';
+import LendBook from '!!raw-loader!@examples/scala/cqrs/LendBook.scala';
+import Shelf from '!!raw-loader!@examples/scala/cqrs/Shelf.scala';
+import LibraryConfiguration from '!!raw-loader!@examples/scala/cqrs/LibraryConfiguration.scala';
+import LibraryTest from '!!raw-loader!@examples/test/cqrs/LibraryTest.scala';
+
+Ta strona pokazuje, jak aplikacja zmienia swoje stany komendami. Komenda zawiera tylko logikę zmiany. Taśma wokół niej wczytuje stan, sprawdza dostęp, zapisuje wynik z blokadą optymistyczną, ponawia próbę po konflikcie i uruchamia efekty, tak samo dla każdej komendy danego typu stanu.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-cqrs" % "<version>"
+```
+
+## Komendy
+
+Komenda rozszerza jeden z czterech rodzajów, typowanych kluczem `K`, typem bazowym stanów taśmy `B`, typem własnego stanu `S <: B`, wynikiem `O`, błędem `E` i kontekstem tylko do odczytu `RCtx`:
+
+| Rodzaj | Logika | Bez stanu | Ze stanem |
+|---|---|---|---|
+| `CreateCommand` | `create`, `update(existing)` | `create` | zależnie od `onExist`: `Abort` kończy się `alreadyExists`, `UpdateIfExist` woła `update`, `Replace` woła `create` |
+| `UpdateCommand` | `update(existing)` | `notFound` | `update` |
+| `DeleteCommand` | `delete(existing)`, `whenMissing(key)` | `whenMissing`, domyślnie `notFound` | `delete` |
+| `UpsertCommand` | `upsert(before)` | `upsert(None)` | `upsert(Some(state))` |
+
+<CodeBlock language="scala" title="Book.scala">{Book}</CodeBlock>
+
+<CodeBlock language="scala" title="AddBook.scala">{AddBook}</CodeBlock>
+
+<CodeBlock language="scala" title="LendBook.scala">{LendBook}</CodeBlock>
+
+Metody zwracają `Step[E, A]`, na który zamienia się zwykła wartość, `IO` i `EitherIO`, więc logika zwraca najprostszą pasującą postać, a `fail(error)` kończy ją błędem aplikacji. Reguły komendy pochodzą z `violations`, zgłaszanych wszystkie naraz jako `invalid`, i z `validate`, które może korzystać z kontekstu. `conflictRetry` nadpisuje ponowienia taśmy dla jednej komendy.
+
+Każda komenda ma w obiekcie towarzyszącym `CommandType` z adnotacją `@Registered`. Nazywa on komendę w rejestrze `Commands`, a start kontekstu z taśmami zatrzymuje się, gdy stany komendy nie mają żadnej taśmy albo mają więcej niż jedną. Kontekst bez taśm nie używa komend, więc startuje także z komendami bibliotek na classpath.
+
+## Taśma
+
+Taśma jest beanem aplikacji, deklarowanym przez `CommandLine(...)` ze swoich stanowisk:
+
+| Stanowisko | Trait | Domyślnie |
+|---|---|---|
+| konteksty przebiegu | `CommandContextFactory[Ctx, RCtx]` | wymagane; `pure` buduje je z `CommandOrigin` |
+| wczytanie | `StateLoader[K, B, E]` | wymagane |
+| dostęp | `AccessGuard[K, B, E, RCtx]`, po wczytaniu i przed logiką | `allowAll` |
+| wzbogacenie | `OutcomeEnricher[K, B, O, E, RCtx]`, po logice | `identity` |
+| zapis | `StateWriter[K, B, O, E]` z oczekiwaną `Version` | wymagane |
+| efekty | `OutcomeEffects[K, B, O, E, Ctx]` z `recover` | `none` |
+| zmiana | `StateEquivalence[B]`, co jest brakiem zmiany | `natural` |
+
+<CodeBlock language="scala" title="Shelf.scala">{Shelf}</CodeBlock>
+
+<CodeBlock language="scala" title="LibraryConfiguration.scala">{LibraryConfiguration}</CodeBlock>
+
+Stan innego typu niż typ komendy liczy się jako brak stanu. Taśma porównuje stan przed i po jako `Change` (`Created`, `Updated`, `Deleted` albo `NoChange`) i nie zapisuje `NoChange`. `WriteFailure.Conflict` zwrócony przez zapis wczytuje stan ponownie i po odczekaniu uruchamia logikę jeszcze raz, dopóki zostały próby i czas, a potem kończy się `conflict`. Efekty działają raz, po zapisie. Błąd, którego `recover` nie obsłuży, staje się `effectsFailed`, bo stan jest już zapisany.
+
+## Wyniki aplikacji
+
+`Outcome[+S]` daje taśmie tylko `after`, stan po komendzie. `StateOutcome` wystarcza, gdy cała zmiana to nowy stan. Aplikacja ze zdarzeniami albo komendami następczymi definiuje własny wynik z dodatkowymi polami, obsługuje je w swoich efektach i dodaje w obiekcie towarzyszącym wyniku konwersję z samego stanu, żeby komendy zwracały stany wprost.
+
+## Wysyłaj komendy
+
+Bean `commandBus` znajduje taśmę komendy po typie bazowym jej stanów. `send(command, origin)` zwraca wynik `Processed` z kluczem, `Change` i wynikiem albo błąd aplikacji:
+
+<CodeBlock language="scala" title="LibraryTest.scala">{LibraryTest}</CodeBlock>
+
+`CommandOrigin.of(principal, source)` nadaje komendzie identyfikator i identyfikator korelacji. `origin.followUp` tworzy pochodzenie komendy wysłanej przez efekty, z tą samą korelacją i poprzednią komendą jako przyczyną.
+
+## Konfiguracja i metryki
+
+| Klucz | Domyślnie | Znaczenie |
+|---|---|---|
+| `coilix.cqrs.conflict-retry.max-attempts` | `3` | liczba prób komendy, łącznie z pierwszą |
+| `coilix.cqrs.conflict-retry.initial-delay` | `20ms` | odczekanie po pierwszym konflikcie, podwajane po każdym następnym |
+| `coilix.cqrs.conflict-retry.max-delay` | `50ms` | najdłuższe odczekanie |
+| `coilix.cqrs.conflict-retry.jitter` | `0.5` | losowa część każdego odczekania |
+| `coilix.cqrs.conflict-retry.max-time` | `500ms` | czas, po którym nie zaczyna się kolejna próba |
+
+`send(command, origin, retry)` nadpisuje je dla jednego wywołania, a `conflictRetry` komendy ma pierwszeństwo przed oboma. Szyna zapisuje `coilix_cqrs_commands_total` i `coilix_cqrs_command_duration_seconds` z tagami `command` i `result` (`ok`, `rejected`, `failed`), `coilix_cqrs_conflicts_total` i `coilix_cqrs_effects_failures_total`.
