@@ -15,7 +15,7 @@ Aplikacja wystawia subskrypcje GraphQL jako klasy CQRS, na tym samym szkielecie 
 
 1. `CqrsSubscription[Self, O, ReadCtx]` z `subscribe(input)(using ReadCtx): EitherIO[E, fs2.Stream[IO, O]]`: sprawdzenia przed otwarciem strumienia jako typowany błąd, elementy przez filtr pól wariantu, opcjonalny `InputResolver`.
 2. Własny `SubscriptionStream` Sangrii dla `fs2.Stream[IO, _]`.
-3. Protokół graphql-ws w `37_web_graphql`: `connection_init` z tokenem (Principal, kontekst i wariant ustalane raz), `complete`, ping/pong.
+3. Protokół graphql-ws w `39_web_graphql`: `connection_init` z tokenem (Principal, kontekst i wariant ustalane raz), `complete`, ping/pong.
 4. Klient testowy WebSocket.
 
 ## Kryteria akceptacji
