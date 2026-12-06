@@ -291,6 +291,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         ann     <- staffToken("staff-1", "ann", "mechanic")
         bob     <- staffToken("staff-2", "bob", "foreman")
         dora    <- staffToken("staff-4", "dora", "mechanic")
+        erik    <- staffToken("staff-5", "erik", "mechanic")
         forged  <- KeycloakTestRealm.generate(northside.name, northside.issuer).flatMap(_.token("staff-9", "eve", Set("foreman")))
         hours   <- client.get("/service-board/hours")
         nobody  <- client.get("/service-board/jobs")
@@ -303,7 +304,9 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         leave   <- client.get("/service-board/jobs", dora, "Accept-Language" -> "pl")
         polish  <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "pl-PL,pl;q=0.9")
         english <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "de, en;q=0.5")
+        lead    <- client.post("/service-board/jobs/WVWZZZ1KZ6W000001%20brakes/close", "", erik)
       } yield {
+        assertEquals(lead.status, Status.NoContent)
         assertEquals((polish.body, english.body), ("1 otwarte zlecenie", "1 open job"))
         assertEquals((hours.status, hours.body), (Status.Ok, "Mon-Fri 7:00-18:00"))
         assertEquals(

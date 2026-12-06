@@ -31,7 +31,7 @@ Każdy parametr mówi, skąd bierze wartość:
 - `@Query` bierze parametr zapytania: wymagany dla zwykłego typu, opcjonalny jako `Option`, wszystkie wartości jako `List`,
 - `@Header("nazwa")` bierze nagłówek,
 - `@Body` bierze ciało, a `@Valid` sprawdza je podanym `Validator` jego typu,
-- `@Context` bierze `Principal`, `Option[Principal]`, `AccessContext` albo `RequestContext` żądania albo użytkownika jako typ `A` aplikacji (także `Option[A]`), zrobionego z `Principal` i żądania przez bean `PrincipalMapper[A]`, którego odmowa daje `401`, `403` albo `503`; endpoint z typem bez mappera przerywa start.
+- `@Context` bierze `Principal`, `Option[Principal]`, `AccessContext` albo `RequestContext` żądania albo użytkownika jako typ `A` aplikacji (także `Option[A]`), zrobionego z `Principal` i żądania przez bean `PrincipalMapper[A]`, którego odmowa daje `401`, `403` albo `503`; endpoint z typem bez mappera przerywa start. Dostęp do endpointu, który bierze takiego użytkownika, sprawdza się na tym użytkowniku, więc typ musi być `SecuredUser`, a endpoint bierze użytkowników tylko jednego typu; endpoint bez niego sprawdza się na `Principal`.
 
 Wartości dekoduje podany `ParamDecoder`, który istnieje dla tekstu, liczb, `Boolean` i `UUID`; inny typ mapuje istniejący, np. `ParamDecoder[String].map(OrderId(_))`. Wartość, której nie da się zdekodować, daje `400`.
 

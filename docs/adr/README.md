@@ -101,6 +101,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0095](0095-registries.md) | Rejestry obiektów z `@Registered` i plugin `coilix-compiler-plugin` | proponowana |
 | [0097](0097-graphql-handles.md) | Uchwyty typów GraphQL na derywacji Sangrii | proponowana |
 | [0098](0098-provider-neutral-security.md) | Bezpieczeństwo niezależne od dostawcy tożsamości | proponowana |
+| [0099](0099-authorization-on-user-type.md) | Decyzja o dostępie na typie użytkownika aplikacji | proponowana |
 
 ## Nowa decyzja
 

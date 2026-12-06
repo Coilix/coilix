@@ -22,5 +22,5 @@ Model z ADR 0073 miał kształt tokenu Keycloaka: `Principal` z rolami realmu, r
 ## Konsekwencje
 
 - Rola realmu i rola klienta aplikacji o tej samej nazwie są dla aplikacji jedną rolą.
-- `AccessPolicy` i `PermissionResolver` decydują na `Principal`, przed mapperem; uprawnienia z magazynu aplikacji liczy własny `PermissionResolver`.
+- `AccessPolicy` i `PermissionResolver` decydują na `Principal`, przed mapperem; zmienia to ADR 0099.
 - Jeden bean `Authenticator` obsługuje wszystkie rodzaje poświadczeń aplikacji; kilku dostawców łączy aplikacja we własnym uwierzytelniaczu.

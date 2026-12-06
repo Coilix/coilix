@@ -32,9 +32,9 @@ final class SecurityModuleTest extends CatsEffectSuite {
       .use(IO.pure)
   }
 
-  test("registers the default policy, resolver and authenticator with the roles of the catalogs") {
+  test("registers the default policy and authenticator with the roles of the catalogs") {
     context("", catalog).flatMap { built =>
-      val auditor = Principal("u-3", "eve", roles = Set("auditor"))
+      val auditor = built.getBean[PermissionIndex].userOf(Principal("u-3", "eve", roles = Set("auditor")))
       built
         .getBean[AccessPolicy]
         .decide(AccessRule(permissions = Set(Orders.Read)), Some(auditor), AccessContext())
@@ -47,13 +47,17 @@ final class SecurityModuleTest extends CatsEffectSuite {
 
   test("uses the permission resolver of the application instead of the default one") {
     val everything = new PermissionResolver {
-      override def permissions(principal: Principal, context: AccessContext): IO[Set[Permission]] =
+      override def permissions(user: SecuredUser, context: AccessContext): IO[Set[Permission]] =
         IO.pure(Set(Orders.Refund))
     }
     context("", catalog, RegisteredBean.of[PermissionResolver]("everything", everything)).flatMap { built =>
       built
         .getBean[AccessPolicy]
-        .decide(AccessRule(permissions = Set(Orders.Refund)), Some(Principal("u-4", "max")), AccessContext())
+        .decide(
+          AccessRule(permissions = Set(Orders.Refund)),
+          Some(PrincipalUser(Principal("u-4", "max"), Set.empty)),
+          AccessContext()
+        )
         .assertEquals(AccessDecision.Granted)
     }
   }

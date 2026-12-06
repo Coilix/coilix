@@ -9,7 +9,7 @@ import scala.util.Try
 private[web] object ControllerEndpoints {
 
   /** The endpoints the controller serves, or why it serves none. */
-  def of(controller: AnyRef, controllerClass: Class[?]): Either[String, List[Endpoint]] = {
+  def of(controller: AnyRef, controllerClass: Class[?]): Either[String, List[Endpoint[?]]] = {
     val derived = traitsOf(controllerClass).flatMap(endpointsOf)
     if (derived.isEmpty) Left(s"Controller ${controllerClass.getName} implements no trait with @HttpApi that derives HttpEndpoints")
     else Right(derived.flatMap(_.endpoints(controller)))

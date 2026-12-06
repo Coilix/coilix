@@ -9,6 +9,7 @@ import dev.coilix.security.AccessRule
 import dev.coilix.security.AccessRules
 import dev.coilix.security.Principal
 import dev.coilix.security.PrincipalMapper
+import dev.coilix.security.SecuredUser
 import scala.quoted.Expr
 import scala.quoted.Quotes
 import scala.quoted.Type
@@ -23,7 +24,7 @@ private[web] object HttpEndpointsMacro {
     val plans = plansOf[T]
     '{
       new HttpEndpoints[T] {
-        override def endpoints(controller: T): List[Endpoint] = {
+        override def endpoints(controller: T): List[Endpoint[?]] = {
           val rules = AccessRules.of[T]
           ${ Expr.ofList(plans.map(endpointOf[T](_, 'controller, 'rules))) }
         }
@@ -98,30 +99,98 @@ private[web] object HttpEndpointsMacro {
 
   private def endpointOf[T: Type](plan: EndpointPlan, controller: Expr[T], rules: Expr[Map[String, AccessRule]])(using
     Quotes
-  ): Expr[Endpoint] =
+  ): Expr[Endpoint[?]] =
     plan.result match {
       case '[r] =>
+        userTypeOf(plan).fold(principalEndpointOf[T, r](plan, controller, rules))(userEndpointOf[T, r](plan, controller, rules, _))
+    }
+
+  private def userEndpointOf[T: Type, R: Type](
+    plan:       EndpointPlan,
+    controller: Expr[T],
+    rules:      Expr[Map[String, AccessRule]],
+    user:       Type[?]
+  )(using Quotes): Expr[Endpoint[?]] =
+    user match {
+      case '[u] =>
+        val secured = Expr.summon[u <:< SecuredUser].getOrElse(notSecured[u](plan))
+        val mapper  = need[TypeInfo[PrincipalMapper[u]]](plan, s"the user ${Type.show[u]}")
         '{
-          Endpoint(
+          Endpoint[u](
             ${ Expr(plan.api) },
             ${ Expr(plan.name) },
             ${ verbOf(plan.verb) },
             PathTemplate.of(${ Expr(plan.prefix) }, ${ Expr(plan.path) }),
             $rules.getOrElse(${ Expr(plan.name) }, AccessRule.authenticated),
-            (call: EndpointCall) =>
-              EndpointSupport.run[r](call)(${ chained[r](plan, plan.parameters, Nil, Nil, 'call, controller) })(
-                ${ respondOf[r](plan, 'call) }
+            (context: RequestContext, beans: WebBeans) => EndpointSupport.subject[u](context, beans)(using $mapper),
+            (user: u)                                  => $secured(user),
+            (call: EndpointCall, user: Option[u])      =>
+              EndpointSupport.run[R](call)(${ chained[R](plan, plan.parameters, Nil, Some('user), 'call, controller) })(
+                ${ respondOf[R](plan, 'call) }
               ),
-            ${ Expr.ofList(plan.parameters.flatMap(mapperOf(plan, _))) }
+            List($mapper)
           )
         }
     }
+
+  private def principalEndpointOf[T: Type, R: Type](
+    plan:       EndpointPlan,
+    controller: Expr[T],
+    rules:      Expr[Map[String, AccessRule]]
+  )(using
+    Quotes
+  ): Expr[Endpoint[?]] =
+    '{
+      Endpoint[SecuredUser](
+        ${ Expr(plan.api) },
+        ${ Expr(plan.name) },
+        ${ verbOf(plan.verb) },
+        PathTemplate.of(${ Expr(plan.prefix) }, ${ Expr(plan.path) }),
+        $rules.getOrElse(${ Expr(plan.name) }, AccessRule.authenticated),
+        (context: RequestContext, beans: WebBeans)   => EndpointSupport.principalSubject(context, beans),
+        (user: SecuredUser)                          => user,
+        (call: EndpointCall, _: Option[SecuredUser]) =>
+          EndpointSupport.run[R](call)(${ chained[R](plan, plan.parameters, Nil, None, 'call, controller) })(
+            ${ respondOf[R](plan, 'call) }
+          )
+      )
+    }
+
+  /** The type of the user the endpoint takes with `@Context`, without its `Option`, on which its access rule is decided. */
+  private def userTypeOf(plan: EndpointPlan)(using quotes: Quotes): Option[Type[?]] = {
+    import quotes.reflect.*
+    val users = plan.parameters.filter(_.source == ParameterSource.FromContext).flatMap(parameter =>
+      parameter.tpe match {
+        case '[t] if mapped[t] =>
+          Some(Type.of[t] match {
+            case '[Option[a]] => TypeRepr.of[a]
+            case _            => TypeRepr.of[t]
+          })
+        case _                 => None
+      }
+    )
+    users.foldLeft(List.empty[TypeRepr])((found, user) => if (found.exists(_ =:= user)) found else found :+ user) match {
+      case Nil         => None
+      case user :: Nil => Some(user.asType)
+      case several     =>
+        report.errorAndAbort(
+          s"${plan.where} takes users of several types (${several.map(_.show).mkString(", ")}) with @Context, " +
+            "but its access rule is decided on one type of user: take one of them"
+        )
+    }
+  }
+
+  private def notSecured[U: Type](plan: EndpointPlan)(using quotes: Quotes): Nothing =
+    quotes.reflect.report.errorAndAbort(
+      s"${plan.where} takes ${Type.show[U]} with @Context, which decides its access rule, so ${Type.show[U]} must extend " +
+        "SecuredUser with the roles and grants of the user"
+    )
 
   private def chained[R: Type](
     plan:       EndpointPlan,
     remaining:  List[EndpointParameter],
     arguments:  List[Expr[?]],
-    users:      List[(Type[?], Expr[?])],
+    user:       Option[Expr[Option[?]]],
     call:       Expr[EndpointCall],
     controller: Expr[?]
   )(using quotes: Quotes): Expr[EitherIO[HttpProblem, R]] = {
@@ -134,66 +203,34 @@ private[web] object HttpEndpointsMacro {
       case parameter :: rest =>
         parameter.tpe match {
           case '[t] =>
-            val user  = parameter.source == ParameterSource.FromContext && mapped[t]
-            val known = if (user) users.collectFirst { case (tpe, value) if same[t](tpe) => value.asExprOf[t] } else None
             '{
-              ${ known.fold(decoderOf[t](plan, parameter, call))(value => '{ EndpointSupport.known[t]($value) }) }.flatMap(
-                (value: t) =>
-                  ${
-                    chained[R](
-                      plan,
-                      rest,
-                      'value :: arguments,
-                      if (user) (Type.of[t], 'value) :: users else users,
-                      call,
-                      controller
-                    )
-                  }
+              ${ decoderOf[t](plan, parameter, user, call) }.flatMap((value: t) =>
+                ${ chained[R](plan, rest, 'value :: arguments, user, call, controller) }
               )
             }
         }
     }
   }
 
-  private def decoderOf[A: Type](plan: EndpointPlan, parameter: EndpointParameter, call: Expr[EndpointCall])(using
-    Quotes
-  ): Expr[EitherIO[HttpProblem, A]] =
-    parameter.source match {
-      case ParameterSource.FromContext if mapped[A] => userOf[A](plan, parameter.name, call)
-      case _                                        => '{ EndpointSupport.read(${ pureDecoderOf[A](plan, parameter, call) }) }
+  private def decoderOf[A: Type](
+    plan:      EndpointPlan,
+    parameter: EndpointParameter,
+    user:      Option[Expr[Option[?]]],
+    call:      Expr[EndpointCall]
+  )(using Quotes): Expr[EitherIO[HttpProblem, A]] =
+    (parameter.source, user) match {
+      case (ParameterSource.FromContext, Some(found)) if mapped[A] =>
+        Type.of[A] match {
+          case '[Option[a]] => '{ EndpointSupport.read(Right(${ found.asExprOf[Option[a]] })) }.asExprOf[EitherIO[HttpProblem, A]]
+          case _            => '{ EndpointSupport.read(${ found.asExprOf[Option[A]] }.toRight(HttpProblem.unauthenticated)) }
+        }
+      case _                                                       => '{ EndpointSupport.read(${ pureDecoderOf[A](plan, parameter, call) }) }
     }
-
-  private def same[A: Type](other: Type[?])(using quotes: Quotes): Boolean = {
-    import quotes.reflect.*
-    other match {
-      case '[o] => TypeRepr.of[A] =:= TypeRepr.of[o]
-    }
-  }
 
   private def mapped[A: Type](using Quotes): Boolean =
     Type.of[A] match {
       case '[Principal] | '[Option[Principal]] | '[AccessContext] | '[RequestContext] => false
       case _                                                                          => true
-    }
-
-  private def userOf[A: Type](plan: EndpointPlan, name: String, call: Expr[EndpointCall])(using
-    Quotes
-  ): Expr[EitherIO[HttpProblem, A]] =
-    Type.of[A] match {
-      case '[Option[a]] =>
-        '{ EndpointSupport.userOption[a]($call)(using ${ need[TypeInfo[PrincipalMapper[a]]](plan, name) }) }
-          .asExprOf[EitherIO[HttpProblem, A]]
-      case _            => '{ EndpointSupport.user[A]($call)(using ${ need[TypeInfo[PrincipalMapper[A]]](plan, name) }) }
-    }
-
-  private def mapperOf(plan: EndpointPlan, parameter: EndpointParameter)(using Quotes): Option[Expr[TypeInfo[?]]] =
-    parameter.tpe match {
-      case '[t] if parameter.source == ParameterSource.FromContext && mapped[t] =>
-        Some(Type.of[t] match {
-          case '[Option[a]] => need[TypeInfo[PrincipalMapper[a]]](plan, parameter.name)
-          case _            => need[TypeInfo[PrincipalMapper[t]]](plan, parameter.name)
-        })
-      case _                                                                    => None
     }
 
   private def pureDecoderOf[A: Type](plan: EndpointPlan, parameter: EndpointParameter, call: Expr[EndpointCall])(using
