@@ -138,7 +138,6 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "partsDesk",
         "partsQuote",
         "permissionIndex",
-        "permissionResolver",
         "portalConfiguration",
         "portalSession",
         "processTerminator",

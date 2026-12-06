@@ -15,6 +15,9 @@ case class PermissionIndex(roles: Map[String, Role]) {
   /** The roles of the application the principal has directly, by the names of its roles. */
   def rolesOf(principal: Principal): Set[Role] = principal.roles.flatMap(roles.get)
 
+  /** The principal as a [[dev.coilix.security.SecuredUser]] with the roles of the application it has. */
+  def userOf(principal: Principal): PrincipalUser = PrincipalUser(principal, rolesOf(principal))
+
   /** The roles with every role their composites grant. */
   def effectiveRoles(granted: Set[Role]): Set[Role] = closure(granted.toList, Set.empty)
 

@@ -29,7 +29,7 @@ case class ServiceBoard(ledger: ServiceJobLedger, translator: Translator) extend
       )
     )
 
-  override def close(job: String): EitherIO[ServiceJobError, Response[Nothing]] =
+  override def close(job: String, staff: WorkshopStaff): EitherIO[ServiceJobError, Response[Nothing]] =
     EitherT(ledger.close(job)).as(Response.noContent)
 
   override def card(job: String): EitherIO[ServiceJobError, Response[ServiceJobCard]] =

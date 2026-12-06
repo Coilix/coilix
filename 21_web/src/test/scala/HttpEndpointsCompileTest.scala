@@ -83,4 +83,37 @@ final class HttpEndpointsCompileTest extends FunSuite {
     assert(missing.contains("Parameter limit of PlateApi.list needs @Path, @Query, @Header, @Body or @Context"), missing)
     assert(plain.contains("PlateApi.list must return EitherIO[E, Response[A]], IO[Response[A]], IO[A] or IO[Unit]"), plain)
   }
+
+  test("refuses a user of the application that is not a SecuredUser, and users of several types") {
+    val plain   = compileErrors(
+      """
+      import cats.effect.IO
+      case class Visitor(name: String)
+      @HttpApi("/visits")
+      trait VisitApi derives HttpEndpoints {
+        @Get("") def list(@Context visitor: Visitor): IO[String]
+      }
+      """
+    )
+    val several = compileErrors(
+      """
+      import cats.effect.IO
+      import dev.coilix.security.Role
+      import dev.coilix.security.SecuredUser
+      case class Clerk(roles: Set[Role]) extends SecuredUser
+      case class Auditor(roles: Set[Role]) extends SecuredUser
+      @HttpApi("/visits")
+      trait VisitApi derives HttpEndpoints {
+        @Get("") def list(@Context clerk: Clerk, @Context auditor: Option[Auditor]): IO[String]
+      }
+      """
+    )
+    assert(
+      plain.contains(
+        "VisitApi.list takes Visitor with @Context, which decides its access rule, so Visitor must extend SecuredUser"
+      ),
+      plain
+    )
+    assert(several.contains("VisitApi.list takes users of several types (Clerk, Auditor) with @Context"), several)
+  }
 }

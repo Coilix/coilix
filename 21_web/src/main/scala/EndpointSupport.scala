@@ -8,8 +8,10 @@ import dev.coilix.common.EitherIO
 import dev.coilix.common.TypeInfo
 import dev.coilix.common.validation.Validator
 import dev.coilix.security.AccessContext
+import dev.coilix.security.PermissionIndex
 import dev.coilix.security.Principal
 import dev.coilix.security.PrincipalMapper
+import dev.coilix.security.SecuredUser
 
 /**
  * The steps of an endpoint made by [[dev.coilix.web.HttpEndpoints]]: reading its parameters, calling the method and writing
@@ -31,21 +33,20 @@ object EndpointSupport {
   /** The result of the method, called when the parameters are read. */
   def invoke[R](result: => R): EitherIO[HttpProblem, R] = EitherT.liftF(IO(result))
 
-  /** The principal as the type of the application, made by its [[dev.coilix.security.PrincipalMapper]] bean. */
-  def user[A](call: EndpointCall)(using mapper: TypeInfo[PrincipalMapper[A]]): EitherIO[HttpProblem, A] =
-    read(principal(call)).flatMap(mapped[A](call, _))
-
-  /** The principal as the type of the application, if the request has one. */
-  def userOption[A](call: EndpointCall)(using mapper: TypeInfo[PrincipalMapper[A]]): EitherIO[HttpProblem, Option[A]] =
-    call.context.principal.traverse(mapped[A](call, _))
-
-  /** A parameter of the same type as an earlier one, which the request already has. */
-  def known[A](value: A): EitherIO[HttpProblem, A] = EitherT.rightT(value)
-
-  private def mapped[A](call: EndpointCall, principal: Principal)(using
+  /**
+   * The user of the application of the request, made by its [[dev.coilix.security.PrincipalMapper]] bean once per request,
+   * none without a principal; a refusal of the mapper answers `401`, `403` or `503`.
+   */
+  def subject[A](context: RequestContext, beans: WebBeans)(using
     mapper: TypeInfo[PrincipalMapper[A]]
-  ): EitherIO[HttpProblem, A] =
-    call.beans.bean[PrincipalMapper[A]].map(principal, call.context.access).leftMap(HttpProblem.refused)
+  ): EitherIO[HttpProblem, Option[A]] =
+    context.principal.traverse(principal =>
+      beans.bean[PrincipalMapper[A]].map(principal, context.access).leftMap(HttpProblem.refused)
+    )
+
+  /** The principal of the request as a user with the roles of the application, for endpoints that take no user of their own. */
+  def principalSubject(context: RequestContext, beans: WebBeans): EitherIO[HttpProblem, Option[SecuredUser]] =
+    EitherT.rightT(context.principal.map(beans.bean[PermissionIndex].userOf))
 
   /** The path variable `name`. */
   def path[A](call: EndpointCall, name: String)(using decoder: ParamDecoder[A]): Either[HttpProblem, A] =

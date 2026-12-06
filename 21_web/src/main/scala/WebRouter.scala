@@ -30,7 +30,7 @@ import dev.coilix.security.Principal
  */
 @Slf4s
 case class WebRouter(
-  endpoints:     List[Endpoint],
+  endpoints:     List[Endpoint[?]],
   credentials:   CredentialsReader,
   authenticator: Authenticator,
   policy:        AccessPolicy,
@@ -57,10 +57,21 @@ case class WebRouter(
     endpoints.find(endpoint => endpoint.method == request.method && endpoint.template.matches(request.path).isDefined)
       .map(_.template.toString)
 
-  private def called(endpoint: Endpoint, values: Map[String, String], request: HttpRequest, requestId: String): IO[HttpResponse] =
+  private def called[U](
+    endpoint:  Endpoint[U],
+    values:    Map[String, String],
+    request:   HttpRequest,
+    requestId: String
+  ): IO[HttpResponse] =
     authenticated(request).value.flatMap {
       case Left(error)      => refused(request, requestId, error)
-      case Right(principal) => authorized(endpoint, values, request, RequestContext.of(requestId, principal, request))
+      case Right(principal) =>
+        val context = RequestContext.of(requestId, principal, request)
+        endpoint.subject(context, beans).value.flatMap {
+          case Left(problem) =>
+            logF.info(s"Refused the user of ${endpoint.route}: ${problem.message}").as(answered(problem, context))
+          case Right(user)   => authorized(endpoint, user, values, request, context)
+        }
     }
 
   private def refused(request: HttpRequest, requestId: String, error: AuthenticationError): IO[HttpResponse] =
@@ -75,15 +86,16 @@ case class WebRouter(
         )
     }
 
-  private def authorized(
-    endpoint: Endpoint,
+  private def authorized[U](
+    endpoint: Endpoint[U],
+    user:     Option[U],
     values:   Map[String, String],
     request:  HttpRequest,
     context:  RequestContext
   ): IO[HttpResponse] =
-    policy.decide(endpoint.rule, context.principal, context.access).flatMap {
+    policy.decide(endpoint.rule, user.map(endpoint.secured), context.access).flatMap {
       case AccessDecision.Granted                       =>
-        withBody(request, context)(body => endpoint.handle(EndpointCall(request, body, values, context, beans)))
+        withBody(request, context)(body => endpoint.handle(EndpointCall(request, body, values, context, beans), user))
       case AccessDecision.Unauthenticated               => IO.pure(answered(HttpProblem.unauthenticated, context))
       case AccessDecision.Forbidden(roles, permissions) =>
         logF.info(

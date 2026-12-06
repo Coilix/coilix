@@ -72,7 +72,7 @@ case class WebSettings(
 ) {
 
   /** Whether the endpoint is disabled by its trait or by its method. */
-  def disables(endpoint: Endpoint): Boolean =
+  def disables(endpoint: Endpoint[?]): Boolean =
     disabledEndpoints.contains(endpoint.api) || disabledEndpoints.contains(s"${endpoint.api}.${endpoint.name}")
 
   /** The headers whose values the access log masks, in lower case. */

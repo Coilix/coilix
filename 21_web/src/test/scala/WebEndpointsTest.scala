@@ -100,6 +100,24 @@ final class WebEndpointsTest extends CatsEffectSuite with CoilixContextOps {
     })
   }
 
+  test("decides the access rule on the user the endpoint takes, with its grants beyond its roles") {
+    withClient(garage) { client =>
+      for {
+        lead      <- client.delete("/garage/bays/7/vehicles/WVW1", mechanic, "X-Bay" -> "7")
+        other     <- client.delete("/garage/bays/2/vehicles/WVW1", mechanic, "X-Bay" -> "2")
+        boss      <- client.delete("/garage/bays/2/vehicles/WVW1", foreman)
+        closed    <- client.delete("/garage/bays/13/vehicles/WVW1", foreman, "X-Bay" -> "13")
+        anonymous <- client.delete("/garage/bays/7/vehicles/WVW1")
+      } yield {
+        assertEquals((lead.status, lead.body), (Status.Ok, "WVW1 towed from bay 7 by mechanic"))
+        assertEquals(
+          (other.status, boss.status, closed.status, anonymous.status),
+          (Status.Forbidden, Status.Ok, Status.Forbidden, Status.Unauthorized)
+        )
+      }
+    }
+  }
+
   test("stops the startup when an endpoint takes a type of the application without its principal mapper") {
     val unmapped = CoilixTestSetup.forPackages("dev.coilix.web.unmapped").withProperties(
       "coilix.web.enabled"            -> "false",

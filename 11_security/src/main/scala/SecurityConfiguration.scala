@@ -6,8 +6,8 @@ import dev.coilix.annotation.Configuration
 import dev.coilix.config.ConfigurationException
 
 /**
- * The beans of the security model: `permissionIndex` from the [[dev.coilix.security.RoleCatalog]] beans,
- * and `permissionResolver`, `accessPolicy` and `authenticator`, each unless the application has its own bean of the type.
+ * The beans of the security model: `permissionIndex` from the [[dev.coilix.security.RoleCatalog]] beans, and
+ * `accessPolicy` and `authenticator`, each unless the application has its own bean of the type.
  */
 @Configuration
 final class SecurityConfiguration {
@@ -22,15 +22,10 @@ final class SecurityConfiguration {
   def permissionIndex(catalogs: List[RoleCatalog]): PermissionIndex =
     PermissionIndex.of(catalogs).fold(problem => throw ConfigurationException(problem), identity)
 
-  /** The permissions of the roles of a principal, unless the application has its own resolver. */
-  @Bean
-  @ConditionalOnMissingBean(Array(classOf[PermissionResolver]))
-  def permissionResolver(index: PermissionIndex): RolePermissionResolver = RolePermissionResolver(index)
-
   /** The decisions on access rules, unless the application has its own policy. */
   @Bean
   @ConditionalOnMissingBean(Array(classOf[AccessPolicy]))
-  def accessPolicy(index: PermissionIndex, resolver: PermissionResolver): DefaultAccessPolicy =
+  def accessPolicy(index: PermissionIndex, resolver: Option[PermissionResolver]): DefaultAccessPolicy =
     DefaultAccessPolicy(index, resolver)
 
   /** The authenticator that refuses every credentials, unless an identity module or the application provides one. */

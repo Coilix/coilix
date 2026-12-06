@@ -22,7 +22,7 @@ import dev.coilix.common.EitherIO
 trait HttpEndpoints[T] {
 
   /** The endpoints served by the controller. */
-  def endpoints(controller: T): List[Endpoint]
+  def endpoints(controller: T): List[Endpoint[?]]
 }
 
 /** Deriving endpoints. */

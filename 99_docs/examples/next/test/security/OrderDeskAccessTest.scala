@@ -6,6 +6,7 @@ import dev.coilix.security.AccessContext
 import dev.coilix.security.AccessDecision
 import dev.coilix.security.AccessPolicy
 import dev.coilix.security.AccessRules
+import dev.coilix.security.PermissionIndex
 import dev.coilix.security.Principal
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixTestSetup
@@ -22,10 +23,11 @@ class OrderDeskAccessTest extends CatsEffectSuite with CoilixIOSuite {
 
   coilixTest("a clerk finds orders but needs a manager to refund them") {
     val policy = bean[AccessPolicy]
+    val users  = bean[PermissionIndex]
     (
-      policy.decide(rules("find"), Some(clerk), AccessContext()),
-      policy.decide(rules("refund"), Some(clerk), AccessContext()),
-      policy.decide(rules("refund"), Some(manager), AccessContext())
+      policy.decide(rules("find"), Some(users.userOf(clerk)), AccessContext()),
+      policy.decide(rules("refund"), Some(users.userOf(clerk)), AccessContext()),
+      policy.decide(rules("refund"), Some(users.userOf(manager)), AccessContext())
     ).tupled.map { (find, clerkRefund, managerRefund) =>
       assertEquals(find, AccessDecision.Granted)
       assertEquals(clerkRefund, AccessDecision.Forbidden(Set.empty, Set(Orders.Refund)))

@@ -95,13 +95,13 @@ case class WebServer(
     )
   }
 
-  private def endpointsOf(instance: AnyRef): List[Endpoint] = {
+  private def endpointsOf(instance: AnyRef): List[Endpoint[?]] = {
     val target = ProxiedBean.unwrap(instance)
     if (!target.getClass.isAnnotationPresent(classOf[Controller])) Nil
     else ControllerEndpoints.of(instance, target.getClass).fold(problem => throw WebSetupException(problem), identity)
   }
 
-  private def checked(endpoints: List[Endpoint], context: ApplicationContext): Unit = {
+  private def checked(endpoints: List[Endpoint[?]], context: ApplicationContext): Unit = {
     val missing  = endpoints.flatMap(endpoint =>
       endpoint.beans.filterNot(present(context, _)).map(info => s"${endpoint.route} needs a bean of ${info.genericType}")
     )

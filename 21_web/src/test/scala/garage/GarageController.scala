@@ -15,6 +15,9 @@ final class GarageController extends GarageApi {
   override def me(technician: Technician, again: Technician): IO[String] =
     IO.pure(s"${technician.name} senior ${technician.senior} at ${technician.bay.getOrElse("no bay")} same ${technician == again}")
 
+  override def tow(bay: Int, vin: String, technician: Technician): IO[String] =
+    IO.pure(s"$vin towed from bay $bay by ${technician.name}")
+
   override def greeting(technician: Option[Technician]): IO[String] = IO.pure(s"hello ${technician.fold("guest")(_.name)}")
 
   override def bay(bay: Int, detail: Option[Boolean], tags: List[String]): IO[String] =

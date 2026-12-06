@@ -31,14 +31,15 @@ trait ServiceBoardApi derives HttpEndpoints {
   @Get("/jobs")
   def openJobs(@Context staff: WorkshopStaff): IO[String]
 
-  /** Closes a finished job. */
+  /** The number of open jobs in the language of the caller. */
   @Get("/jobs/count")
   def openJobCount(@Header("Accept-Language") language: Option[String]): IO[String]
 
+  /** Closes a finished job, for a foreman or a member of the staff granted to close jobs. */
   @Post("/jobs/{job}/close")
   @Requires(ServiceJobs.Close)
   @ErrorConverter[ServiceJobErrors]
-  def close(@Path job: String): EitherIO[ServiceJobError, Response[Nothing]]
+  def close(@Path job: String, @Context staff: WorkshopStaff): EitherIO[ServiceJobError, Response[Nothing]]
 
   /** The card of an open job as JSON. */
   @Get("/jobs/{job}")
