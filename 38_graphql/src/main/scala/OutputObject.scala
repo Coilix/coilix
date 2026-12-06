@@ -24,8 +24,8 @@ import sangria.schema.OutputType
  *
  * A case class is the object type of its fields, as `deriveObjectType` of Sangria makes it, a
  * [[dev.coilix.annotation.ValueType]] the scalar of its inner value, an enum without parameters an enum of its JSON names,
- * and a sealed trait or an enum with parameters the union of its cases, which must be case classes. The types do not use the
- * context of a query: a field that needs it is declared by hand.
+ * and a sealed trait or an enum with parameters the union of its cases, which must be case classes. The types do not read the
+ * context of a query: a type with such fields has a [[dev.coilix.graphql.ContextObject]] instead.
  *
  * A type that is both read and returned derives both handles, `derives InputObject, OutputObject`, instead of a JSON handle.
  *
