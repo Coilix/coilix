@@ -41,6 +41,10 @@
 | `io.circe:circe-core_3`, `circe-numbers_3` | 0.14.17 | Apache-2.0 | `json` | tak |
 | `io.circe:circe-jawn_3` | 0.14.17 | Apache-2.0 | `web-circe`, `keycloak-admin` | tak |
 | `org.typelevel:jawn-parser_3` (przez circe-jawn) | 1.8.0 | MIT | `web-circe` | tak |
+| `org.sangria-graphql:sangria_3`, `sangria-core_3`, `sangria-derivation_3`, `sangria-ast_3`, `sangria-parser_3` | 4.2.19 | Apache-2.0 | `graphql` | tak |
+| `org.sangria-graphql:sangria-circe_3` | 1.3.2 | Apache-2.0 | `graphql` | tak |
+| `org.sangria-graphql:sangria-marshalling-api_3`, `sangria-streaming-api_3`, `macro-visit_3` (przez sangria) | 1.0.8, 1.0.3, 0.2.0 | Apache-2.0 | `graphql` | tak |
+| `org.parboiled:parboiled_3` (przez sangria-parser) | 2.5.1 | Apache-2.0 | `graphql` | tak |
 | `com.github.fd4s:fs2-kafka_3` | 3.9.1 | Apache-2.0 | `kafka` | tak |
 | `org.apache.kafka:kafka-clients` (przez fs2-kafka) | 3.9.1 | Apache-2.0 | `kafka` | tak |
 | `com.github.luben:zstd-jni` (przez kafka-clients) | 1.5.6-4 | BSD-2-Clause | `kafka` | tak |

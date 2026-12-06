@@ -1,0 +1,91 @@
+---
+id: graphql
+title: GraphQL types
+description: Give case classes, value types, enums, edits and sealed types their Sangria input and output types with one handle per direction.
+sidebar_position: 20
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Book from '!!raw-loader!@examples/scala/graphql/Book.scala';
+import BookId from '!!raw-loader!@examples/scala/graphql/BookId.scala';
+import Genre from '!!raw-loader!@examples/scala/graphql/Genre.scala';
+import Edition from '!!raw-loader!@examples/scala/graphql/Edition.scala';
+import BookChange from '!!raw-loader!@examples/scala/graphql/BookChange.scala';
+import Shelf from '!!raw-loader!@examples/scala/graphql/Shelf.scala';
+import LibrarySchema from '!!raw-loader!@examples/scala/graphql/LibrarySchema.scala';
+import Library from '!!raw-loader!@examples/scala/graphql/Library.scala';
+import LibraryObject from '!!raw-loader!@examples/scala/graphql/LibraryObject.scala';
+import Loan from '!!raw-loader!@examples/scala/graphql/Loan.scala';
+import LibrarySchemaTest from '!!raw-loader!@examples/test/graphql/LibrarySchemaTest.scala';
+
+This page shows how to give your types the GraphQL types of [Sangria](https://sangria-graphql.github.io/). The `graphql` module derives them with the derivation of Sangria, so the schema is built from the types of Sangria itself. Values read from GraphQL go through the [JSON](json.mdx) decoders of the type, so input has the same names, checks and messages as JSON.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-graphql" % "<version>"
+```
+
+## Handles
+
+| The type is | Handle | Gives |
+|---|---|---|
+| only returned, such as the result of a query | `derives OutputObject` | the output type and an `Encoder` |
+| only given, such as an argument | `derives InputObject` | the input type, a `Decoder` and the `FromInput` of Sangria |
+| returned and given | `derives InputObject, OutputObject` | both |
+| returned, with fields that read the context of the query | a companion extending `ContextObject[A, Ctx]` | the object type for the context `Ctx` |
+
+The handles take the place of the [JSON handles](json.mdx): a type with `derives InputObject, OutputObject` is also written and read as JSON. The derivation of Sangria and Sangria arguments find the handles without imports, also for the `Option`, `List` and `Seq` of the type:
+
+<CodeBlock language="scala" title="Book.scala">{Book}</CodeBlock>
+
+## How types are mapped
+
+- A case class is an object type of its fields, as `deriveObjectType` makes it, and an input object named `<Name>Input`. A field with a default value has it as its default in the schema.
+- A [value type](value-types.mdx) is the scalar of its inner value. Its constructor runs when it is read, so its checks reject invalid input with their message:
+
+<CodeBlock language="scala" title="BookId.scala">{BookId}</CodeBlock>
+
+- An enum whose cases have no parameters is an enum of its JSON names, with `@EnumName` as in the configuration:
+
+<CodeBlock language="scala" title="Genre.scala">{Genre}</CodeBlock>
+
+- A sealed trait, or an enum whose cases have parameters, is the union of its cases in output, and in input an object with one field for each case, named after the case or its `@TypeName` and marked `@oneOf`. Its cases must be case classes, and input of a sealed type with `@Discriminator` does not compile, because GraphQL gives the case as a field:
+
+<CodeBlock language="scala" title="Edition.scala">{Edition}</CodeBlock>
+
+- An `EditOption` is the optional input object `<Inner>Edit` with one field `value`: a missing field or `null` keeps the value, `{value: null}` clears it and `{value: ...}` sets it. It is only read, so it does not compile in output:
+
+<CodeBlock language="scala" title="BookChange.scala">{BookChange}</CodeBlock>
+
+A field of a type that has no handle, is not a value type or an enum, or is a `Map` stops the compilation with its path and the handle it needs. A `Set` is returned as a list but not read, because GraphQL input gives lists.
+
+## Settings of Sangria
+
+`OutputObject.configured` takes the settings of `deriveObjectType`, such as a description or excluded fields. The companion gives the handle as a `given`, and the settings are written in the call:
+
+<CodeBlock language="scala" title="Shelf.scala">{Shelf}</CodeBlock>
+
+Types with `OutputObject` do not read the context of a query. For fields that do, see the next section.
+
+## Fields that read the context
+
+A field that reads the context of the query, such as a record loaded from the context, belongs to a `ContextObject[A, Ctx]`. A handle with two types cannot be derived with `derives`, so the companion extends it and gives the object type, usually with `ContextObject.derived` and the settings of `deriveObjectType`. Fix the context once, in a trait of the application, and let the companions extend that trait:
+
+<CodeBlock language="scala" title="Library.scala">{Library}</CodeBlock>
+
+<CodeBlock language="scala" title="LibraryObject.scala">{LibraryObject}</CodeBlock>
+
+<CodeBlock language="scala" title="Loan.scala">{Loan}</CodeBlock>
+
+Sangria gives every field the one context of the query, so a field whose type reads another context does not compile, and neither does a field that reads a context inside an `OutputObject`. Fields of types with `OutputObject` fit every context. The object type may also be an interface written by hand, such as one for a sealed type with common fields.
+
+## Build a schema
+
+`summon[OutputObject[A]].graphqlType` and `summon[InputObject[A]].graphqlType` give the types for fields and arguments declared by hand:
+
+<CodeBlock language="scala" title="LibrarySchema.scala">{LibrarySchema}</CodeBlock>
+
+## Test
+
+<CodeBlock language="scala" title="LibrarySchemaTest.scala">{LibrarySchemaTest}</CodeBlock>

@@ -22,7 +22,7 @@ Typ dostaje jeden uchwyt odpowiadający temu, czego potrzebuje, zamiast osobnych
 | w obie strony | `JsonObject` | `json` |
 | GraphQL wejście | `InputObject` (decoder + typ wejściowy) | GraphQL (COILIX-00025) |
 | GraphQL wyjście | `OutputObject` (encoder + typ wyjściowy) | GraphQL (COILIX-00025) |
-| wszystko | `ValueObject` | GraphQL (COILIX-00025) |
+| wszystko | `derives InputObject, OutputObject` | GraphQL (COILIX-00025, ADR 0097) |
 
 ```scala
 case class Person(name: String, age: Int) derives JsonObject

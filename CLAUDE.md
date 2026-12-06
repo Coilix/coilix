@@ -46,6 +46,7 @@ Root projektu nie ma źródeł, tylko agreguje moduły.
 | `33_keycloak` | `keycloak` | `dev.coilix.keycloak` | Scala | tokeny Keycloaka wielu realmów sprawdzane lokalnie kluczami JWKS (nimbus-jose-jwt) i zamieniane na `Principal` przez `KeycloakAuthenticator`, `KeycloakTestRealm` do testów (ADR 0077) |
 | `34_keycloak_admin` | `keycloak-admin` | `dev.coilix.keycloak.admin` | Scala | klient Admin API Keycloaka: nazwani klienci z tokenami serwisowymi, `AdminPath`/`AdminRequest` z szablonem operacji, `KeycloakError`, użytkownicy i role dowolnego realmu, modele z OpenAPI Keycloaka 26 (ADR 0078) |
 | `35_opentelemetry` | `opentelemetry` | `dev.coilix.opentelemetry` | Scala | SDK OpenTelemetry: metryki w formacie tekstowym Prometheusa pod `/metrics` portu zarządzania i wysyłane przez OTLP (ADR 0092) |
+| `38_graphql` | `graphql` | `dev.coilix.graphql` | Scala | typy GraphQL Sangrii z uchwytów `InputObject`/`OutputObject` z `derives` i `ContextObject` dla pól czytających kontekst zapytania: derywacja Sangrii z lokalnymi `given` dla typów wartości, enumów, `EditOption` i wartości domyślnych, wejście czytane dekoderem JSON, unie i `@oneOf` dla typów zamkniętych (ADR 0097) |
 | `90_demo` | `demo` | `dev.coilix.demo` | Scala | aplikacja demo |
 | `99_docs` | `docs` | `com.example` | Scala, Docusaurus | przykłady do przewodników, wspólna dokumentacja API i strona `docs.coilix.dev` |
 

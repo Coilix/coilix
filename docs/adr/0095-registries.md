@@ -7,7 +7,7 @@
 
 ## Kontekst
 
-Moduły podłączały się przez ręczne pliki `META-INF/services/dev.coilix.context.CoilixModule`, a katalogi komunikatów przez ręczne pliki `META-INF/coilix/message-catalogs`. Każdy nowy mechanizm oparty na zbiorze obiektów (operacje i reaktory taśmy CQRS, GraphQL) potrzebowałby kolejnej takiej listy. Lista rozjeżdża się z kodem, a błąd widać dopiero w runtime. Część użyć (kodeki, makra, testy bez kontekstu) potrzebuje zbioru statycznie, bez kontekstu IoC.
+Moduły podłączały się przez ręczne pliki `META-INF/services/dev.coilix.context.CoilixModule`, a katalogi komunikatów przez ręczne pliki `META-INF/coilix/message-catalogs`. Każdy nowy mechanizm oparty na zbiorze obiektów potrzebowałby kolejnej takiej listy. Lista rozjeżdża się z kodem, a błąd widać dopiero w runtime. Część użyć (kodeki, makra, testy bez kontekstu) potrzebuje zbioru statycznie, bez kontekstu IoC.
 
 ## Decyzja
 
@@ -25,4 +25,3 @@ Moduły podłączały się przez ręczne pliki `META-INF/services/dev.coilix.con
 - Rejestr jest globalny dla JVM i pamięta ostatnią inicjalizację: kontekst testowy z beanem filtra zostawia rejestr przefiltrowany do startu kolejnego kontekstu.
 - Kod skompilowany bez pluginu nie trafia do rejestru sam; dokłada się go przez `declaredElements`.
 - Zmiana niezgodna: nazwa pluginu, `CoilixModule` i katalogi komunikatów (migracja w changelogu `core`). IntelliJ i repozytorium `coilix-intellij` muszą wskazywać nowy jar `coilix-compiler-plugin.jar`.
-- Na rejestrach staną operacje i reaktory taśmy CQRS oraz GraphQL (COILIX-00025).
