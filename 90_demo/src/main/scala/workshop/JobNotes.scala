@@ -1,17 +1,19 @@
 package dev.coilix.demo
 package workshop
 
-import dev.coilix.json.JsonObject
+import dev.coilix.graphql.InputObject
+import dev.coilix.graphql.OutputObject
 
 /**
- * Notes attached to a service job, written and read as JSON by the service board.
+ * Notes attached to a service job, written and read as JSON by the service board and as GraphQL by
+ * [[dev.coilix.demo.workshop.ServiceJobsGraph]].
  *
  * @param customer
  *   the note shown to the customer
  * @param internal
  *   the note for the workshop staff
  */
-final case class JobNotes(customer: Option[String], internal: Option[String]) derives JsonObject
+final case class JobNotes(customer: Option[String], internal: Option[String]) derives InputObject, OutputObject
 
 /** The notes of a new job. */
 object JobNotes {

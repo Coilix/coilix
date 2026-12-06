@@ -49,6 +49,12 @@ object Dependencies {
   /** The Jawn parser of circe, which reads JSON from bytes, for the web-circe module. */
   val circeJawn: ModuleID = "io.circe" %% "circe-jawn" % "0.14.17"
 
+  /** The GraphQL library Sangria with its derivation macros, for the graphql module. */
+  val sangria: ModuleID = "org.sangria-graphql" %% "sangria" % "4.2.19"
+
+  /** The bridge between Sangria and circe, which reads GraphQL input through the JSON decoders, for the graphql module. */
+  val sangriaCirce: ModuleID = "org.sangria-graphql" %% "sangria-circe" % "1.3.2"
+
   /** JOSE and JWT with the JSON Web Key sets, for checking the access tokens in the keycloak module. */
   val nimbusJoseJwt: ModuleID = "com.nimbusds" % "nimbus-jose-jwt" % "10.11"
 

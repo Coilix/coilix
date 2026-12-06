@@ -352,6 +352,14 @@ lazy val json = scalaModule("json", "31_json", "dev.coilix.json")
     libraryDependencies ++= Seq(Dependencies.circeCore, Dependencies.munitCatsEffect % Test)
   )
 
+lazy val graphql = scalaModule("graphql", "38_graphql", "dev.coilix.graphql")
+  .dependsOn(json)
+  .settings(featureGroup("json"))
+  .settings(
+    description := "GraphQL types for Coilix on Sangria: handles derived by `derives InputObject` and `derives OutputObject`",
+    libraryDependencies ++= Seq(Dependencies.sangria, Dependencies.sangriaCirce, Dependencies.munitCatsEffect % Test)
+  )
+
 lazy val keycloak = slf4sModule("keycloak", "33_keycloak", "dev.coilix.keycloak")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
   .dependsOn(security, cache, testkit % Test)
@@ -462,6 +470,7 @@ lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
     kafka,
     processingKafka,
     json,
+    graphql,
     webCirce,
     keycloak,
     keycloakAdmin,
@@ -509,6 +518,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     kafka,
     processingKafka,
     json,
+    graphql,
     webCirce,
     keycloak,
     keycloakAdmin,
@@ -553,6 +563,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (kafka / Compile / tastyFiles).value,
         (processingKafka / Compile / tastyFiles).value,
         (json / Compile / tastyFiles).value,
+        (graphql / Compile / tastyFiles).value,
         (webCirce / Compile / tastyFiles).value,
         (keycloak / Compile / tastyFiles).value,
         (keycloakAdmin / Compile / tastyFiles).value,
@@ -594,6 +605,7 @@ lazy val modules: Seq[ProjectReference] =
     kafka,
     processingKafka,
     json,
+    graphql,
     webCirce,
     keycloak,
     keycloakAdmin,

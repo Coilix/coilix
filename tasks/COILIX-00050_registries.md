@@ -2,7 +2,7 @@
 
 ## Cel
 
-Aplikacja i moduły oznaczają obiekt `@Registered`, a obiekt sam trafia do typowanego rejestru, bez ręcznych list. Rejestry działają statycznie, także poza kontekstem (kodeki, makra, testy), a start aplikacji sprawdza je wszystkie z góry. Na rejestrach staną kolejne mechanizmy, w tym operacje i reaktory taśmy CQRS oraz GraphQL (COILIX-00025).
+Aplikacja i moduły oznaczają obiekt `@Registered`, a obiekt sam trafia do typowanego rejestru, bez ręcznych list. Rejestry działają statycznie, także poza kontekstem (kodeki, makra, testy), a start aplikacji sprawdza je wszystkie z góry. Na rejestrach staną kolejne mechanizmy.
 
 ## Stan obecny
 
@@ -43,7 +43,6 @@ Aplikacja i moduły oznaczają obiekt `@Registered`, a obiekt sam trafia do typo
 
 ## Poza zakresem
 
-- Operacje CQRS, reaktory i GraphQL na rejestrach (osobne taski).
 
 ## Ryzyka i otwarte pytania
 

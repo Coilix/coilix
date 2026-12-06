@@ -1,0 +1,91 @@
+---
+id: graphql
+title: Typy GraphQL
+description: Typy wejścia i wyjścia Sangrii dla case class, typów wartości, enumów, zmian i typów zamkniętych z jednym uchwytem na kierunek.
+sidebar_position: 20
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import Book from '!!raw-loader!@examples/scala/graphql/Book.scala';
+import BookId from '!!raw-loader!@examples/scala/graphql/BookId.scala';
+import Genre from '!!raw-loader!@examples/scala/graphql/Genre.scala';
+import Edition from '!!raw-loader!@examples/scala/graphql/Edition.scala';
+import BookChange from '!!raw-loader!@examples/scala/graphql/BookChange.scala';
+import Shelf from '!!raw-loader!@examples/scala/graphql/Shelf.scala';
+import LibrarySchema from '!!raw-loader!@examples/scala/graphql/LibrarySchema.scala';
+import Library from '!!raw-loader!@examples/scala/graphql/Library.scala';
+import LibraryObject from '!!raw-loader!@examples/scala/graphql/LibraryObject.scala';
+import Loan from '!!raw-loader!@examples/scala/graphql/Loan.scala';
+import LibrarySchemaTest from '!!raw-loader!@examples/test/graphql/LibrarySchemaTest.scala';
+
+Ta strona pokazuje, jak dać typom aplikacji typy GraphQL [Sangrii](https://sangria-graphql.github.io/). Moduł `graphql` wyprowadza je derywacją Sangrii, więc schemat składa się z typów samej Sangrii. Wartości z GraphQL czytają dekodery [JSON](json.mdx) typu, więc wejście ma te same nazwy, kontrole i komunikaty co JSON.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-graphql" % "<version>"
+```
+
+## Uchwyty
+
+| Typ jest | Uchwyt | Daje |
+|---|---|---|
+| tylko zwracany, np. wynik zapytania | `derives OutputObject` | typ wyjściowy i `Encoder` |
+| tylko podawany, np. argument | `derives InputObject` | typ wejściowy, `Decoder` i `FromInput` Sangrii |
+| zwracany i podawany | `derives InputObject, OutputObject` | oba |
+| zwracany, z polami czytającymi kontekst zapytania | companion rozszerzający `ContextObject[A, Ctx]` | typ obiektu dla kontekstu `Ctx` |
+
+Uchwyty zastępują [uchwyty JSON](json.mdx): typ z `derives InputObject, OutputObject` jest też zapisywany i czytany jako JSON. Derywacja Sangrii i argumenty Sangrii znajdują uchwyty bez importów, także dla `Option`, `List` i `Seq` typu:
+
+<CodeBlock language="scala" title="Book.scala">{Book}</CodeBlock>
+
+## Jak typy przechodzą do GraphQL
+
+- Case class jest typem obiektu ze swoich pól, tak jak robi go `deriveObjectType`, i obiektem wejściowym o nazwie `<Nazwa>Input`. Pole z wartością domyślną ma ją jako domyślną w schemacie.
+- [Typ wartości](value-types.mdx) jest skalarem swojej wartości wewnętrznej. Przy odczycie działa jego konstruktor, więc jego kontrole odrzucają złe wejście z własnym komunikatem:
+
+<CodeBlock language="scala" title="BookId.scala">{BookId}</CodeBlock>
+
+- Enum, którego przypadki nie mają parametrów, jest enumem swoich nazw z JSON, z `@EnumName` tak jak w konfiguracji:
+
+<CodeBlock language="scala" title="Genre.scala">{Genre}</CodeBlock>
+
+- Sealed trait albo enum z parametrami jest na wyjściu unią swoich przypadków, a na wejściu obiektem z jednym polem na przypadek, nazwanym od przypadku albo jego `@TypeName` i oznaczonym `@oneOf`. Przypadki muszą być case classami, a wejście typu zamkniętego z `@Discriminator` się nie kompiluje, bo GraphQL podaje przypadek jako pole:
+
+<CodeBlock language="scala" title="Edition.scala">{Edition}</CodeBlock>
+
+- `EditOption` jest opcjonalnym obiektem wejściowym `<Wewnętrzny>Edit` z jednym polem `value`: brak pola albo `null` zostawia wartość, `{value: null}` ją czyści, a `{value: ...}` ustawia. Jest tylko czytany, więc na wyjściu się nie kompiluje:
+
+<CodeBlock language="scala" title="BookChange.scala">{BookChange}</CodeBlock>
+
+Pole typu bez uchwytu, który nie jest typem wartości ani enumem, albo pole typu `Map` przerywa kompilację z jego ścieżką i uchwytem, którego potrzebuje. `Set` jest zwracany jako lista, ale nie czytany, bo wejście GraphQL podaje listy.
+
+## Ustawienia Sangrii
+
+`OutputObject.configured` przyjmuje ustawienia `deriveObjectType`, np. opis albo wykluczone pola. Companion daje uchwyt jako `given`, a ustawienia pisze się w wywołaniu:
+
+<CodeBlock language="scala" title="Shelf.scala">{Shelf}</CodeBlock>
+
+Typy z `OutputObject` nie czytają kontekstu zapytania. Pola, które go czytają, opisuje następna sekcja.
+
+## Pola czytające kontekst
+
+Pole, które czyta kontekst zapytania, np. rekord doczytywany z kontekstu, należy do `ContextObject[A, Ctx]`. Uchwytu z dwoma typami nie da się wyprowadzić przez `derives`, więc companion go rozszerza i podaje typ obiektu, zwykle przez `ContextObject.derived` z ustawieniami `deriveObjectType`. Kontekst ustala się raz, w traicie aplikacji, a companiony rozszerzają ten trait:
+
+<CodeBlock language="scala" title="Library.scala">{Library}</CodeBlock>
+
+<CodeBlock language="scala" title="LibraryObject.scala">{LibraryObject}</CodeBlock>
+
+<CodeBlock language="scala" title="Loan.scala">{Loan}</CodeBlock>
+
+Sangria daje każdemu polu jeden kontekst zapytania, więc pole typu czytającego inny kontekst się nie kompiluje, tak samo jak pole czytające kontekst w `OutputObject`. Pola typów z `OutputObject` pasują do każdego kontekstu. Typ obiektu może też być ręcznie napisanym interfejsem, np. dla typu zamkniętego ze wspólnymi polami.
+
+## Zbuduj schemat
+
+`summon[OutputObject[A]].graphqlType` i `summon[InputObject[A]].graphqlType` dają typy pól i argumentów deklarowanych ręcznie:
+
+<CodeBlock language="scala" title="LibrarySchema.scala">{LibrarySchema}</CodeBlock>
+
+## Test
+
+<CodeBlock language="scala" title="LibrarySchemaTest.scala">{LibrarySchemaTest}</CodeBlock>

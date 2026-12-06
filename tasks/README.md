@@ -28,7 +28,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00022 | [Typy wartości, enumy, walidacja i `EditOption`](COILIX-00022_value_types.md) | wysoki | zrobiony w rdzeniu, mapowanie kolumn czeka na moduł `data` |
 | COILIX-00023 | [Moduł HTTP (`web`)](COILIX-00023_http.md) | wysoki | w trakcie: krok 1 zrobiony (ADR 0074): moduł `21_web` na http4s i Emberze, kontrakt-trait z `derives HttpEndpoints` i `@Controller`, błędy z `HttpError` i `@ErrorConverter`, filtry, port zarządzania, domyślna odmowa, `WebTestClient`; krok 2 (JSON przez `web-circe`) zrobiony w COILIX-00024 (ADR 0075) |
 | COILIX-00024 | [Serializacja JSON: uchwyty, opis kształtu i most do HTTP](COILIX-00024_serialization.md) | wysoki | zrobiony (krok 1: uchwyty i `web-circe`, ADR 0075; krok 2: `Shape` i dyskryminator, ADR 0093) |
-| COILIX-00025 | [GraphQL na Sangrii](COILIX-00025_graphql.md) | wysoki | do przeprojektowania nad taśmą CQRS (ADR 0096), po COILIX-00051; moduły `38_graphql` i `39_web_graphql` |
+| COILIX-00025 | [Uchwyty typów GraphQL na Sangrii](COILIX-00025_graphql.md) | wysoki | zrobiony (`38_graphql`: `InputObject`, `OutputObject`, ADR 0097) |
 | COILIX-00026 | [Przetwarzanie w tle (`processing`)](COILIX-00026_background_processing.md) | wysoki | w trakcie: kroki 1–4 zrobione (ADR 0017 i 0037: moduł `27_processing`, shardy, nadzór i `ProcessorManager`); style procesorów przeszły na `IO` i fs2 w COILIX-00032 (`IOProcessor`, `StreamProcessor` ze źródłem jako `fs2.Stream` zamiast `InputSource`, ADR 0044 i 0048) i jest pierwszy konektor, `processing-kafka` (ADR 0060); statystyki shardów i zdarzenia procesorów (ADR 0063) zamykają krok 5, krok 6: `StatelessProcessor` z `FailureHandling` i dead letter (ADR 0067), klasy błędów i reguły z configu (ADR 0068), krok 7: `Concurrency` i `BatchProcessor` (ADR 0069), krok 8: `StatefulProcessor` (ADR 0070), krok 9: `pause`, `resume` i `ProcessingHealth` (ADR 0071); krok 10 odłożony do COILIX-00039/00023, krok 12 nieaktualny (ADR 0072), zostają przewodnik z manifestem (11) i konektory (13) |
 | COILIX-00027 | [Klaster replik (`cluster`)](COILIX-00027_cluster.md) | wysoki | w trakcie: krok 1 zrobiony (`07_cluster`, tożsamość repliki, ADR 0021), krok 2 część 1: wywołania między replikami z transportem `in-memory` (ADR 0064); członkostwo statyczne od operatora zamiast heartbeatu i epoki (ADR 0066); dalej `cluster-grpc` przy pierwszym użyciu |
 | COILIX-00028 | [Statyczne kontrole zasad kodu](COILIX-00028_static_code_checks.md) | wysoki | w trakcie: kroki 2 i 3 zrobione (ADR 0038: `tools/warts`, `ConsoleOutput`, `Wart.AsInstanceOf`, `ClassParameterInApi`, `ThreadPrimitives` z COILIX-00031), dalej krok 4 (reguły scalafix) |
@@ -48,15 +48,10 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00042 | [Keycloak: walidacja tokenów i pełne Admin API (`keycloak`, `keycloak-admin`)](COILIX-00042_keycloak.md) | wysoki | zrobiony |
 | COILIX-00043 | [Enumy zamiast tekstu o stałym zbiorze wartości](COILIX-00043_enums.md) | średni | zrobiony (ADR 0091): `@EnumOther`, otwarte enumy w `keycloak-admin`, enumy ustawień `web`, `kafka`, `keycloak` i `processing` |
 | COILIX-00044 | [Metryki na OpenTelemetry i zgłaszanie nieznanych wartości](COILIX-00044_metrics.md) | wysoki | zrobiony (ADR 0092): moduły `13_metrics` i `35_opentelemetry`, `/metrics` w `web`, metryki żądań i procesorów, ostrzeżenie i licznik nieznanych wartości otwartych enumów; metryki cache, Kafki i Keycloaka osobno |
-| COILIX-00045 | [Subskrypcje GraphQL w drodze CQRS](COILIX-00045_graphql_subscriptions.md) | wysoki | do omówienia, po COILIX-00025 |
-| COILIX-00046 | [GraphQL w aplikacji demo](COILIX-00046_graphql_demo.md) | wysoki | do zrobienia, po serii GraphQL |
-| COILIX-00047 | [Klient HTTP i klient GraphQL](COILIX-00047_http_and_graphql_client.md) | średni | do zrobienia |
-| COILIX-00048 | [Batching zapytań i persisted queries w GraphQL](COILIX-00048_graphql_batching_persisted_queries.md) | niski | do zrobienia |
+| COILIX-00047 | [Klient HTTP](COILIX-00047_http_client.md) | średni | do zrobienia |
 | COILIX-00049 | [Warstwa danych, Elasticsearch i dynamiczne zapytania](COILIX-00049_data_layer.md) | wysoki | do omówienia |
 | COILIX-00050 | [Rejestry obiektów oznaczonych adnotacją](COILIX-00050_registries.md) | wysoki | zrobione (ADR 0095) |
-| COILIX-00051 | [Taśma komend CQRS (`cqrs`)](COILIX-00051_cqrs_command_line.md) | najwyższy | do zrobienia: projekt uzgodniony (ADR 0096), moduł `36_cqrs` |
-| COILIX-00052 | [Komendy CQRS przez Kafkę (`cqrs-kafka`)](COILIX-00052_cqrs_kafka.md) | wysoki | do zrobienia, po COILIX-00051 |
-| COILIX-00053 | [Opóźnione wykonanie zadań (`DelayedTasks`)](COILIX-00053_delayed_tasks.md) | wysoki | do zrobienia, po COILIX-00051 |
+| COILIX-00054 | [Zapytania i mutacje GraphQL z adnotacji nad metodami](COILIX-00054_graphql_operations.md) | wysoki | do omówienia (grill), po COILIX-00025 |
 
 Zależności między taskami:
 
@@ -80,11 +75,8 @@ Zależności między taskami:
 - COILIX-00022 rozszerza `ReflectiveConfigBinder` z COILIX-00003. Mapowanie kolumn czeka na specyfikację modułu `data`, a rejestr rozszerzany przez `ServiceLoader` trafia do COILIX-00010.
 - COILIX-00023 korzysta z `CoilixModule` z COILIX-00010, typów z COILIX-00022, zdrowia z COILIX-00030 i modelu autoryzacji z COILIX-00040, więc idzie po COILIX-00040.
 - COILIX-00024 dostarcza `BodyReader`/`BodyWriter` dla JSON do COILIX-00023 i opis typu, z którego korzysta COILIX-00025.
-- COILIX-00025 wymaga COILIX-00023 (endpointy i filtry `web`) i COILIX-00024 (opis typu). Szkielet CQRS nie zależy od warstwy danych z COILIX-00049.
-- COILIX-00045 rozszerza szkielet CQRS z COILIX-00025 i wymaga strumieni i WebSocketu z kroku 3 COILIX-00023.
-- COILIX-00046 idzie po COILIX-00025 (i COILIX-00045, jeśli jest gotowy); to jedyny wyjątek od demo w PR funkcji (ADR 0094).
-- COILIX-00047 buduje klienta GraphQL na ogólnym kliencie HTTP w `web`; COILIX-00048 rozszerza endpoint z COILIX-00025.
-- COILIX-00049 daje drugą warstwę CQRS na repozytoriach, dynamiczne zapytania i Relay dla COILIX-00025.
+- COILIX-00025 stoi na uchwytach JSON z COILIX-00024.
+- COILIX-00047 buduje ogólnego klienta HTTP w `web`.
 - COILIX-00026 korzysta z cyklu życia z COILIX-00004, `CoilixModule` z COILIX-00010, `TaskExecutor` z COILIX-00005 i tożsamości repliki z COILIX-00027 (operacje w całym klastrze po kroku 2 COILIX-00027). Zmiana w rdzeniu (`ComponentCollector`, ADR 0017) jest zrobiona. Konektory Kafka, SFTP i Elasticsearch to osobne taski po nim, a `processing-web` czeka na COILIX-00023.
 - COILIX-00030 korzysta z `TaskExecutor`, `TaskScheduler` i fabryk wątków z COILIX-00005, z zamykania kontekstu z COILIX-00004 i z `EventPublisher` z COILIX-00016 (zdarzenia `HealthChanged`). Reakcje na `Degraded` dokładają COILIX-00026 (wstrzymanie procesorów) i COILIX-00023 (503 i endpointy zdrowia).
 - COILIX-00040 i COILIX-00041 to moduły rdzenia (`11_security`, `10_cache`); COILIX-00042 korzysta z obu i implementuje `Authenticator` z COILIX-00040, więc `web` nie potrzebuje modułu integracyjnego z Keycloakiem.

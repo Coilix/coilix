@@ -29,6 +29,7 @@ import dev.coilix.demo.workshop.FileJobArchive
 import dev.coilix.demo.workshop.FleetCustomers
 import dev.coilix.demo.workshop.FleetRegistry
 import dev.coilix.demo.workshop.JobArchive
+import dev.coilix.demo.workshop.JobNotes
 import dev.coilix.demo.workshop.LiftBoard
 import dev.coilix.demo.workshop.LiftNetwork
 import dev.coilix.demo.workshop.ModuleCensus
@@ -39,6 +40,10 @@ import dev.coilix.demo.workshop.RecallBriefing
 import dev.coilix.demo.workshop.RecallCheck
 import dev.coilix.demo.workshop.RecallPortal
 import dev.coilix.demo.workshop.ServiceDesk
+import dev.coilix.demo.workshop.ServiceJobLedger
+import dev.coilix.demo.workshop.ServiceJobView
+import dev.coilix.demo.workshop.ServiceJobsGraph
+import dev.coilix.demo.workshop.ServiceShift
 import dev.coilix.demo.workshop.StaffAccounts
 import dev.coilix.demo.workshop.TroubleshootingDesk
 import dev.coilix.demo.workshop.WarrantyClaim
@@ -71,12 +76,39 @@ import dev.coilix.testkit.CoilixTestSetup
 import dev.coilix.web.Status
 import dev.coilix.web.WebServer
 import dev.coilix.web.WebTestClient
+import io.circe.Json
 import munit.CatsEffectSuite
+import sangria.execution.Executor
+import sangria.marshalling.circe.CirceResultMarshaller
+import sangria.parser.QueryParser
+import scala.concurrent.ExecutionContext
 import scala.concurrent.duration.DurationInt
 import scala.io.Source
 
 final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
   private given CoilixTestSetup = CoilixTestSetup.forApplication[DemoApplication.type]
+
+  coilixTest("answers GraphQL queries about the open jobs with types from the GraphQL handles") {
+    val ledger = bean[ServiceJobLedger]
+    for {
+      jobs    <- graphQL(ledger, "{ jobs { vin task sameVehicle notes { customer } } }")
+      preview <-
+        graphQL(
+          ledger,
+          """{ preview(job: "WVWZZZ1KZ6W000001 brakes", change: {customer: {value: "Ready at 5"}}) { customer internal } }"""
+        )
+    } yield {
+      assertEquals(
+        jobs.hcursor.downField("data").downField("jobs").downArray.downField("vin").as[String],
+        Right("WVWZZZ1KZ6W000001")
+      )
+      assertEquals(jobs.hcursor.downField("data").downField("jobs").downArray.downField("sameVehicle").as[Int], Right(0))
+      assertEquals(
+        preview,
+        Json.obj("data" -> Json.obj("preview" -> Json.obj("customer" -> Json.fromString("Ready at 5"), "internal" -> Json.Null)))
+      )
+    }
+  }
 
   coilixTest("the morning briefing reads the pinned recall notice, written as an IO test") {
     bean[RecallBriefing].run(arguments).map(_ =>
@@ -690,4 +722,16 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
 
   private def portalCheck(context: ConfigurableApplicationContext): IO[(PortalSession, List[String])] =
     context.getBean[RecallCheck].openRecalls.map(lines => (context.getBean[PortalSession], lines))
+
+  private def graphQL(ledger: ServiceJobLedger, document: String): IO[Json] =
+    for {
+      parsed <- IO.fromTry(QueryParser.parse(document))
+      open   <- ledger.open
+      notes  <- ledger.notes.get
+      shift   = ServiceShift(open.map(job => ServiceJobView(job, notes.getOrElse(job, JobNotes.empty))))
+      result <- IO.fromFuture(IO(Executor.execute(ServiceJobsGraph.schema, parsed, shift)(using
+                  ExecutionContext.global,
+                  CirceResultMarshaller
+                )))
+    } yield result
 }
