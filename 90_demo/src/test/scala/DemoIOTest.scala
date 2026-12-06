@@ -290,6 +290,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       for {
         ann     <- staffToken("staff-1", "ann", "mechanic")
         bob     <- staffToken("staff-2", "bob", "foreman")
+        dora    <- staffToken("staff-4", "dora", "mechanic")
         forged  <- KeycloakTestRealm.generate(northside.name, northside.issuer).flatMap(_.token("staff-9", "eve", Set("foreman")))
         hours   <- client.get("/service-board/hours")
         nobody  <- client.get("/service-board/jobs")
@@ -299,6 +300,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         closed  <- client.post("/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment/close", "", bob)
         unknown <- client.post("/service-board/jobs/nothing/close", "", bob, "Accept-Language" -> "pl")
         after   <- client.get("/service-board/jobs", bob)
+        leave   <- client.get("/service-board/jobs", dora, "Accept-Language" -> "pl")
         polish  <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "pl-PL,pl;q=0.9")
         english <- client.get("/service-board/jobs/count", bob, "Accept-Language" -> "de, en;q=0.5")
       } yield {
@@ -312,7 +314,9 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
           jobs.body.linesIterator.toList,
           List("Open jobs for ann:", "WVWZZZ1KZ6W000001 brakes", "TMBJJ7NE8J0000002 wheel-alignment")
         )
-        assertEquals(after.body.linesIterator.toList, List("Open jobs for bob:", "WVWZZZ1KZ6W000001 brakes"))
+        assertEquals(after.body.linesIterator.toList, List("Open jobs for bob (foreman):", "WVWZZZ1KZ6W000001 brakes"))
+        assertEquals(leave.status, Status.Forbidden)
+        assert(leave.body.contains("\"detail\":\"dora jest na urlopie\""), leave.body)
         assert(unknown.body.contains("\"code\":\"workshop.unknown.job\""), unknown.body)
         assert(unknown.body.contains("\"detail\":\"Brak otwartego zlecenia nothing\""), unknown.body)
         assertEquals(unknown.header("content-language"), Some("pl"))

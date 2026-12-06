@@ -16,9 +16,9 @@ class OrderDeskAccessTest extends CatsEffectSuite with CoilixIOSuite {
 
   private val rules = AccessRules.of[OrderDesk]
 
-  private val clerk = Principal("u-1", "anna", realmRoles = Set("clerk"))
+  private val clerk = Principal("u-1", "anna", roles = Set("clerk"))
 
-  private val manager = Principal("u-2", "boris", realmRoles = Set("manager"))
+  private val manager = Principal("u-2", "boris", roles = Set("manager"))
 
   coilixTest("a clerk finds orders but needs a manager to refund them") {
     val policy = bean[AccessPolicy]

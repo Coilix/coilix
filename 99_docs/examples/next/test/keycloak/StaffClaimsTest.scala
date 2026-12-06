@@ -4,6 +4,7 @@ package keycloak
 import dev.coilix.keycloak.JwksSource
 import dev.coilix.keycloak.KeycloakTestRealm
 import dev.coilix.security.Authenticator
+import dev.coilix.security.BearerToken
 import dev.coilix.security.Credentials
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
@@ -22,8 +23,8 @@ class StaffClaimsTest extends CatsEffectSuite with CoilixIOSuite {
         .withIORuntime(munitIORuntime)
         .useIO {
           staff.token("user-7", "ann", realmRoles = Set("clerk"), claims = Map("department" -> "parts")).flatMap { token =>
-            bean[Authenticator].authenticate(Credentials.Bearer(token)).value.map { principal =>
-              assertEquals(principal.map(p => (p.realmRoles, p.attributes.get("department"))), Right((Set("clerk"), Some("parts"))))
+            bean[Authenticator].authenticate(BearerToken(token)).value.map { principal =>
+              assertEquals(principal.map(p => (p.roles, p.attributes.get("department"))), Right((Set("clerk"), Some("parts"))))
             }
           }
         }

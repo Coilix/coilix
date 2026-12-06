@@ -7,6 +7,7 @@ import dev.coilix.cache.CacheOptions
 import dev.coilix.common.EitherIO
 import dev.coilix.security.AuthenticationError
 import dev.coilix.security.Authenticator
+import dev.coilix.security.BearerToken
 import dev.coilix.security.Credentials
 import dev.coilix.security.Principal
 import java.nio.charset.StandardCharsets
@@ -34,7 +35,8 @@ case class KeycloakAuthenticator(verifier: TokenVerifier, mapper: ClaimsMapper, 
 
   override def authenticate(credentials: Credentials): EitherIO[AuthenticationError, Principal] =
     credentials match {
-      case Credentials.Bearer(token) => authenticated(token, KeycloakAuthenticator.digest(token))
+      case BearerToken(token) => authenticated(token, KeycloakAuthenticator.digest(token))
+      case other              => EitherT.leftT(AuthenticationError.InvalidCredentials(s"Keycloak checks only bearer tokens, not $other"))
     }
 
   private def authenticated(token: String, key: String): EitherIO[AuthenticationError, Principal] =

@@ -51,6 +51,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00047 | [Klient HTTP](COILIX-00047_http_client.md) | średni | do zrobienia |
 | COILIX-00049 | [Warstwa danych, Elasticsearch i dynamiczne zapytania](COILIX-00049_data_layer.md) | wysoki | do omówienia |
 | COILIX-00050 | [Rejestry obiektów oznaczonych adnotacją](COILIX-00050_registries.md) | wysoki | zrobione (ADR 0095) |
+| COILIX-00055 | [Bezpieczeństwo niezależne od dostawcy tożsamości](COILIX-00055_provider_neutral_security.md) | najwyższy | zrobione (ADR 0098) |
 | COILIX-00054 | [Zapytania i mutacje GraphQL z adnotacji nad metodami](COILIX-00054_graphql_operations.md) | wysoki | do omówienia (grill), po COILIX-00025 |
 
 Zależności między taskami:

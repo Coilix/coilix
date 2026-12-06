@@ -31,7 +31,7 @@ Każdy parametr mówi, skąd bierze wartość:
 - `@Query` bierze parametr zapytania: wymagany dla zwykłego typu, opcjonalny jako `Option`, wszystkie wartości jako `List`,
 - `@Header("nazwa")` bierze nagłówek,
 - `@Body` bierze ciało, a `@Valid` sprawdza je podanym `Validator` jego typu,
-- `@Context` bierze `Principal`, `Option[Principal]`, `AccessContext` albo `RequestContext` żądania.
+- `@Context` bierze `Principal`, `Option[Principal]`, `AccessContext` albo `RequestContext` żądania albo użytkownika jako typ `A` aplikacji (także `Option[A]`), zrobionego z `Principal` i żądania przez bean `PrincipalMapper[A]`, którego odmowa daje `401`, `403` albo `503`; endpoint z typem bez mappera przerywa start.
 
 Wartości dekoduje podany `ParamDecoder`, który istnieje dla tekstu, liczb, `Boolean` i `UUID`; inny typ mapuje istniejący, np. `ParamDecoder[String].map(OrderId(_))`. Wartość, której nie da się zdekodować, daje `400`.
 
@@ -68,7 +68,7 @@ Dwa kontrolery obsługujące tę samą trasę przerywają start. Trait albo poje
 
 ## Dostęp
 
-Endpointy stosują [adnotacje dostępu](security.mdx) modelu bezpieczeństwa: bez `@Public` endpoint wymaga użytkownika, a `@RolesAllowed` i `@Requires` nad metodą albo traitem wymagają ról i uprawnień. Żądanie z `Authorization: Bearer <token>` uwierzytelnia bean `Authenticator`; brak albo złe poświadczenia dają `401`, brak roli albo uprawnienia `403`. Przykład wyżej jest w całości publiczny.
+Endpointy stosują [adnotacje dostępu](security.mdx) modelu bezpieczeństwa: bez `@Public` endpoint wymaga użytkownika, a `@RolesAllowed` i `@Requires` nad metodą albo traitem wymagają ról i uprawnień. Bean `CredentialsReader` czyta poświadczenia żądania, domyślnie token z `Authorization: Bearer <token>`, a bean `Authenticator` zamienia je na użytkownika; złe poświadczenia dają `401`, żądanie bez poświadczeń `401` na endpoincie niepublicznym, a brak roli albo uprawnienia `403`. Aplikacja z innymi poświadczeniami, np. kluczem serwisu we własnym nagłówku, podaje własny bean `CredentialsReader`, który może sięgnąć do `BearerCredentialsReader`, i uwierzytelniacz, który je przyjmuje. Przykład wyżej jest w całości publiczny.
 
 ## Filtry
 

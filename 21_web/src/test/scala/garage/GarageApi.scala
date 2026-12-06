@@ -38,6 +38,13 @@ trait GarageApi derives HttpEndpoints {
   @Requires(Vehicles.Remove)
   def remove(@Path vin: String): IO[Unit]
 
+  @Get("/me")
+  def me(@Context technician: Technician, @Context again: Technician): IO[String]
+
+  @Get("/greeting")
+  @Public
+  def greeting(@Context technician: Option[Technician]): IO[String]
+
   @Get("/broken")
   @Public
   def broken(): IO[String]

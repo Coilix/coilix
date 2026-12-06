@@ -8,6 +8,7 @@ import com.comcast.ip4s.Port
 import dev.coilix.annotation.Controller
 import dev.coilix.annotation.Order
 import dev.coilix.annotation.Slf4s
+import dev.coilix.common.TypeInfo
 import dev.coilix.context.ApplicationContext
 import dev.coilix.context.ContextLifecycleListener
 import dev.coilix.context.ProxiedBean
@@ -72,9 +73,10 @@ case class WebServer(
 
   private def pipelineOf(context: ApplicationContext): WebPipeline = {
     val endpoints = context.createdBeans.flatMap(bean => endpointsOf(bean.instance)).filterNot(settings.disables)
-    checked(endpoints)
+    checked(endpoints, context)
     val router    = WebRouter(
       endpoints,
+      context.getBean[CredentialsReader],
       context.getBean[Authenticator],
       context.getBean[AccessPolicy],
       ContextWebBeans(
@@ -99,11 +101,17 @@ case class WebServer(
     else ControllerEndpoints.of(instance, target.getClass).fold(problem => throw WebSetupException(problem), identity)
   }
 
-  private def checked(endpoints: List[Endpoint]): Unit = {
+  private def checked(endpoints: List[Endpoint], context: ApplicationContext): Unit = {
+    val missing  = endpoints.flatMap(endpoint =>
+      endpoint.beans.filterNot(present(context, _)).map(info => s"${endpoint.route} needs a bean of ${info.genericType}")
+    )
+    if (missing.nonEmpty) throw WebSetupException(s"Endpoints need beans the context does not have: ${missing.mkString("; ")}")
     val repeated =
       endpoints.groupBy(_.route).collect { case (route, same) if same.size > 1 => s"$route (${same.map(_.api).mkString(", ")})" }
     if (repeated.nonEmpty) throw WebSetupException(s"Several controllers serve the same route: ${repeated.mkString("; ")}")
   }
+
+  private def present[T](context: ApplicationContext, info: TypeInfo[T]): Boolean = context.getBeanOption[T](using info).isDefined
 
   private def appOf(context: ApplicationContext, handle: HttpRequest => IO[HttpResponse]): HttpApp[IO] =
     ordered(context.getBeansOfType[HttpMiddleware]).foldRight(Http4sBridge.app(handle))((middleware, app) => middleware.wrap(app))

@@ -22,13 +22,13 @@ A secured resource is an object with a stable key, and each permission is an act
 
 ## Roles
 
-A role is code too, usually a case of an enum. Its `name` is the name of the role in the identity provider, such as Keycloak, and it grants its permissions and those of its composites, so a manager here can do everything a clerk can:
+A role is code too, usually a case of an enum. Its `name` is the name of the role in the `roles` of the `Principal`, as the identity provider grants it, and it grants its permissions and those of its composites, so a manager here can do everything a clerk can:
 
 <CodeBlock language="scala" title="ShopRole.scala">{ShopRole}</CodeBlock>
 
-A role is a realm role by default. A role with `source = RoleSource.Client` counts when the token lists it among the roles of the client of this application, set with `coilix.security.client-id`. Role names in a token that no role of the application has, such as the default roles of Keycloak, are left out.
+The security model does not depend on an identity provider: the `Principal` has an id, a name, the names of its roles, a language and other facts as attributes, and every provider fills it in its own way. Keycloak, for example, puts there the realm roles and the roles of the client of the application (see [Keycloak](keycloak.mdx)). Role names of a principal that no role of the application has, such as default roles of the provider, are left out.
 
-Register the roles of the application as a `RoleCatalog` bean. Two roles of the same source with the same name stop the startup:
+Register the roles of the application as a `RoleCatalog` bean. Two roles with the same name stop the startup:
 
 <CodeBlock language="scala" title="ShopSecurity.scala">{ShopSecurity}</CodeBlock>
 
@@ -53,6 +53,6 @@ The `accessPolicy` bean decides for a rule, the principal of the request and its
 ## Replace the parts
 
 - **Permissions that depend on the request.** By default a principal has the permissions of its roles. An application whose permissions depend on the request, such as the organization a user acts for, registers its own `PermissionResolver` bean; it gets the principal and an `AccessContext` with the values of the request, such as HTTP headers.
-- **Who makes the request.** The `Authenticator` bean turns the credentials of a request, such as a bearer token, into a `Principal`. Without an identity module the default one refuses every credentials, so only public operations can be called.
-- **The type of the user.** A `PrincipalMapper[A]` bean turns the `Principal` into a type of the application, for example a user with a privacy level.
+- **Who makes the request.** The `Authenticator` bean turns the `Credentials` of a request into a `Principal`. `Credentials` is an open trait: the framework has `BearerToken`, and an application declares its own kind, such as a key of a service, together with an authenticator that accepts it. An identity module, such as `keycloak`, is one such provider. Without one the default authenticator refuses every credentials, so only public operations can be called.
+- **The user of the application.** A `PrincipalMapper[A]` bean makes a user of any type `A` from the `Principal` and the `AccessContext` of the request, in `EitherIO`: it can read the store of users, take the organization from a header of the request, and refuse with a `UserRefusal` (`Unauthenticated`, `Forbidden` or `Unavailable`, each with a message of the application's catalog). An HTTP endpoint then takes `@Context user: A` instead of the principal, so it does not depend on what the identity provider gives; a request calls the mapper of a type once.
 - **The whole policy.** A bean of `AccessPolicy` replaces the default decisions.

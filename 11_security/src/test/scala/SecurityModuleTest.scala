@@ -33,15 +33,14 @@ final class SecurityModuleTest extends CatsEffectSuite {
   }
 
   test("registers the default policy, resolver and authenticator with the roles of the catalogs") {
-    context("coilix.security.client-id = shop-app", catalog).flatMap { built =>
-      val auditor = Principal("u-3", "eve", clientRoles = Map("shop-app" -> Set("auditor")))
+    context("", catalog).flatMap { built =>
+      val auditor = Principal("u-3", "eve", roles = Set("auditor"))
       built
         .getBean[AccessPolicy]
         .decide(AccessRule(permissions = Set(Orders.Read)), Some(auditor), AccessContext())
         .map { decision =>
           assertEquals(decision, AccessDecision.Granted)
           assert(built.getBean[Authenticator].isInstanceOf[NoAuthenticator])
-          assertEquals(built.getBean[SecuritySettings].clientId, Some("shop-app"))
         }
     }
   }
@@ -64,7 +63,7 @@ final class SecurityModuleTest extends CatsEffectSuite {
       override def name: String = "manager"
     }
     context("", catalog, RegisteredBean.of[RoleCatalog]("twins", RoleCatalog(List(twin)))).attempt.map { result =>
-      assert(result.left.exists(error => messagesOf(error).exists(_.contains("manager (Realm)"))), result.toString)
+      assert(result.left.exists(error => messagesOf(error).exists(_.contains("same name: manager"))), result.toString)
     }
   }
 

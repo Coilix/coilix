@@ -60,7 +60,7 @@ final class KeycloakConfiguration {
   /** Reads the principal from the claims of Keycloak. */
   @Bean
   @ConditionalOnMissingBean(Array(classOf[ClaimsMapper]))
-  def claimsMapper(): KeycloakClaimsMapper = KeycloakClaimsMapper()
+  def claimsMapper(settings: KeycloakSettings): KeycloakClaimsMapper = KeycloakClaimsMapper(settings.clientId)
 
   /** The authenticator of the application, which replaces the `NoAuthenticator` of the security module. */
   @Bean

@@ -77,7 +77,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0070](0070-stateful-processors.md) | Procesory stanowe | proponowana |
 | [0071](0071-pause-resume-and-processing-health.md) | Wstrzymanie shardów i zdrowie procesorów | proponowana |
 | [0072](0072-web-security-cache-and-json-design.md) | Projekt modułów web, security, cache i JSON | proponowana |
-| [0073](0073-authorization-model-in-core.md) | Model autoryzacji w rdzeniu | proponowana |
+| [0073](0073-authorization-model-in-core.md) | Model autoryzacji w rdzeniu | proponowana, częściowo zastąpiona przez 0098 |
 | [0074](0074-web-module-skeleton.md) | Szkielet modułu web | proponowana |
 | [0075](0075-json-handles.md) | Uchwyty JSON i most do HTTP | proponowana |
 | [0076](0076-cache-module.md) | Moduł cache w rdzeniu | proponowana |
@@ -100,6 +100,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0093](0093-json-shape.md) | Opis kształtu (`Shape`) czytany makrem i dyskryminator typów zamkniętych | proponowana |
 | [0095](0095-registries.md) | Rejestry obiektów z `@Registered` i plugin `coilix-compiler-plugin` | proponowana |
 | [0097](0097-graphql-handles.md) | Uchwyty typów GraphQL na derywacji Sangrii | proponowana |
+| [0098](0098-provider-neutral-security.md) | Bezpieczeństwo niezależne od dostawcy tożsamości | proponowana |
 
 ## Nowa decyzja
 

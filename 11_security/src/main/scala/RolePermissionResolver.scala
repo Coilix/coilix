@@ -8,11 +8,9 @@ import cats.effect.IO
  *
  * @param index
  *   the roles of the application
- * @param clientId
- *   the client whose roles count, from `coilix.security.client-id`
  */
-case class RolePermissionResolver(index: PermissionIndex, clientId: Option[String]) extends PermissionResolver {
+case class RolePermissionResolver(index: PermissionIndex) extends PermissionResolver {
 
   override def permissions(principal: Principal, context: AccessContext): IO[Set[Permission]] =
-    IO.pure(index.permissionsOf(index.rolesOf(principal, clientId)))
+    IO.pure(index.permissionsOf(index.rolesOf(principal)))
 }

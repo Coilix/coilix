@@ -65,6 +65,7 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "concurrencyConfiguration",
         "concurrencySettings",
         "contextClosingPublisher",
+        "credentialsReader",
         "deadLetterQueue",
         "deadlockCheck",
         "diagnosticStation",
@@ -159,7 +160,6 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "scheduledMethodRegistrar",
         "securityConfiguration",
         "securityDrills",
-        "securitySettings",
         "serviceBoard",
         "serviceDesk",
         "serviceJobErrors",
@@ -193,7 +193,8 @@ final class DemoApplicationTest extends FunSuite with CoilixSuite {
         "workshopOpening",
         "workshopProperties",
         "workshopRoles",
-        "workshopShift"
+        "workshopShift",
+        "workshopStaffMapper"
       )
     )
   }

@@ -8,11 +8,15 @@ import scala.jdk.CollectionConverters.*
 
 /**
  * The default [[dev.coilix.keycloak.ClaimsMapper]] for the claims of Keycloak access tokens: `sub` is the id,
- * `preferred_username` the name, `realm_access.roles` the realm roles, `resource_access.<client>.roles` the roles of each
- * client, `scope` the scopes and `locale` the language. The attributes hold `realm` (the name of the allowed realm) and,
- * when present, `email`, `email_verified`, `given_name`, `family_name`, `name`, `sid` and `azp`.
+ * `preferred_username` the name and `locale` the language. The roles are the realm roles (`realm_access.roles`) and the
+ * roles of the client of the application (`resource_access.<clientId>.roles`); the roles of other clients are left out.
+ * The attributes hold `realm` (the name of the allowed realm) and, when present, `scope`, `email`, `email_verified`,
+ * `given_name`, `family_name`, `name`, `sid` and `azp`.
+ *
+ * @param clientId
+ *   the client of the application, from `coilix.keycloak.client-id`; without it only realm roles count
  */
-case class KeycloakClaimsMapper() extends ClaimsMapper {
+case class KeycloakClaimsMapper(clientId: Option[String] = None) extends ClaimsMapper {
 
   override def principal(token: VerifiedToken): Either[AuthenticationError, Principal] = {
     val claims = token.claims
@@ -22,13 +26,11 @@ case class KeycloakClaimsMapper() extends ClaimsMapper {
       ))
       .map { subject =>
         Principal(
-          id          = subject,
-          name        = text(claims, "preferred_username").getOrElse(subject),
-          realmRoles  = objectClaim(claims, "realm_access").map(rolesOf).getOrElse(Set.empty),
-          clientRoles = objectClaim(claims, "resource_access").map(clientRolesOf).getOrElse(Map.empty),
-          scopes      = text(claims, "scope").map(_.split(' ').filter(_.nonEmpty).toSet).getOrElse(Set.empty),
-          locale      = text(claims, "locale"),
-          attributes  = attributes(token)
+          id         = subject,
+          name       = text(claims, "preferred_username").getOrElse(subject),
+          roles      = realmRoles(claims) ++ clientRoles(claims),
+          locale     = text(claims, "locale"),
+          attributes = attributes(token)
         )
       }
   }
@@ -38,12 +40,15 @@ case class KeycloakClaimsMapper() extends ClaimsMapper {
       KeycloakClaimsMapper.attributeClaims.flatMap(name => text(token.claims, name).map(name -> _)) ++
       flag(token.claims, "email_verified").map("email_verified" -> _.toString)
 
-  private def clientRolesOf(access: Map[String, AnyRef]): Map[String, Set[String]] =
-    access.flatMap {
-      case (client, roles: java.util.Map[?, ?]) =>
-        Some(client -> rolesOf(roles.asScala.toMap.map { case (k, v) => k.toString -> v }))
-      case _                                    => None
-    }.filter(_._2.nonEmpty)
+  private def realmRoles(claims: JWTClaimsSet): Set[String] = objectClaim(claims, "realm_access").map(rolesOf).getOrElse(Set.empty)
+
+  private def clientRoles(claims: JWTClaimsSet): Set[String] =
+    (for {
+      client <- clientId
+      access <- objectClaim(claims, "resource_access")
+      roles  <-
+        access.get(client).collect { case roles: java.util.Map[?, ?] => roles.asScala.toMap.map { case (k, v) => k.toString -> v } }
+    } yield rolesOf(roles)).getOrElse(Set.empty)
 
   private def rolesOf(access: Map[String, AnyRef]): Set[String] =
     access.get("roles") match {
@@ -65,5 +70,5 @@ case class KeycloakClaimsMapper() extends ClaimsMapper {
 object KeycloakClaimsMapper {
 
   /** The text claims copied to the attributes of the principal under their own names. */
-  val attributeClaims: List[String] = List("email", "given_name", "family_name", "name", "sid", "azp")
+  val attributeClaims: List[String] = List("scope", "email", "given_name", "family_name", "name", "sid", "azp")
 }
