@@ -1,6 +1,7 @@
 package dev.coilix.web
 
 import cats.effect.IO
+import dev.coilix.common.TypeInfo
 import dev.coilix.security.AccessRule
 
 /**
@@ -18,6 +19,8 @@ import dev.coilix.security.AccessRule
  *   what the endpoint requires, from its access annotations
  * @param handle
  *   answers a call that passed the access rule
+ * @param beans
+ *   the beans the endpoint looks up, which the startup requires
  */
 case class Endpoint(
   api:      String,
@@ -25,7 +28,8 @@ case class Endpoint(
   method:   HttpMethod,
   template: PathTemplate,
   rule:     AccessRule,
-  handle: EndpointCall => IO[HttpResponse]
+  handle: EndpointCall => IO[HttpResponse],
+  beans:    List[TypeInfo[?]] = Nil
 ) {
 
   /** The endpoint as `GET /vehicles/{vin}`, for logs. */

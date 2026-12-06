@@ -11,11 +11,8 @@ import cats.effect.IO
  *   the roles of the application
  * @param resolver
  *   the permissions of a principal
- * @param clientId
- *   the client whose roles count, from `coilix.security.client-id`
  */
-case class DefaultAccessPolicy(index: PermissionIndex, resolver: PermissionResolver, clientId: Option[String])
-    extends AccessPolicy {
+case class DefaultAccessPolicy(index: PermissionIndex, resolver: PermissionResolver) extends AccessPolicy {
 
   override def decide(rule: AccessRule, principal: Option[Principal], context: AccessContext): IO[AccessDecision] =
     if (rule.public) IO.pure(AccessDecision.Granted)
@@ -31,7 +28,7 @@ case class DefaultAccessPolicy(index: PermissionIndex, resolver: PermissionResol
     else AccessDecision.Forbidden(missingRoles, missingPermissions)
 
   private def hasRole(required: Set[Role], principal: Principal): Boolean =
-    index.effectiveRoles(index.rolesOf(principal, clientId)).exists(required.contains)
+    index.effectiveRoles(index.rolesOf(principal)).exists(required.contains)
 
   private def missingPermissions(rule: AccessRule, principal: Principal, context: AccessContext): IO[Set[Permission]] =
     if (rule.permissions.isEmpty) IO.pure(Set.empty)

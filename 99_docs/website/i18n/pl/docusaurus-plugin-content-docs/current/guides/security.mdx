@@ -22,13 +22,13 @@ Zabezpieczony zasób to obiekt ze stałym kluczem, a każde uprawnienie to akcja
 
 ## Role
 
-Rola też jest kodem, zwykle przypadkiem enuma. Jej `name` to nazwa roli u dostawcy tożsamości, np. w Keycloaku, a daje ona swoje uprawnienia i uprawnienia swoich ról składowych, więc kierownik może tu wszystko, co sprzedawca:
+Rola też jest kodem, zwykle przypadkiem enuma. Jej `name` to nazwa roli w `roles` obiektu `Principal`, tak jak nadaje ją dostawca tożsamości, a daje ona swoje uprawnienia i uprawnienia swoich ról składowych, więc kierownik może tu wszystko, co sprzedawca:
 
 <CodeBlock language="scala" title="ShopRole.scala">{ShopRole}</CodeBlock>
 
-Rola jest domyślnie rolą realmu. Rola z `source = RoleSource.Client` liczy się, gdy token ma ją wśród ról klienta tej aplikacji, ustawionego w `coilix.security.client-id`. Nazwy ról z tokenu, których nie ma żadna rola aplikacji, np. domyślne role Keycloaka, są pomijane.
+Model bezpieczeństwa nie zależy od dostawcy tożsamości: `Principal` ma identyfikator, nazwę, nazwy ról, język i pozostałe fakty jako atrybuty, a każdy dostawca wypełnia go po swojemu. Keycloak wpisuje tam np. role realmu i role klienta aplikacji (zob. [Keycloak](keycloak.mdx)). Nazwy ról użytkownika, których nie ma żadna rola aplikacji, np. domyślne role dostawcy, są pomijane.
 
-Role aplikacji rejestruje się jako bean `RoleCatalog`. Dwie role tego samego źródła z tą samą nazwą przerywają start:
+Role aplikacji rejestruje się jako bean `RoleCatalog`. Dwie role z tą samą nazwą przerywają start:
 
 <CodeBlock language="scala" title="ShopSecurity.scala">{ShopSecurity}</CodeBlock>
 
@@ -53,6 +53,6 @@ Bean `accessPolicy` decyduje dla reguły, użytkownika żądania i jego kontekst
 ## Wymiana części
 
 - **Uprawnienia zależne od żądania.** Domyślnie użytkownik ma uprawnienia swoich ról. Aplikacja, której uprawnienia zależą od żądania, np. od organizacji, w imieniu której działa użytkownik, rejestruje własny bean `PermissionResolver`; dostaje on użytkownika i `AccessContext` z wartościami żądania, np. nagłówkami HTTP.
-- **Kto wysyła żądanie.** Bean `Authenticator` zamienia poświadczenia żądania, np. token Bearer, na `Principal`. Bez modułu tożsamości domyślny odrzuca wszystkie poświadczenia, więc da się wołać tylko operacje publiczne.
-- **Typ użytkownika.** Bean `PrincipalMapper[A]` zamienia `Principal` na typ aplikacji, np. użytkownika z poziomem prywatności.
+- **Kto wysyła żądanie.** Bean `Authenticator` zamienia poświadczenia żądania (`Credentials`) na `Principal`. `Credentials` to otwarty trait: framework ma `BearerToken`, a aplikacja deklaruje własny rodzaj, np. klucz serwisu, razem z uwierzytelniaczem, który go przyjmuje. Moduł tożsamości, np. `keycloak`, jest jednym z takich dostawców. Bez niego domyślny uwierzytelniacz odrzuca wszystkie poświadczenia, więc da się wołać tylko operacje publiczne.
+- **Użytkownik aplikacji.** Bean `PrincipalMapper[A]` robi użytkownika dowolnego typu `A` z `Principal` i `AccessContext` żądania, w `EitherIO`: może czytać magazyn użytkowników, wziąć organizację z nagłówka żądania i odmówić przez `UserRefusal` (`Unauthenticated`, `Forbidden` albo `Unavailable`, każdy z komunikatem z katalogu aplikacji). Endpoint HTTP bierze wtedy `@Context user: A` zamiast `Principal`, więc nie zależy od tego, co daje dostawca tożsamości; żądanie woła mapper danego typu raz.
 - **Cała polityka.** Bean `AccessPolicy` zastępuje domyślne decyzje.

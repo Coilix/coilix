@@ -18,13 +18,16 @@ import scala.concurrent.duration.FiniteDuration
  *   key ids cannot flood Keycloak
  * @param requestTimeout
  *   how long a request for the keys of a realm may take
+ * @param clientId
+ *   the client of the application, whose client roles join the realm roles in the roles of the principal
  */
 case class KeycloakSettings(
   realms:              Map[String, KeycloakRealmSettings] = Map.empty,
   clockSkew:           FiniteDuration                     = 30.seconds,
   algorithms:          List[JwsAlgorithm]                 = List(JwsAlgorithm.Rs256),
   keysRefreshInterval: FiniteDuration                     = 10.seconds,
-  requestTimeout:      FiniteDuration                     = 10.seconds
+  requestTimeout:      FiniteDuration                     = 10.seconds,
+  clientId:            Option[String]                     = None
 ) {
 
   /** The allowed realms with their addresses resolved. */

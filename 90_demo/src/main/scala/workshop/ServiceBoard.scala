@@ -7,7 +7,6 @@ import cats.syntax.all.*
 import dev.coilix.annotation.Controller
 import dev.coilix.common.EitherIO
 import dev.coilix.i18n.Translator
-import dev.coilix.security.Principal
 import dev.coilix.web.Response
 
 /**
@@ -19,8 +18,8 @@ import dev.coilix.web.Response
 @Controller
 case class ServiceBoard(ledger: ServiceJobLedger, translator: Translator) extends ServiceBoardApi {
 
-  override def openJobs(staff: Principal): IO[String] =
-    ledger.open.map(open => s"Open jobs for ${staff.name}:\n${open.mkString("\n")}")
+  override def openJobs(staff: WorkshopStaff): IO[String] =
+    ledger.open.map(open => s"Open jobs for ${staff.name}${if (staff.foreman) " (foreman)" else ""}:\n${open.mkString("\n")}")
 
   override def openJobCount(language: Option[String]): IO[String] =
     ledger.open.map(open =>

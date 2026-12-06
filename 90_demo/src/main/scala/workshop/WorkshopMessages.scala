@@ -12,6 +12,9 @@ object WorkshopMessages extends MessageCatalog("workshop") {
   /** The number of open jobs, with its plural form chosen by `count`. */
   val openJobs: MessageTemplate[JobCount] = MessageTemplate[JobCount]("%s open jobs")(_.count.toString)
 
+  /** The refusal of a member of the staff on leave by [[dev.coilix.demo.workshop.WorkshopStaffMapper]]. */
+  val onLeave: MessageTemplate[StaffName] = MessageTemplate[StaffName]("%s is on leave")(_.name)
+
   /** The message of [[dev.coilix.demo.workshop.ServiceJobError.Unknown]]. */
   val unknownJob: MessageTemplate[ServiceJobError.Unknown] =
     MessageTemplate[ServiceJobError.Unknown]("No open service job %s")(_.job)

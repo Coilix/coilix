@@ -1,12 +1,15 @@
 package dev.coilix.web
 
+import cats.data.EitherT
 import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.EitherIO
+import dev.coilix.common.TypeInfo
 import dev.coilix.common.validation.Validator
 import dev.coilix.security.AccessContext
 import dev.coilix.security.Principal
+import dev.coilix.security.PrincipalMapper
 
 /**
  * The steps of an endpoint made by [[dev.coilix.web.HttpEndpoints]]: reading its parameters, calling the method and writing
@@ -16,11 +19,33 @@ import dev.coilix.security.Principal
 object EndpointSupport {
 
   /** Reads the parameters and calls the method with `arguments`, then writes its result with `respond`. */
-  def run[R](call: EndpointCall)(arguments: => Either[HttpProblem, R])(respond: R => IO[HttpResponse]): IO[HttpResponse] =
-    IO.defer(arguments.fold(
+  def run[R](call: EndpointCall)(arguments: => EitherIO[HttpProblem, R])(respond: R => IO[HttpResponse]): IO[HttpResponse] =
+    IO.defer(arguments.value).flatMap(_.fold(
       problem => IO.pure(problem.response(call.context.requestId, call.beans.translator, call.context.languages)),
       respond
     ))
+
+  /** A parameter read without effects, as a step of [[dev.coilix.web.EndpointSupport.run]]. */
+  def read[A](value: Either[HttpProblem, A]): EitherIO[HttpProblem, A] = EitherT.fromEither[IO](value)
+
+  /** The result of the method, called when the parameters are read. */
+  def invoke[R](result: => R): EitherIO[HttpProblem, R] = EitherT.liftF(IO(result))
+
+  /** The principal as the type of the application, made by its [[dev.coilix.security.PrincipalMapper]] bean. */
+  def user[A](call: EndpointCall)(using mapper: TypeInfo[PrincipalMapper[A]]): EitherIO[HttpProblem, A] =
+    read(principal(call)).flatMap(mapped[A](call, _))
+
+  /** The principal as the type of the application, if the request has one. */
+  def userOption[A](call: EndpointCall)(using mapper: TypeInfo[PrincipalMapper[A]]): EitherIO[HttpProblem, Option[A]] =
+    call.context.principal.traverse(mapped[A](call, _))
+
+  /** A parameter of the same type as an earlier one, which the request already has. */
+  def known[A](value: A): EitherIO[HttpProblem, A] = EitherT.rightT(value)
+
+  private def mapped[A](call: EndpointCall, principal: Principal)(using
+    mapper: TypeInfo[PrincipalMapper[A]]
+  ): EitherIO[HttpProblem, A] =
+    call.beans.bean[PrincipalMapper[A]].map(principal, call.context.access).leftMap(HttpProblem.refused)
 
   /** The path variable `name`. */
   def path[A](call: EndpointCall, name: String)(using decoder: ParamDecoder[A]): Either[HttpProblem, A] =

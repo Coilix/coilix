@@ -5,6 +5,7 @@ import dev.coilix.context.ConfigurableApplicationContext
 import dev.coilix.testkit.CoilixContextOps
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
+import dev.coilix.web.garage.Technicians
 import munit.CatsEffectSuite
 
 final class WebEndpointsTest extends CatsEffectSuite with CoilixContextOps {
@@ -63,6 +64,52 @@ final class WebEndpointsTest extends CatsEffectSuite with CoilixContextOps {
         assert(offline.body.contains("\"code\":\"coilix.web.authentication.unavailable\""), offline.body)
         assert(forbidden.body.contains("\"code\":\"coilix.web.forbidden\""), forbidden.body)
       }
+    }
+  }
+
+  test("authenticates the credentials that the reader of the application reads, and refuses another scheme") {
+    withClient(garage) { client =>
+      for {
+        key   <- client.get("/garage/vehicles/WVW1", "X-Garage-Key" -> "bay-1")
+        basic <- client.get("/garage/vehicles/WVW1", "Authorization" -> "Basic YW5uOnNlY3JldA==")
+        empty <- client.get("/garage/vehicles/WVW1", "Authorization" -> "Bearer ")
+      } yield {
+        assertEquals((key.status, key.body), (Status.Ok, "WVW1 for bay 1"))
+        assertEquals((basic.status, empty.status), (Status.Unauthorized, Status.Unauthorized))
+      }
+    }
+  }
+
+  test("passes the user made by the principal mapper from the request, once per request, or its refusal") {
+    garage.withIORuntime(munitIORuntime).useIO(client.flatMap { client =>
+      for {
+        before    <- IO(bean[Technicians].calls).flatMap(_.get)
+        senior    <- client.get("/garage/me", foreman, "X-Bay" -> "2")
+        after     <- IO(bean[Technicians].calls).flatMap(_.get)
+        closed    <- client.get("/garage/me", foreman, "X-Bay" -> "13")
+        anonymous <- client.get("/garage/me")
+        guest     <- client.get("/garage/greeting")
+        mechanic  <- client.get("/garage/greeting", mechanic)
+      } yield {
+        assertEquals((senior.status, senior.body, after - before), (Status.Ok, "foreman senior true at 2 same true", 1))
+        assertEquals(closed.status, Status.Forbidden)
+        assert(closed.body.contains("\"code\":\"garage.bay.closed\""), closed.body)
+        assertEquals(anonymous.status, Status.Unauthorized)
+        assertEquals((guest.body, mechanic.body), ("hello guest", "hello mechanic"))
+      }
+    })
+  }
+
+  test("stops the startup when an endpoint takes a type of the application without its principal mapper") {
+    val unmapped = CoilixTestSetup.forPackages("dev.coilix.web.unmapped").withProperties(
+      "coilix.web.enabled"            -> "false",
+      "coilix.web.management.enabled" -> "false"
+    )
+    unmapped.withIORuntime(munitIORuntime).useIO(IO.unit).attempt.map { result =>
+      assert(
+        result.left.exists(messagesOf(_).exists(_.contains("GET /badges/mine needs a bean of"))),
+        result.toString
+      )
     }
   }
 

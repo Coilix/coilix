@@ -5,6 +5,7 @@ import dev.coilix.config.valuetype.Secret
 import dev.coilix.context.CoilixModules
 import dev.coilix.keycloak.shop.ShopRealm
 import dev.coilix.security.Authenticator
+import dev.coilix.security.BearerToken
 import dev.coilix.security.Credentials
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
@@ -31,6 +32,7 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
       "coilix.keycloak.realms.staff.introspection.client-id"     -> "orders-api",
       "coilix.keycloak.realms.staff.introspection.client-secret" -> "api-secret",
       "coilix.keycloak.clock-skew"                               -> "5s",
+      "coilix.keycloak.client-id"                                -> "orders",
       "coilix.keycloak.algorithms.0"                             -> "RS256",
       "coilix.keycloak.algorithms.1"                             -> "es256"
     ).useIO {
@@ -54,9 +56,10 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
           )
         )
         assertEquals(
-          (settings.clockSkew, settings.algorithms, settings.keysRefreshInterval),
-          (5.seconds, List(JwsAlgorithm.Rs256, JwsAlgorithm.Es256), 10.seconds)
+          (settings.clockSkew, settings.algorithms, settings.keysRefreshInterval, settings.clientId),
+          (5.seconds, List(JwsAlgorithm.Rs256, JwsAlgorithm.Es256), 10.seconds, Some("orders"))
         )
+        assertEquals(bean[ClaimsMapper], KeycloakClaimsMapper(Some("orders")))
       }
     }
   }
@@ -70,9 +73,9 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
           "coilix.keycloak.realms.shop.jwks-uri" -> file.toUri.toString
         ).useIO {
           shop.token("user-1", "ann", realmRoles = Set("clerk")).flatMap { token =>
-            bean[Authenticator].authenticate(Credentials.Bearer(token)).value.map { found =>
+            bean[Authenticator].authenticate(BearerToken(token)).value.map { found =>
               assertEquals(
-                (bean[Authenticator].getClass, found.map(_.realmRoles)),
+                (bean[Authenticator].getClass, found.map(_.roles)),
                 (classOf[KeycloakAuthenticator], Right(Set("clerk")))
               )
             }
@@ -85,7 +88,7 @@ final class KeycloakModuleTest extends CatsEffectSuite with CoilixIOSuite {
   test("lets the application replace the source of the keys") {
     setup("dev.coilix.keycloak.shop", "coilix.keycloak.realms.shop.issuer" -> ShopRealm.issuer).useIO {
       ShopRealm.realm.token("user-2", "bob").flatMap { token =>
-        bean[Authenticator].authenticate(Credentials.Bearer(token)).value.map(found =>
+        bean[Authenticator].authenticate(BearerToken(token)).value.map(found =>
           assertEquals(found.map(_.name), Right("bob"))
         )
       }

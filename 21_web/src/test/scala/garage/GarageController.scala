@@ -12,6 +12,11 @@ import dev.coilix.security.Principal
 final class GarageController extends GarageApi {
   override def hours(): IO[String] = IO.pure("8-18")
 
+  override def me(technician: Technician, again: Technician): IO[String] =
+    IO.pure(s"${technician.name} senior ${technician.senior} at ${technician.bay.getOrElse("no bay")} same ${technician == again}")
+
+  override def greeting(technician: Option[Technician]): IO[String] = IO.pure(s"hello ${technician.fold("guest")(_.name)}")
+
   override def bay(bay: Int, detail: Option[Boolean], tags: List[String]): IO[String] =
     IO.pure(s"bay $bay detail ${detail.getOrElse(false)} tags ${tags.mkString(",")}")
 

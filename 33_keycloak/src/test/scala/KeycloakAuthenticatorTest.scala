@@ -9,6 +9,7 @@ import dev.coilix.cache.Caches
 import dev.coilix.cache.CachesSettings
 import dev.coilix.common.EitherIO
 import dev.coilix.security.AuthenticationError
+import dev.coilix.security.BearerToken
 import dev.coilix.security.Credentials
 import munit.CatsEffectSuite
 import scala.concurrent.duration.DurationInt
@@ -47,13 +48,13 @@ final class KeycloakAuthenticatorTest extends CatsEffectSuite {
         authenticating(shop) { (authenticator, calls) =>
           for {
             token   <- shop.token("user-1", "ann", realmRoles = Set("clerk"), expiresIn = 1.minute)
-            first   <- authenticator.authenticate(Credentials.Bearer(token)).value
-            second  <- authenticator.authenticate(Credentials.Bearer(token)).value
+            first   <- authenticator.authenticate(BearerToken(token)).value
+            second  <- authenticator.authenticate(BearerToken(token)).value
             cached  <- calls.get
             _       <- IO.sleep(2.minutes)
-            expired <- authenticator.authenticate(Credentials.Bearer(token)).value
+            expired <- authenticator.authenticate(BearerToken(token)).value
             after   <- calls.get
-          } yield (first.map(_.realmRoles), second.map(_.name), cached, expired.isLeft, after)
+          } yield (first.map(_.roles), second.map(_.name), cached, expired.isLeft, after)
         }
       }
     ).assertEquals((Right(Set("clerk")), Right("ann"), 1, true, 2))
@@ -62,8 +63,8 @@ final class KeycloakAuthenticatorTest extends CatsEffectSuite {
   test("does not keep refused tokens") {
     KeycloakTestRealm.generate("shop", issuer).flatMap { shop =>
       authenticating(shop) { (authenticator, calls) =>
-        authenticator.authenticate(Credentials.Bearer("broken")).value *>
-          authenticator.authenticate(Credentials.Bearer("broken")).value.product(calls.get)
+        authenticator.authenticate(BearerToken("broken")).value *>
+          authenticator.authenticate(BearerToken("broken")).value.product(calls.get)
       }
     }.assertEquals((Left(AuthenticationError.InvalidCredentials("the token is not a signed JWT")), 2))
   }

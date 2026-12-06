@@ -10,11 +10,11 @@ final class DefaultAccessPolicyTest extends CatsEffectSuite {
 
   private val index = PermissionIndex.of(List(RoleCatalog(ShopRole.values.toList))).fold(fail(_), identity)
 
-  private val policy = DefaultAccessPolicy(index, RolePermissionResolver(index, None), None)
+  private val policy = DefaultAccessPolicy(index, RolePermissionResolver(index))
 
-  private val clerk = Principal("u-1", "ann", realmRoles = Set("clerk"))
+  private val clerk = Principal("u-1", "ann", roles = Set("clerk"))
 
-  private val manager = Principal("u-2", "bob", realmRoles = Set("manager"))
+  private val manager = Principal("u-2", "bob", roles = Set("manager"))
 
   private val nobody = AccessContext()
 
@@ -44,7 +44,7 @@ final class DefaultAccessPolicyTest extends CatsEffectSuite {
       override def permissions(principal: Principal, context: AccessContext): IO[Set[Permission]] =
         IO.pure(if (context.attribute("x-organization").contains("north")) Set(Orders.Refund) else Set.empty)
     }
-    val scoped        = DefaultAccessPolicy(index, organizations, None)
+    val scoped        = DefaultAccessPolicy(index, organizations)
     val rule          = AccessRule(permissions = Set(Orders.Refund))
     (
       scoped.decide(rule, Some(clerk), AccessContext(Map("x-organization" -> "north"))),
@@ -53,9 +53,9 @@ final class DefaultAccessPolicyTest extends CatsEffectSuite {
   }
 
   test("refuses every credentials without an identity module") {
-    NoAuthenticator().authenticate(Credentials.Bearer("secret")).value.map { result =>
+    NoAuthenticator().authenticate(BearerToken("secret")).value.map { result =>
       assert(result.isLeft)
-      assertEquals(Credentials.Bearer("secret").toString, "Bearer ***")
+      assertEquals(BearerToken("secret").toString, "BearerToken(***)")
     }
   }
 }

@@ -1,6 +1,6 @@
 # 0073: Model autoryzacji w rdzeniu
 
-- Status: proponowana
+- Status: proponowana, częściowo zastąpiona przez [0098](0098-provider-neutral-security.md) (ogólny `Principal`, role bez źródła, otwarte `Credentials`)
 - Data: 2026-12-01
 - Task: COILIX-00040
 - Rozwija: 0072 (projekt modułów web, security, cache i JSON), 0018 (zakresy numerów modułów)

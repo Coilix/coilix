@@ -7,6 +7,7 @@ import dasniko.testcontainers.keycloak.KeycloakContainer
 import dev.coilix.context.ApplicationContext
 import dev.coilix.security.AuthenticationError
 import dev.coilix.security.Authenticator
+import dev.coilix.security.BearerToken
 import dev.coilix.security.Credentials
 import dev.coilix.security.Principal
 import dev.coilix.testkit.CoilixIOSuite
@@ -61,7 +62,7 @@ final class KeycloakContainerTest extends CatsEffectSuite with CoilixIOSuite {
       .use(client => IO.blocking(client.tokenManager.getAccessTokenString))
 
   private def authenticated(container: KeycloakContainer)(using ApplicationContext): IO[Either[AuthenticationError, Principal]] =
-    annToken(container).flatMap(token => bean[Authenticator].authenticate(Credentials.Bearer(token)).value)
+    annToken(container).flatMap(token => bean[Authenticator].authenticate(BearerToken(token)).value)
 
   private def lightweightToken(container: KeycloakContainer): IO[String] =
     IO.blocking(HttpClient.newHttpClient()).flatMap { http =>
@@ -95,10 +96,10 @@ final class KeycloakContainerTest extends CatsEffectSuite with CoilixIOSuite {
     val container = running
     introspecting(container).useIO {
       lightweightToken(container).flatMap { token =>
-        bean[Authenticator].authenticate(Credentials.Bearer(token)).value.map { principal =>
+        bean[Authenticator].authenticate(BearerToken(token)).value.map { principal =>
           assert(!token.contains("ann"), "the token is not lightweight")
           assertEquals(principal.map(p => (p.name, p.attributes.get("email"))), Right(("ann", Some("ann@example.com"))))
-          assert(principal.exists(_.realmRoles.contains("clerk")), principal.toString)
+          assert(principal.exists(_.roles.contains("clerk")), principal.toString)
         }
       }
     }
@@ -108,11 +109,11 @@ final class KeycloakContainerTest extends CatsEffectSuite with CoilixIOSuite {
     val container = running
     for {
       plain <- setup("coilix.keycloak.realms.shop.issuer" -> issuer(container, "shop")).useIO {
-                 lightweightToken(container).flatMap(token => bean[Authenticator].authenticate(Credentials.Bearer(token)).value)
+                 lightweightToken(container).flatMap(token => bean[Authenticator].authenticate(BearerToken(token)).value)
                }
       ended <- introspecting(container).useIO {
                  lightweightToken(container).flatTap(_ => signOut(container)).flatMap(token =>
-                   bean[Authenticator].authenticate(Credentials.Bearer(token)).value
+                   bean[Authenticator].authenticate(BearerToken(token)).value
                  )
                }
     } yield {
@@ -134,7 +135,7 @@ final class KeycloakContainerTest extends CatsEffectSuite with CoilixIOSuite {
           principal.map(p => (p.name, p.attributes.get("realm"), p.attributes.get("azp"), p.attributes.get("email"))),
           Right(("ann", Some("shop"), Some("shop-ui"), Some("ann@example.com")))
         )
-        assert(principal.exists(_.realmRoles.contains("clerk")), principal.toString)
+        assert(principal.exists(_.roles.contains("clerk")), principal.toString)
       }
     }
   }

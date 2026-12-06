@@ -31,7 +31,7 @@ Each parameter says where its value comes from:
 - `@Query` takes a query parameter: required for a plain type, optional as an `Option`, every value as a `List`,
 - `@Header("name")` takes a header,
 - `@Body` takes the body, and `@Valid` checks it with the given `Validator` of its type,
-- `@Context` takes the `Principal`, an `Option[Principal]`, the `AccessContext` or the `RequestContext` of the request.
+- `@Context` takes the `Principal`, an `Option[Principal]`, the `AccessContext` or the `RequestContext` of the request, or the user as a type `A` of the application (also `Option[A]`), made from the principal and the request by the `PrincipalMapper[A]` bean, whose refusal answers `401`, `403` or `503`; an endpoint whose type has no mapper stops the startup.
 
 Values are decoded by a given `ParamDecoder`, which exists for text, numbers, `Boolean` and `UUID`; another type maps one, such as `ParamDecoder[String].map(OrderId(_))`. A value that cannot be decoded answers `400`.
 
@@ -68,7 +68,7 @@ Two controllers that serve the same route stop the startup. A trait or a single 
 
 ## Access
 
-The endpoints follow the [access annotations](security.mdx) of the security model: without `@Public` an endpoint needs a principal, and `@RolesAllowed` and `@Requires` on the method or the trait require roles and permissions. A request with `Authorization: Bearer <token>` is authenticated by the `Authenticator` bean; no or invalid credentials answer `401`, a missing role or permission `403`. The example above is public as a whole.
+The endpoints follow the [access annotations](security.mdx) of the security model: without `@Public` an endpoint needs a principal, and `@RolesAllowed` and `@Requires` on the method or the trait require roles and permissions. The `CredentialsReader` bean reads the credentials of a request, by default a bearer token from `Authorization: Bearer <token>`, and the `Authenticator` bean turns them into a principal; invalid credentials answer `401`, a request without credentials `401` on an endpoint that is not public, and a missing role or permission `403`. An application with other credentials, such as a key of a service in its own header, gives its own `CredentialsReader` bean, which may fall back to `BearerCredentialsReader`, and an authenticator that accepts them. The example above is public as a whole.
 
 ## Filters
 

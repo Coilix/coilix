@@ -3,6 +3,7 @@ package dev.coilix.web
 import dev.coilix.common.i18n.Message
 import dev.coilix.common.validation.Violation
 import dev.coilix.i18n.Translator
+import dev.coilix.security.UserRefusal
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
@@ -107,6 +108,14 @@ object HttpProblem {
 
   /** `403` for a principal without a role or permission. */
   val forbidden: HttpProblem = of(Status.Forbidden, WebMessages.forbidden.message)
+
+  /** `401`, `403` or `503` with the text of the refusal of a principal mapper. */
+  def refused(refusal: UserRefusal): HttpProblem =
+    refusal match {
+      case UserRefusal.Unauthenticated(text) => of(Status.Unauthorized, text)
+      case UserRefusal.Forbidden(text)       => of(Status.Forbidden, text)
+      case UserRefusal.Unavailable(text)     => of(Status.ServiceUnavailable, text)
+    }
 
   /** `400` for a required parameter without a value. */
   def missingParameter(name: String): HttpProblem =

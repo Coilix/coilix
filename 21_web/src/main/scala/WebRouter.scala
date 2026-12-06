@@ -9,17 +9,18 @@ import dev.coilix.security.AccessDecision
 import dev.coilix.security.AccessPolicy
 import dev.coilix.security.AuthenticationError
 import dev.coilix.security.Authenticator
-import dev.coilix.security.Credentials
 import dev.coilix.security.Principal
 
 /**
- * Sends a request to its endpoint: it finds the endpoint by method and path, authenticates a bearer token, asks the
+ * Sends a request to its endpoint: it finds the endpoint by method and path, authenticates the credentials, asks the
  * [[dev.coilix.security.AccessPolicy]] for the rule of the endpoint, reads the body and answers failures with problems.
  *
  * @param endpoints
  *   the endpoints of the controllers
+ * @param credentials
+ *   reads the credentials of a request
  * @param authenticator
- *   turns a bearer token into a principal
+ *   turns the credentials into a principal
  * @param policy
  *   decides on the access rules
  * @param beans
@@ -30,6 +31,7 @@ import dev.coilix.security.Principal
 @Slf4s
 case class WebRouter(
   endpoints:     List[Endpoint],
+  credentials:   CredentialsReader,
   authenticator: Authenticator,
   policy:        AccessPolicy,
   beans:         WebBeans,
@@ -96,11 +98,9 @@ case class WebRouter(
     }
 
   private def authenticated(request: HttpRequest): EitherIO[AuthenticationError, Option[Principal]] =
-    request.header("authorization") match {
-      case None                                                   => EitherT.rightT(None)
-      case Some(value) if value.toLowerCase.startsWith("bearer ") =>
-        authenticator.authenticate(Credentials.Bearer(value.drop("bearer ".length).trim)).map(Some(_))
-      case Some(_)                                                => EitherT.leftT(AuthenticationError.InvalidCredentials("only bearer tokens are accepted"))
+    EitherT.fromEither[IO](credentials.read(request)).flatMap {
+      case None        => EitherT.rightT(None)
+      case Some(found) => authenticator.authenticate(found).map(Some(_))
     }
 
   private def failed(request: HttpRequest, requestId: String, error: Throwable): IO[HttpResponse] =

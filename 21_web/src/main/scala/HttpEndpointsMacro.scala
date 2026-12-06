@@ -8,6 +8,7 @@ import dev.coilix.security.AccessContext
 import dev.coilix.security.AccessRule
 import dev.coilix.security.AccessRules
 import dev.coilix.security.Principal
+import dev.coilix.security.PrincipalMapper
 import scala.quoted.Expr
 import scala.quoted.Quotes
 import scala.quoted.Type
@@ -108,9 +109,10 @@ private[web] object HttpEndpointsMacro {
             PathTemplate.of(${ Expr(plan.prefix) }, ${ Expr(plan.path) }),
             $rules.getOrElse(${ Expr(plan.name) }, AccessRule.authenticated),
             (call: EndpointCall) =>
-              EndpointSupport.run[r](call)(${ chained[r](plan, plan.parameters, Nil, 'call, controller) })(
+              EndpointSupport.run[r](call)(${ chained[r](plan, plan.parameters, Nil, Nil, 'call, controller) })(
                 ${ respondOf[r](plan, 'call) }
-              )
+              ),
+            ${ Expr.ofList(plan.parameters.flatMap(mapperOf(plan, _))) }
           )
         }
     }
@@ -119,21 +121,34 @@ private[web] object HttpEndpointsMacro {
     plan:       EndpointPlan,
     remaining:  List[EndpointParameter],
     arguments:  List[Expr[?]],
+    users:      List[(Type[?], Expr[?])],
     call:       Expr[EndpointCall],
     controller: Expr[?]
-  )(using quotes: Quotes): Expr[Either[HttpProblem, R]] = {
+  )(using quotes: Quotes): Expr[EitherIO[HttpProblem, R]] = {
     import quotes.reflect.*
     remaining match {
       case Nil               =>
         val invoked = Select.unique(controller.asTerm, plan.name)
         val applied = if (plan.withParentheses) invoked.appliedToArgs(arguments.reverse.map(_.asTerm)) else invoked
-        '{ Right(${ applied.asExprOf[R] }) }
+        '{ EndpointSupport.invoke[R](${ applied.asExprOf[R] }) }
       case parameter :: rest =>
         parameter.tpe match {
           case '[t] =>
+            val user  = parameter.source == ParameterSource.FromContext && mapped[t]
+            val known = if (user) users.collectFirst { case (tpe, value) if same[t](tpe) => value.asExprOf[t] } else None
             '{
-              ${ decoderOf[t](plan, parameter, call) }.flatMap((value: t) =>
-                ${ chained[R](plan, rest, 'value :: arguments, call, controller) }
+              ${ known.fold(decoderOf[t](plan, parameter, call))(value => '{ EndpointSupport.known[t]($value) }) }.flatMap(
+                (value: t) =>
+                  ${
+                    chained[R](
+                      plan,
+                      rest,
+                      'value :: arguments,
+                      if (user) (Type.of[t], 'value) :: users else users,
+                      call,
+                      controller
+                    )
+                  }
               )
             }
         }
@@ -141,6 +156,47 @@ private[web] object HttpEndpointsMacro {
   }
 
   private def decoderOf[A: Type](plan: EndpointPlan, parameter: EndpointParameter, call: Expr[EndpointCall])(using
+    Quotes
+  ): Expr[EitherIO[HttpProblem, A]] =
+    parameter.source match {
+      case ParameterSource.FromContext if mapped[A] => userOf[A](plan, parameter.name, call)
+      case _                                        => '{ EndpointSupport.read(${ pureDecoderOf[A](plan, parameter, call) }) }
+    }
+
+  private def same[A: Type](other: Type[?])(using quotes: Quotes): Boolean = {
+    import quotes.reflect.*
+    other match {
+      case '[o] => TypeRepr.of[A] =:= TypeRepr.of[o]
+    }
+  }
+
+  private def mapped[A: Type](using Quotes): Boolean =
+    Type.of[A] match {
+      case '[Principal] | '[Option[Principal]] | '[AccessContext] | '[RequestContext] => false
+      case _                                                                          => true
+    }
+
+  private def userOf[A: Type](plan: EndpointPlan, name: String, call: Expr[EndpointCall])(using
+    Quotes
+  ): Expr[EitherIO[HttpProblem, A]] =
+    Type.of[A] match {
+      case '[Option[a]] =>
+        '{ EndpointSupport.userOption[a]($call)(using ${ need[TypeInfo[PrincipalMapper[a]]](plan, name) }) }
+          .asExprOf[EitherIO[HttpProblem, A]]
+      case _            => '{ EndpointSupport.user[A]($call)(using ${ need[TypeInfo[PrincipalMapper[A]]](plan, name) }) }
+    }
+
+  private def mapperOf(plan: EndpointPlan, parameter: EndpointParameter)(using Quotes): Option[Expr[TypeInfo[?]]] =
+    parameter.tpe match {
+      case '[t] if parameter.source == ParameterSource.FromContext && mapped[t] =>
+        Some(Type.of[t] match {
+          case '[Option[a]] => need[TypeInfo[PrincipalMapper[a]]](plan, parameter.name)
+          case _            => need[TypeInfo[PrincipalMapper[t]]](plan, parameter.name)
+        })
+      case _                                                                    => None
+    }
+
+  private def pureDecoderOf[A: Type](plan: EndpointPlan, parameter: EndpointParameter, call: Expr[EndpointCall])(using
     Quotes
   ): Expr[Either[HttpProblem, A]] =
     parameter.source match {
@@ -192,10 +248,7 @@ private[web] object HttpEndpointsMacro {
       case '[Option[Principal]] => '{ EndpointSupport.principalOption($call) }
       case '[AccessContext]     => '{ EndpointSupport.access($call) }
       case '[RequestContext]    => '{ EndpointSupport.context($call) }
-      case _                    =>
-        report.errorAndAbort(
-          s"@Context parameter $name of ${plan.where} must be Principal, Option[Principal], AccessContext or RequestContext"
-        )
+      case _                    => report.errorAndAbort(s"@Context parameter $name of ${plan.where} has no value in the context")
     }
     expression.asExprOf[Either[HttpProblem, A]]
   }

@@ -6,7 +6,7 @@ package dev.coilix.security
  *
  * A role grants its [[dev.coilix.security.Role.permissions]] and everything its
  * [[dev.coilix.security.Role.composites]] grant. A user has a role when the identity provider lists its
- * [[dev.coilix.security.Role.name]] in the roles of its [[dev.coilix.security.Role.source]]:
+ * [[dev.coilix.security.Role.name]] in the [[dev.coilix.security.Principal.roles]]:
  *
  * ```scala
  * enum ShopRole(override val name: String, override val permissions: Set[Permission]) extends Role {
@@ -17,11 +17,8 @@ package dev.coilix.security
  */
 trait Role {
 
-  /** The name of the role in the identity provider. */
+  /** The name of the role in the roles of the principal. */
   def name: String
-
-  /** Where the identity provider keeps the role, the realm by default. */
-  def source: RoleSource = RoleSource.Realm
 
   /** The permissions the role grants by itself. */
   def permissions: Set[Permission] = Set.empty

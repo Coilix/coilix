@@ -37,6 +37,7 @@ Each realm whose tokens the application accepts gets an entry under `coilix.keyc
 | `algorithms` | `[RS256]` | the signature algorithms a token may use: `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512` or `EdDSA` |
 | `keys-refresh-interval` | `10s` | the shortest time between two reloads of the keys caused by an unknown key id |
 | `request-timeout` | `10s` | how long a request for the keys may take |
+| `client-id` | none | the client of the application, whose client roles join the realm roles in the roles of the principal |
 
 A token of any other issuer is refused before any key is read, so a made-up token causes no request to Keycloak.
 
@@ -63,11 +64,9 @@ A bean of type `TokenIntrospector` replaces the module's `HttpTokenIntrospector`
 |---|---|
 | `id` | `sub` |
 | `name` | `preferred_username`, or `sub` |
-| `realmRoles` | `realm_access.roles` |
-| `clientRoles` | `resource_access.<client>.roles` |
-| `scopes` | `scope` |
+| `roles` | `realm_access.roles` and `resource_access.<client-id>.roles`; the roles of other clients are left out |
 | `locale` | `locale` |
-| `attributes` | `realm` (the name of the allowed realm), `email`, `email_verified`, `given_name`, `family_name`, `name`, `sid`, `azp` |
+| `attributes` | `realm` (the name of the allowed realm), `scope`, `email`, `email_verified`, `given_name`, `family_name`, `name`, `sid`, `azp` |
 
 A token without `sub` is refused. Keycloak leaves `sub` out of lightweight access tokens, which are meant to be checked through introspection, so a client of the application needs the `basic` client scope.
 

@@ -3,7 +3,6 @@ package workshop
 
 import cats.effect.IO
 import dev.coilix.common.EitherIO
-import dev.coilix.security.Principal
 import dev.coilix.security.Public
 import dev.coilix.security.Requires
 import dev.coilix.security.RolesAllowed
@@ -28,9 +27,9 @@ import dev.coilix.web.circe.given
 @RolesAllowed(WorkshopRole.Mechanic)
 trait ServiceBoardApi derives HttpEndpoints {
 
-  /** The open jobs, one per line. */
+  /** The open jobs, one per line, for the member of the staff made by [[dev.coilix.demo.workshop.WorkshopStaffMapper]]. */
   @Get("/jobs")
-  def openJobs(@Context staff: Principal): IO[String]
+  def openJobs(@Context staff: WorkshopStaff): IO[String]
 
   /** Closes a finished job. */
   @Get("/jobs/count")
