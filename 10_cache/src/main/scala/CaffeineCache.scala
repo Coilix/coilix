@@ -86,16 +86,23 @@ case class CaffeineCache[K, V](name: String, cache: AsyncCache[K, V], ticker: Ca
 object CaffeineCache {
 
   /**
-   * A cache named `name` with `settings` and `options`, which stops its listener of removed values when the resource is
-   * released.
+   * A cache named `name` with `settings` and `options`, kept in `registry` while the resource is open, which stops its
+   * listener of removed values when the resource is released.
    */
-  def resource[K, V](name: String, settings: CacheSettings, options: CacheOptions[K, V]): ResourceIO[Cache[K, V]] =
+  def resource[K, V](
+    name:     String,
+    settings: CacheSettings,
+    options:  CacheOptions[K, V],
+    registry: CacheRegistry = CacheRegistry()
+  ): ResourceIO[Cache[K, V]] =
     for {
       ticker   <- CacheTicker.now.toResource
       listener <- options.onRemoval.fold(Resource.pure[IO, Option[RemovalListener[K, V]]](None))(
                     listenerOf(name, _).map(Some(_))
                   )
-    } yield CaffeineCache[K, V](name, builder(settings, options, ticker, listener).buildAsync[K, V](), ticker)
+      cache     = builder(settings, options, ticker, listener).buildAsync[K, V]()
+      _        <- registry.registered(registeredOf(name, settings, cache))
+    } yield CaffeineCache[K, V](name, cache, ticker)
 
   private def builder[K, V](
     settings: CacheSettings,
@@ -108,6 +115,14 @@ object CaffeineCache {
     val counted = if (settings.recordStatistics) sized.recordStats() else sized
     listener.fold(counted)(counted.removalListener(_))
   }
+
+  private def registeredOf[K, V](name: String, settings: CacheSettings, cache: AsyncCache[K, V]): RegisteredCache =
+    RegisteredCache(
+      name,
+      settings.recordStatistics,
+      () => statisticsOf(cache.synchronous().stats()),
+      () => cache.synchronous().estimatedSize()
+    )
 
   private val inPlace: Executor = (task: Runnable) => task.run()
 

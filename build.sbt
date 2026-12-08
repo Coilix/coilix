@@ -321,13 +321,14 @@ lazy val logging = slf4sModule("logging", "28_logging", "dev.coilix.logging")
 
 lazy val kafka = slf4sModule("kafka", "29_kafka", "dev.coilix.kafka")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
-  .dependsOn(context, testkit % Test)
+  .dependsOn(context, metrics, testkit % Test)
   .settings(featureGroup("kafka"))
   .settings(
     description              :=
       "Kafka for Coilix on fs2-kafka: named clients for several clusters, typed topics, publishing, consuming with batched commits and an admin client",
     libraryDependencies ++= Seq(Dependencies.fs2Kafka, Dependencies.fs2Core),
     libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.embeddedKafka % Test),
+    libraryDependencies ++= Dependencies.openTelemetrySdkTesting.map(_ % Test),
     Test / fork              := true,
     Test / parallelExecution := false
   )
@@ -362,7 +363,7 @@ lazy val graphql = scalaModule("graphql", "38_graphql", "dev.coilix.graphql")
 
 lazy val keycloak = slf4sModule("keycloak", "33_keycloak", "dev.coilix.keycloak")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
-  .dependsOn(security, cache, testkit % Test)
+  .dependsOn(security, cache, metrics, testkit % Test)
   .settings(featureGroup("keycloak"))
   .settings(
     description              :=
@@ -429,11 +430,11 @@ lazy val i18n = slf4sModule("i18n", "12_i18n", "dev.coilix.i18n")
 
 lazy val metrics = slf4sModule("metrics", "13_metrics", "dev.coilix.metrics")
   .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
-  .dependsOn(concurrency, testkit % Test)
+  .dependsOn(concurrency, cache, testkit % Test)
   .settings(coreGroup)
   .settings(
     description :=
-      "Metrics of Coilix on the OpenTelemetry API: counters, gauges and histograms in IO, and warnings and a counter of names that no case of an open enum knows",
+      "Metrics of Coilix on the OpenTelemetry API: counters, gauges and histograms in IO, statistics of the open caches, and warnings and a counter of names that no case of an open enum knows",
     libraryDependencies ++= Seq(Dependencies.openTelemetryApi, Dependencies.munitCatsEffect % Test),
     libraryDependencies ++= Dependencies.openTelemetrySdkTesting.map(_ % Test)
   )

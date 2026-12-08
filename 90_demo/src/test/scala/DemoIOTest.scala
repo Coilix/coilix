@@ -411,13 +411,15 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
-  coilixTest("shows closed jobs, unrecognized tasks, requests and processors in the Prometheus metrics") {
+  coilixTest("shows closed jobs, unrecognized tasks, requests, caches, tokens and processors in the Prometheus metrics") {
     val job = "/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment"
     bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
       for {
         bob     <- staffToken("staff-2", "bob", "foreman")
         _       <- client.get(job, bob) *> client.post(s"$job/close", "", bob)
         _       <- awaitedStatus(bean[ProcessorManager], WorkshopProcessor.VehicleCheckIn)(_.all(WorkerState.Running))
+        golf     = Vin("WVWZZZ1KZ6W000001")
+        _       <- bean[RecallPortal].details(golf).value *> bean[RecallPortal].details(golf).value
         metrics <- bean[MetricsExposition].render
       } yield {
         assertEquals(bean[MetricsExposition].contentType, "text/plain; version=0.0.4; charset=utf-8")
@@ -431,6 +433,10 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
           metrics
         )
         assert(metrics.contains("coilix_processing_received_total{processor=\"vehicle-check-in\",shard=\"0\"}"), metrics)
+        assert(metrics.contains("coilix_cache_requests_total{cache=\"recall-details\",result=\"hit\"}"), metrics)
+        assert(metrics.contains("coilix_cache_size{cache=\"recall-details\"}"), metrics)
+        assert(!metrics.contains("coilix_cache_evictions_total"), metrics)
+        assert(metrics.contains("coilix_keycloak_tokens_total{realm=\"northside\",result=\"valid\"}"), metrics)
       }
     }
   }

@@ -21,6 +21,16 @@ case class CacheStatistics(hits: Long, misses: Long, loadSuccesses: Long, loadFa
 
   /** The share of reads that found a value, `0` without reads. */
   def hitRate: Double = if (requests == 0) 0.0 else hits.toDouble / requests
+
+  /** The counts of this and `other` added up, such as of two caches of one name. */
+  def plus(other: CacheStatistics): CacheStatistics =
+    CacheStatistics(
+      hits + other.hits,
+      misses + other.misses,
+      loadSuccesses + other.loadSuccesses,
+      loadFailures + other.loadFailures,
+      evictions + other.evictions
+    )
 }
 
 /** Statistics of a cache without reads. */

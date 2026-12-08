@@ -4,6 +4,7 @@ import cats.effect.IO
 import cats.syntax.all.*
 import dev.coilix.common.ResourceIO
 import dev.coilix.config.ConfigurationException
+import dev.coilix.keycloak.KeycloakMetrics
 import org.http4s.Uri
 import org.http4s.ember.client.EmberClientBuilder
 
@@ -34,18 +35,18 @@ object KeycloakAdminClients {
    * the resource. A client without a usable grant or address stops the start with a
    * [[dev.coilix.config.ConfigurationException]].
    */
-  def resource(settings: KeycloakAdminSettings): ResourceIO[KeycloakAdminClients] =
-    settings.clients.toList.traverse((name, client) => created(name, client).map(name -> _)).map(all =>
+  def resource(settings: KeycloakAdminSettings, metrics: KeycloakMetrics = KeycloakMetrics.none): ResourceIO[KeycloakAdminClients] =
+    settings.clients.toList.traverse((name, client) => created(name, client, metrics).map(name -> _)).map(all =>
       KeycloakAdminClients(all.toMap)
     )
 
-  private def created(name: String, settings: AdminClientSettings): ResourceIO[KeycloakAdminClient] =
+  private def created(name: String, settings: AdminClientSettings, metrics: KeycloakMetrics): ResourceIO[KeycloakAdminClient] =
     for {
       base   <- IO.fromEither(baseOf(name, settings)).toResource
       grant  <- IO.fromEither(settings.grant.leftMap(problem => invalid(name, problem))).toResource
       http   <- EmberClientBuilder.default[IO].withTimeout(settings.requestTimeout).build
-      tokens <- RefreshingAdminTokens.of(name, base, settings, grant, http).toResource
-    } yield HttpKeycloakAdminClient(name, base, http, tokens)
+      tokens <- RefreshingAdminTokens.of(name, base, settings, grant, http, metrics).toResource
+    } yield HttpKeycloakAdminClient(name, base, http, tokens, metrics)
 
   private def baseOf(name: String, settings: AdminClientSettings): Either[ConfigurationException, Uri] =
     Uri.fromString(settings.url.stripSuffix("/")).leftMap(_ => invalid(name, s"url '${settings.url}' is not an address"))

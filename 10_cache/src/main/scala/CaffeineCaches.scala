@@ -9,8 +9,8 @@ import dev.coilix.common.ResourceIO
  * @param settings
  *   the settings of the named caches
  */
-case class CaffeineCaches(settings: CachesSettings) extends Caches {
+case class CaffeineCaches(settings: CachesSettings, registry: CacheRegistry) extends Caches {
 
   override def resource[K, V](name: String, options: CacheOptions[K, V]): ResourceIO[Cache[K, V]] =
-    CaffeineCache.resource(name, settings.of(name), options)
+    CaffeineCache.resource(name, settings.of(name), options, registry)
 }

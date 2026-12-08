@@ -15,7 +15,7 @@ Aplikacja zapisuje własne metryki w `IO` i wystawia je razem z metrykami framew
   - `processing`: liczniki shardów `coilix_processing_*`;
   - `UnrecognizedValues` i `SourcePosition` w `common`, zgłoszenia z bindera configu, dekodera JSON i `reportIfOther`;
   - demo (`workshop_jobs_closed_total`, `ServiceTask` przez `reportIfOther`), przewodnik „Metryki” EN/PL.
-- Do zrobienia osobno: metryki cache (statystyki Caffeine dla nazwanych cache; `10_cache` leży niżej niż `13_metrics`, więc potrzebny jest rejestr cache czytany przez moduł metryk), metryki klientów Kafki i Keycloaka.
+- Metryki cache, Kafki i Keycloaka: COILIX-00057.
 
 ## Kryteria akceptacji
 

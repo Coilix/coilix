@@ -4,6 +4,7 @@ import dev.coilix.annotation.Bean
 import dev.coilix.annotation.Configuration
 import dev.coilix.common.ResourceIO
 import dev.coilix.config.Environment
+import dev.coilix.keycloak.KeycloakMetrics
 
 /** The beans of the keycloak-admin module: the settings from `coilix.keycloak.admin` and the named clients. */
 @Configuration
@@ -16,6 +17,6 @@ final class KeycloakAdminConfiguration {
 
   /** A client for each entry of `coilix.keycloak.admin.clients`, closed with the context. */
   @Bean
-  def keycloakAdminClients(settings: KeycloakAdminSettings): ResourceIO[KeycloakAdminClients] =
-    KeycloakAdminClients.resource(settings)
+  def keycloakAdminClients(settings: KeycloakAdminSettings, metrics: KeycloakMetrics): ResourceIO[KeycloakAdminClients] =
+    KeycloakAdminClients.resource(settings, metrics)
 }

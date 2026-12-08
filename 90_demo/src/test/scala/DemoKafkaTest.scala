@@ -8,6 +8,8 @@ import dev.coilix.demo.workshop.PartsDesk
 import dev.coilix.demo.workshop.WorkshopProcessor
 import dev.coilix.demo.workshop.WorkshopTopics
 import dev.coilix.kafka.KafkaClients
+import dev.coilix.kafka.KafkaMetrics
+import dev.coilix.metrics.MetricsExposition
 import dev.coilix.processing.ProcessorError
 import dev.coilix.processing.ProcessorManager
 import dev.coilix.processing.WorkerState
@@ -70,6 +72,23 @@ final class DemoKafkaTest extends CatsEffectSuite with CoilixIOSuite {
         _      <- ProcessorError.raised(bean[ProcessorManager].stop(WorkshopProcessor.VehicleCheckIn))
         queued <- queuedFleet(bean[PartsDesk])
       } yield assertEquals(queued, fleet)
+    }
+  }
+
+  test("shows the sent records and the lag of the check-in topic without its partitions in the Prometheus metrics") {
+    setup.withProperties("coilix.processors.parts-desk-intake.enabled" -> "true").useIO {
+      for {
+        _       <- arrivals(bean[CheckInLog])
+        _       <- ProcessorError.raised(bean[ProcessorManager].stop(WorkshopProcessor.VehicleCheckIn))
+        _       <- queuedFleet(bean[PartsDesk])
+        metrics <- bean[MetricsExposition].render
+      } yield {
+        val topic = WorkshopTopics.checkIns.name
+        assert(metrics.contains(s"coilix_kafka_producer_records_total{client=\"default\",topic=\"$topic\"} 2\n"), metrics)
+        val lag   = metrics.linesIterator.filter(_.startsWith(KafkaMetrics.lag + "{")).toList
+        assert(lag.exists(_.contains(s"topic=\"${topic.replace('.', '_')}\"")), metrics)
+        assert(!lag.exists(_.contains("partition=")), metrics)
+      }
     }
   }
 

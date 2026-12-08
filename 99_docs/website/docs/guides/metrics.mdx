@@ -9,6 +9,7 @@ import CodeBlock from '@theme/CodeBlock';
 import Checkout from '!!raw-loader!@examples/scala/metrics/Checkout.scala';
 import MetricsYaml from '!!raw-loader!@examples/resources/guides/metrics/application.yaml';
 import CheckoutTest from '!!raw-loader!@examples/test/metrics/CheckoutTest.scala';
+import QuietMetrics from '!!raw-loader!@examples/scala/metrics/QuietMetrics.scala';
 
 This page shows how an application records its own metrics and how Coilix exports them together with the metrics of the framework. The `metrics` module of the core records through the [OpenTelemetry](https://opentelemetry.io/) API, and the `opentelemetry` module adds the SDK that serves and sends the values.
 
@@ -71,6 +72,24 @@ An application that builds its own OpenTelemetry SDK provides it as a bean of ty
 | `coilix_processing_retried_total`, `coilix_processing_paused_total`, `coilix_processing_skipped_total`, `coilix_processing_dead_lettered_total` | `processor`, `shard` | the failure handling of the processors |
 | `coilix_processing_step_duration_seconds` | `processor`, `shard` | the steps timed by `shard.metrics.timed` |
 | `coilix_unrecognized_values_total` | `kind` (the enum), `value` | the values that no case of an open enum knows |
+| `coilix_cache_requests_total` (`result` `hit` or `miss`), `coilix_cache_loads_total` (`result` `success` or `failure`), `coilix_cache_evictions_total` | `cache` | the open caches whose settings record statistics |
+| `coilix_cache_size` | `cache` | the estimated number of values in each open cache |
+| `coilix_kafka_consumer_lag` | `client`, `group`, `topic`, `partition` | the records of a partition that a consumer has not read yet |
+| `coilix_kafka_consumer_records_total` | `client`, `group`, `topic` | the records read by the consumers |
+| `coilix_kafka_producer_records_total`, `coilix_kafka_producer_errors_total`, `coilix_kafka_producer_retries_total` | `client`, `topic` | the records sent, those that failed and the retried sends |
+| `coilix_kafka_request_latency_seconds` | `client`, `kind` (`producer` or `consumer`) | the average time of a request of the Kafka clients |
+| `coilix_keycloak_tokens_total` | `realm` (`unknown` for no allowed realm), `result` (`valid`, `invalid` or `unavailable`) | the tokens checked by the `keycloak` module |
+| `coilix_keycloak_requests_duration_seconds` | `client`, `operation`, `status` (or `error`) | the requests to Keycloak: key sets (`jwks`) and introspection with the realm as `client`, and the token and Admin API calls of an admin client with the method and path template as `operation` |
+
+The Kafka metrics are read from the metrics that the clients measure themselves, while the clients are open. Values of clients with the same tags, such as two consumers of one group, are added up. The consumers name a topic as Kafka does in its metrics, with each `.` replaced by `_`. Tokens answered from the `keycloak-tokens` cache are not checked again, so they are not counted again.
+
+## Leave metrics out
+
+`coilix.metrics.disabled` lists metrics that are not recorded, and `coilix.metrics.drop-tags` lists tags left out of a metric, whose series are then added up over the values of those tags. A name may hold `*`, which matches any text, as in the `application.yaml` above. A `MetricFilter` bean does the same in code, and its names add to the configuration:
+
+<CodeBlock language="scala" title="QuietMetrics.scala">{QuietMetrics}</CodeBlock>
+
+A metric should match at most one pattern of the dropped tags. The filters apply to the metrics served at `/metrics` and sent over OTLP, those of Coilix and of the application.
 
 ## Watch for unknown values
 

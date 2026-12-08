@@ -4,6 +4,11 @@ coilix:
     otlp:
       endpoint: http://collector:4318/v1/metrics
       interval: 30s
+  metrics:
+    disabled:
+      - coilix_cache_evictions_total
+    drop-tags:
+      coilix_kafka_consumer_lag: [partition]
   logging:
     levels:
       coilix.unrecognized-values: off

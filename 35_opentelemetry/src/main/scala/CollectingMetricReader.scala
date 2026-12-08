@@ -1,5 +1,6 @@
 package dev.coilix.opentelemetry
 
+import dev.coilix.metrics.MetricSelection
 import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.metrics.InstrumentType
 import io.opentelemetry.sdk.metrics.`export`.CollectionRegistration
@@ -16,11 +17,12 @@ import scala.jdk.CollectionConverters.*
  * The SDK registers the reader through a Java callback outside `IO`, so the registration is kept in an `AtomicReference`.
  */
 @SuppressWarnings(Array("dev.coilix.warts.ThreadPrimitives"))
-case class CollectingMetricReader(registration: AtomicReference[Option[CollectionRegistration]]) extends MetricReader {
+case class CollectingMetricReader(registration: AtomicReference[Option[CollectionRegistration]], selection: MetricSelection)
+    extends MetricReader {
 
-  /** The current values of all metrics, none before the SDK registered the reader. */
+  /** The current values of the metrics that `selection` keeps, none before the SDK registered the reader. */
   def collect: List[MetricData] =
-    registration.get.toList.flatMap(_.collectAllMetrics().asScala)
+    registration.get.toList.flatMap(_.collectAllMetrics().asScala).filterNot(data => selection.isDisabled(data.getName))
 
   override def register(registered: CollectionRegistration): Unit =
     registration.set(Some(registered))
@@ -41,7 +43,7 @@ case class CollectingMetricReader(registration: AtomicReference[Option[Collectio
 @SuppressWarnings(Array("dev.coilix.warts.ThreadPrimitives"))
 object CollectingMetricReader {
 
-  /** A reader that the SDK has not registered yet. */
-  def apply(): CollectingMetricReader =
-    CollectingMetricReader(AtomicReference(None))
+  /** A reader, not registered by the SDK yet, of the metrics that `selection` keeps. */
+  def apply(selection: MetricSelection = MetricSelection.all): CollectingMetricReader =
+    CollectingMetricReader(AtomicReference(None), selection)
 }

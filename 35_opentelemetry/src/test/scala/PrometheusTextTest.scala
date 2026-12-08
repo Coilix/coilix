@@ -1,13 +1,17 @@
 package dev.coilix.opentelemetry
 
+import dev.coilix.metrics.MetricSelection
 import dev.coilix.metrics.OpenTelemetryMetrics
 import munit.CatsEffectSuite
 
 class PrometheusTextTest extends CatsEffectSuite {
 
-  private def collected(record: OpenTelemetryMetrics => cats.effect.IO[Unit]): cats.effect.IO[String] = {
-    val reader = CollectingMetricReader()
-    val sdk    = OpenTelemetryConfiguration.sdk(OpenTelemetrySettings(), Some(reader))
+  private def collected(
+    record:    OpenTelemetryMetrics => cats.effect.IO[Unit],
+    selection: MetricSelection = MetricSelection.all
+  ): cats.effect.IO[String] = {
+    val reader = CollectingMetricReader(selection)
+    val sdk    = OpenTelemetryConfiguration.sdk(OpenTelemetrySettings(), Some(reader), selection)
     record(OpenTelemetryMetrics(sdk.getMeter(OpenTelemetryMetrics.meterName))) *>
       PrometheusExposition(reader).render
         .guarantee(cats.effect.IO.blocking(sdk.close()))
@@ -22,6 +26,23 @@ class PrometheusTextTest extends CatsEffectSuite {
       assert(text.contains("# TYPE shop_orders_total counter\n"), text)
       assert(text.contains("shop_orders_total{channel=\"web\"} 1\n"), text)
       assert(text.contains("shop_orders_total{channel=\"phone\\nline\"} 2\n"), text)
+    }
+  }
+
+  test("leaves out the disabled metrics and the dropped tags, summing the series over them") {
+    val selection =
+      MetricSelection(List("shop_carts_*", "shop_refunds_total"), Map("shop_*" -> Set("channel"), "shop_refunds_total" -> Set("x")))
+    collected(
+      metrics => {
+        val orders = metrics.counter("shop_orders_total")
+        orders.increment("channel" -> "web", "country" -> "pl") *> orders.add(2, "channel" -> "phone", "country" -> "pl") *>
+          metrics.gauge("shop_carts_open").set(3) *> metrics.counter("shop_refunds_total").increment()
+      },
+      selection
+    ).map { text =>
+      assert(text.contains("shop_orders_total{country=\"pl\"} 3\n"), text)
+      assert(!text.contains("shop_carts_open"), text)
+      assert(!text.contains("shop_refunds_total"), text)
     }
   }
 

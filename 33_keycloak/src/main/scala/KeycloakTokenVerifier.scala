@@ -29,16 +29,41 @@ import scala.jdk.CollectionConverters.*
  *   the allowed signature algorithms
  * @param clockSkew
  *   how far the clocks may differ
+ * @param introspector
+ *   completes lightweight tokens
+ * @param metrics
+ *   counts the checked tokens by realm and result
  */
 case class KeycloakTokenVerifier(
   realms:       List[KeycloakRealm],
   keys:         RealmKeys,
   algorithms:   Set[JwsAlgorithm],
   clockSkew:    FiniteDuration,
-  introspector: TokenIntrospector
+  introspector: TokenIntrospector,
+  metrics:      KeycloakMetrics = KeycloakMetrics.none
 ) extends TokenVerifier {
 
   override def verify(token: String): EitherIO[AuthenticationError, VerifiedToken] =
+    EitherT(checked(token).value.flatTap(result => metrics.checked(realmName(token, result), resultOf(result))))
+
+  private def realmName(token: String, result: Either[AuthenticationError, VerifiedToken]): String =
+    result.fold(
+      _ =>
+        parsed(token)
+          .flatMap(claimsOf)
+          .flatMap(realmOf)
+          .fold(_ => KeycloakMetrics.UnknownRealm, _.name),
+      _.realm.name
+    )
+
+  private def resultOf(result: Either[AuthenticationError, VerifiedToken]): String =
+    result match {
+      case Right(_)                                 => "valid"
+      case Left(_: AuthenticationError.Unavailable) => "unavailable"
+      case Left(_)                                  => "invalid"
+    }
+
+  private def checked(token: String): EitherIO[AuthenticationError, VerifiedToken] =
     for {
       jwt       <- EitherT.fromEither[IO](parsed(token))
       claims    <- EitherT.fromEither[IO](claimsOf(jwt))
@@ -121,7 +146,15 @@ object KeycloakTokenVerifier {
 
   private val verifiers: DefaultJWSVerifierFactory = DefaultJWSVerifierFactory()
 
-  /** The verifier of the realms, algorithms and clock skew of `settings`, completing lightweight tokens with `introspector`. */
-  def apply(settings: KeycloakSettings, keys: RealmKeys, introspector: TokenIntrospector): KeycloakTokenVerifier =
-    KeycloakTokenVerifier(settings.allowedRealms, keys, settings.algorithms.toSet, settings.clockSkew, introspector)
+  /**
+   * The verifier of the realms, algorithms and clock skew of `settings`, completing lightweight tokens with `introspector` and
+   * counting the checked tokens in `metrics`.
+   */
+  def apply(
+    settings:     KeycloakSettings,
+    keys:         RealmKeys,
+    introspector: TokenIntrospector,
+    metrics:      KeycloakMetrics
+  ): KeycloakTokenVerifier =
+    KeycloakTokenVerifier(settings.allowedRealms, keys, settings.algorithms.toSet, settings.clockSkew, introspector, metrics)
 }
