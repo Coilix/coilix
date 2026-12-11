@@ -46,9 +46,9 @@ object KafkaClients {
   val Default: String = "default"
 
   /** A client for each entry of the settings, opened in alphabetical order and closed in the reverse order. */
-  def resource(settings: KafkaSettings): ResourceIO[KafkaClients] =
+  def resource(settings: KafkaSettings, metrics: Option[KafkaMetricsRegistry] = None): ResourceIO[KafkaClients] =
     settings.clients.toList
       .sortBy(_._1)
-      .traverse((name, client) => KafkaClient.resource(name, client).tupleLeft(name))
+      .traverse((name, client) => KafkaClient.resource(name, client, metrics).tupleLeft(name))
       .map(clients => KafkaClients(clients.toMap))
 }

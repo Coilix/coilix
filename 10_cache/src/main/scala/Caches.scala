@@ -27,5 +27,5 @@ trait Caches {
 object Caches {
 
   /** Caches on Caffeine with `settings`. */
-  def default(settings: CachesSettings): Caches = CaffeineCaches(settings)
+  def default(settings: CachesSettings, registry: CacheRegistry = CacheRegistry()): Caches = CaffeineCaches(settings, registry)
 }

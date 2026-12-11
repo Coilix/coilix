@@ -1,9 +1,12 @@
 package dev.coilix.keycloak.admin
 
 import cats.effect.IO
+import cats.effect.Ref
 import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.config.valuetype.Secret
+import dev.coilix.keycloak.KeycloakMetrics
+import dev.coilix.metrics.MetricHistogram
 import java.net.ConnectException
 import munit.CatsEffectSuite
 import org.http4s.Response
@@ -23,6 +26,28 @@ final class HttpKeycloakAdminClientTest extends CatsEffectSuite {
         keycloak.admin.flatMap(_.realm("shop").roles.get("a/b c").value) *> keycloak.adminRequests
       }
       .map(calls => assertEquals(calls.map(_.path), List("/admin/realms/shop/roles/a%2Fb%20c")))
+  }
+
+  test("times the token and Admin API requests by client, operation template and status") {
+    FakeKeycloak.of { case call if call.path.endsWith("/count") => FakeKeycloak.json(Status.Ok, "7") }.flatMap { keycloak =>
+      Ref.of[IO, List[String]](Nil).flatMap { seen =>
+        val histogram: MetricHistogram = (_, tags) => seen.update(_ :+ tags.map(_._2).mkString(" | "))
+        val metrics  = KeycloakMetrics(KeycloakMetrics.none.tokens, histogram)
+        val base     = Uri.unsafeFromString(FakeKeycloak.base)
+        val settings = AdminClientSettings(FakeKeycloak.base, clientSecret = Some(Secret("s3cret")))
+        IO.fromEither(settings.grant.leftMap(IllegalArgumentException(_)))
+          .flatMap(RefreshingAdminTokens.of("main", base, settings, _, keycloak.http, metrics))
+          .flatMap(HttpKeycloakAdminClient("main", base, keycloak.http, _, metrics).send(countUsers).value) *> seen.get
+      }
+    }.map(lines =>
+      assertEquals(
+        lines,
+        List(
+          "main | POST /realms/{realm}/protocol/openid-connect/token | 200",
+          "main | GET /admin/realms/{realm}/users/count | 200"
+        )
+      )
+    )
   }
 
   test("refuses a path value that a server would resolve, without sending anything") {

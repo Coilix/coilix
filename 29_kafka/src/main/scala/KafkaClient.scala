@@ -56,7 +56,8 @@ case class KafkaClient(
   name:     String,
   settings: KafkaClientSettings,
   producer: KafkaProducer[IO, Array[Byte], Array[Byte]],
-  admin:    KafkaAdmin
+  admin:    KafkaAdmin,
+  metrics:  Option[KafkaMetricsRegistry] = None
 ) {
 
   /** Publishes one record and waits until the brokers confirm it. */
@@ -146,7 +147,7 @@ case class KafkaClient(
 
   private def consumerSettings[K, V](topic: KafkaTopic[K, V], group: String): ConsumerSettings[IO, K, V] = {
     val base = ConsumerSettings(decoding(topic.name, topic.keys), decoding(topic.name, topic.values))
-      .withProperties(settings.commonProperties(name) ++ settings.consumer.kafkaProperties)
+      .withProperties(KafkaClient.measured(settings.commonProperties(name) ++ settings.consumer.kafkaProperties, metrics, name))
       .withGroupId(group)
       .withCloseTimeout(settings.consumer.closeTimeout)
     settings.consumer.pollInterval.fold(base)(base.withPollInterval)
@@ -165,14 +166,22 @@ case class KafkaClient(
 object KafkaClient {
 
   /** The client named `name` with its producer and admin client, closed with the resource. */
-  def resource(name: String, settings: KafkaClientSettings): ResourceIO[KafkaClient] =
+  def resource(name: String, settings: KafkaClientSettings, metrics: Option[KafkaMetricsRegistry] = None): ResourceIO[KafkaClient] =
     for {
-      producer <- KafkaProducer.resource(producerSettings(name, settings))
+      producer <- KafkaProducer.resource(producerSettings(name, settings, metrics))
       admin    <- KafkaAdmin.resource(name, settings)
-    } yield KafkaClient(name, settings, producer, admin)
+    } yield KafkaClient(name, settings, producer, admin, metrics)
 
-  private def producerSettings(name: String, settings: KafkaClientSettings): ProducerSettings[IO, Array[Byte], Array[Byte]] =
+  /** `properties` with the reporter of `metrics` when there is one. */
+  def measured(properties: Map[String, String], metrics: Option[KafkaMetricsRegistry], name: String): Map[String, String] =
+    metrics.fold(properties)(KafkaMetricsReporter.connected(properties, _, name))
+
+  private def producerSettings(
+    name:     String,
+    settings: KafkaClientSettings,
+    metrics:  Option[KafkaMetricsRegistry]
+  ): ProducerSettings[IO, Array[Byte], Array[Byte]] =
     ProducerSettings[IO, Array[Byte], Array[Byte]]
-      .withProperties(settings.commonProperties(name) ++ settings.producer.kafkaProperties)
+      .withProperties(measured(settings.commonProperties(name) ++ settings.producer.kafkaProperties, metrics, name))
       .withCloseTimeout(settings.producer.closeTimeout)
 }

@@ -9,6 +9,7 @@ import CodeBlock from '@theme/CodeBlock';
 import Checkout from '!!raw-loader!@examples/scala/metrics/Checkout.scala';
 import MetricsYaml from '!!raw-loader!@examples/resources/guides/metrics/application.yaml';
 import CheckoutTest from '!!raw-loader!@examples/test/metrics/CheckoutTest.scala';
+import QuietMetrics from '!!raw-loader!@examples/scala/metrics/QuietMetrics.scala';
 
 Ta strona pokazuje, jak aplikacja zapisuje własne metryki i jak Coilix wystawia je razem z metrykami frameworka. Moduł rdzenia `metrics` zapisuje przez API [OpenTelemetry](https://opentelemetry.io/), a moduł `opentelemetry` dodaje SDK, które je udostępnia i wysyła.
 
@@ -71,6 +72,24 @@ Aplikacja, która sama buduje SDK OpenTelemetry, udostępnia je jako bean typu `
 | `coilix_processing_retried_total`, `coilix_processing_paused_total`, `coilix_processing_skipped_total`, `coilix_processing_dead_lettered_total` | `processor`, `shard` | obsługa błędów procesorów |
 | `coilix_processing_step_duration_seconds` | `processor`, `shard` | kroki mierzone przez `shard.metrics.timed` |
 | `coilix_unrecognized_values_total` | `kind` (enum), `value` | wartości, których nie zna żaden przypadek otwartego enuma |
+| `coilix_cache_requests_total` (`result` `hit` albo `miss`), `coilix_cache_loads_total` (`result` `success` albo `failure`), `coilix_cache_evictions_total` | `cache` | otwarte cache, których ustawienia zbierają statystyki |
+| `coilix_cache_size` | `cache` | szacowana liczba wartości w każdym otwartym cache |
+| `coilix_kafka_consumer_lag` | `client`, `group`, `topic`, `partition` | rekordy partycji, których konsument jeszcze nie przeczytał |
+| `coilix_kafka_consumer_records_total` | `client`, `group`, `topic` | rekordy przeczytane przez konsumentów |
+| `coilix_kafka_producer_records_total`, `coilix_kafka_producer_errors_total`, `coilix_kafka_producer_retries_total` | `client`, `topic` | rekordy wysłane, te, których nie udało się wysłać, i ponowione wysyłki |
+| `coilix_kafka_request_latency_seconds` | `client`, `kind` (`producer` albo `consumer`) | średni czas żądania klientów Kafki |
+| `coilix_keycloak_tokens_total` | `realm` (`unknown`, gdy żaden dozwolony realm), `result` (`valid`, `invalid` albo `unavailable`) | tokeny sprawdzone przez moduł `keycloak` |
+| `coilix_keycloak_requests_duration_seconds` | `client`, `operation`, `status` (albo `error`) | żądania do Keycloaka: zbiory kluczy (`jwks`) i introspekcja z realmem jako `client` oraz token i wywołania Admin API klienta administracyjnego z metodą i szablonem ścieżki jako `operation` |
+
+Metryki Kafki pochodzą z metryk, które klienci mierzą sami, dopóki są otwarci. Wartości klientów z tymi samymi tagami, np. dwóch konsumentów jednej grupy, się sumują. Konsumenci nazywają temat tak jak Kafka w swoich metrykach, z każdą `.` zamienioną na `_`. Tokeny podane z cache `keycloak-tokens` nie są sprawdzane ponownie, więc nie są też ponownie liczone.
+
+## Pomijaj metryki
+
+`coilix.metrics.disabled` wymienia metryki, których się nie zapisuje, a `coilix.metrics.drop-tags` tagi pomijane w metryce, której serie sumują się wtedy po wartościach tych tagów. Nazwa może zawierać `*`, które pasuje do dowolnego tekstu, jak w `application.yaml` powyżej. Bean `MetricFilter` robi to samo w kodzie, a jego nazwy dodają się do konfiguracji:
+
+<CodeBlock language="scala" title="QuietMetrics.scala">{QuietMetrics}</CodeBlock>
+
+Metryka powinna pasować do najwyżej jednego wzorca pomijanych tagów. Filtry działają na metryki pod `/metrics` i wysyłane przez OTLP, zarówno Coilix, jak i aplikacji.
 
 ## Obserwuj nieznane wartości
 

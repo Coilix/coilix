@@ -6,6 +6,7 @@ import cats.effect.Resource
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.EitherIO
+import dev.coilix.keycloak.KeycloakMetrics
 import fs2.Chunk
 import fs2.Stream
 import io.circe.Printer
@@ -44,9 +45,17 @@ import scodec.bits.ByteVector
  *   sends the requests
  * @param tokens
  *   the access tokens of the client
+ * @param metrics
+ *   records the durations of the requests
  */
 @Slf4s
-case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], tokens: AdminTokens) extends KeycloakAdminClient {
+case class HttpKeycloakAdminClient(
+  name:    String,
+  base:    Uri,
+  http:    Client[IO],
+  tokens:  AdminTokens,
+  metrics: KeycloakMetrics = KeycloakMetrics.none
+) extends KeycloakAdminClient {
 
   override def send[A](request: AdminRequest[A]): EitherIO[KeycloakError, A] =
     for {
@@ -76,9 +85,11 @@ case class HttpKeycloakAdminClient(name: String, base: Uri, http: Client[IO], to
 
   private def exchanged(request: AdminRequest[?], uri: Uri, token: String): EitherIO[KeycloakError, AdminReply] =
     EitherT(
-      httpRequest(request, uri, token)
-        .flatMap(http.run)
-        .use(response => response.body.compile.to(ByteVector).map(AdminReply(response.status.code, location(response), _)))
+      metrics.timed(name, request.operation.toString)(
+        httpRequest(request, uri, token)
+          .flatMap(http.run)
+          .use(response => response.body.compile.to(ByteVector).map(AdminReply(response.status.code, location(response), _)))
+      )(_.status)
         .timed
         .flatTap((took, answer) => logF.debug(s"${request.operation} answered ${answer.status} in ${took.toMillis} ms"))
         .map(_._2)

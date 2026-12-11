@@ -102,6 +102,8 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0097](0097-graphql-handles.md) | Uchwyty typów GraphQL na derywacji Sangrii | proponowana |
 | [0098](0098-provider-neutral-security.md) | Bezpieczeństwo niezależne od dostawcy tożsamości | proponowana |
 | [0099](0099-authorization-on-user-type.md) | Decyzja o dostępie na typie użytkownika aplikacji | proponowana |
+| [0100](0100-cache-metrics.md) | Metryki cache z rejestru otwartych cache | proponowana |
+| [0101](0101-metric-filters-kafka-keycloak-metrics.md) | Wyłączanie metryk oraz metryki Kafki i Keycloaka | proponowana |
 
 ## Nowa decyzja
 

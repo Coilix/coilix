@@ -7,6 +7,7 @@ import cats.effect.std.Mutex
 import cats.syntax.all.*
 import dev.coilix.annotation.Slf4s
 import dev.coilix.common.EitherIO
+import dev.coilix.keycloak.KeycloakMetrics
 import io.circe.HCursor
 import io.circe.jawn
 import org.http4s.Method
@@ -36,6 +37,8 @@ import scala.concurrent.duration.FiniteDuration
  *   the kept token
  * @param mutex
  *   lets one call renew the token at a time
+ * @param metrics
+ *   records the durations of the requests to the token endpoint
  */
 @Slf4s
 case class RefreshingAdminTokens(
@@ -45,7 +48,8 @@ case class RefreshingAdminTokens(
   margin:   FiniteDuration,
   http:     Client[IO],
   state:    Ref[IO, Option[AdminToken]],
-  mutex:    Mutex[IO]
+  mutex:    Mutex[IO],
+  metrics:  KeycloakMetrics = KeycloakMetrics.none
 ) extends AdminTokens {
 
   private val operation: AdminOperation = AdminOperation(AdminMethod.Post, "/realms/{realm}/protocol/openid-connect/token")
@@ -81,9 +85,11 @@ case class RefreshingAdminTokens(
 
   private def requested(form: List[(String, String)]): EitherIO[KeycloakError, AdminToken] =
     EitherT(
-      http
-        .run(Request[IO](Method.POST, endpoint).withEntity(UrlForm(form*)))
-        .use(response => response.bodyText.compile.string.map(response.status.code -> _))
+      metrics.timed(client, operation.toString)(
+        http
+          .run(Request[IO](Method.POST, endpoint).withEntity(UrlForm(form*)))
+          .use(response => response.bodyText.compile.string.map(response.status.code -> _))
+      )(_._1)
         .attempt
     ).leftMap(failure => KeycloakError.Unreachable(operation, RefreshingAdminTokens.reason(failure))).flatMap { (status, body) =>
       if (status >= 200 && status < 300) EitherT(answered(body))
@@ -112,10 +118,17 @@ case class RefreshingAdminTokens(
 /** Creates [[dev.coilix.keycloak.admin.RefreshingAdminTokens]]. */
 object RefreshingAdminTokens {
 
-  /** Tokens of the client `name` signing in to `base` with `settings`, without a token yet. */
-  def of(name: String, base: Uri, settings: AdminClientSettings, grant: AdminGrant, http: Client[IO]): IO[RefreshingAdminTokens] =
+  /** Tokens of the client `name` signing in to `base` with `settings`, without a token yet, timed in `metrics`. */
+  def of(
+    name:     String,
+    base:     Uri,
+    settings: AdminClientSettings,
+    grant:    AdminGrant,
+    http:     Client[IO],
+    metrics:  KeycloakMetrics = KeycloakMetrics.none
+  ): IO[RefreshingAdminTokens] =
     (Ref.of[IO, Option[AdminToken]](None), Mutex[IO]).mapN { (state, mutex) =>
-      RefreshingAdminTokens(name, endpointOf(base, settings.realm), grant, settings.tokenRefreshMargin, http, state, mutex)
+      RefreshingAdminTokens(name, endpointOf(base, settings.realm), grant, settings.tokenRefreshMargin, http, state, mutex, metrics)
     }
 
   /** The token endpoint of `realm` at `base`. */

@@ -39,7 +39,7 @@ Each cache takes its settings from `coilix.caches.<name>`. A name that the confi
 | `refresh-on-access` | `false` | a read starts the time to live again |
 | `max-size` | none | the most values kept; the least used go first |
 | `prefer-shorter` | `true` | a value with its own time to live keeps it at most up to `time-to-live` |
-| `record-statistics` | `true` | count hits, misses, loads and evictions |
+| `record-statistics` | `true` | count hits, misses, loads and evictions, also for the [metrics](metrics.mdx) `coilix_cache_*` |
 
 ## Load values
 
@@ -47,7 +47,7 @@ Each cache takes its settings from `coilix.caches.<name>`. A name that the confi
 
 <CodeBlock language="scala" title="ExchangeRates.scala">{ExchangeRates}</CodeBlock>
 
-Concurrent calls for the same missing key run the load once and all get its result. A failed load keeps nothing, so the next call loads again. When the call that loads is canceled, the calls that wait for it load again themselves. `get`, `put`, `invalidate`, `invalidateAll`, `size` and `statistics` cover the rest.
+Concurrent calls for the same missing key run the load once and all get its result. A failed load keeps nothing, so the next call loads again. When the call that loads is canceled, the calls that wait for it load again themselves. `get`, `put`, `invalidate`, `invalidateAll`, `size` and `statistics` cover the rest. Every cache of the `caches` bean is kept in the `cacheRegistry` bean while it is open; its `snapshot` gives the statistics and size of each name, summed over caches that share it, and the `metrics` module reports them.
 
 ## Options in code
 

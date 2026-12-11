@@ -39,7 +39,7 @@ Każdy cache bierze ustawienia z `coilix.caches.<nazwa>`. Nazwa, której konfigu
 | `refresh-on-access` | `false` | odczyt zaczyna czas życia od nowa |
 | `max-size` | brak | najwięcej trzymanych wartości; najpierw odchodzą najrzadziej używane |
 | `prefer-shorter` | `true` | wartość z własnym czasem życia trzyma go najwyżej do `time-to-live` |
-| `record-statistics` | `true` | liczenie trafień, chybień, ładowań i usunięć |
+| `record-statistics` | `true` | liczenie trafień, chybień, ładowań i usunięć, także dla [metryk](metrics.mdx) `coilix_cache_*` |
 
 ## Ładuj wartości
 
@@ -47,7 +47,7 @@ Każdy cache bierze ustawienia z `coilix.caches.<nazwa>`. Nazwa, której konfigu
 
 <CodeBlock language="scala" title="ExchangeRates.scala">{ExchangeRates}</CodeBlock>
 
-Równoległe wywołania dla tego samego brakującego klucza ładują raz i wszystkie dostają wynik. Nieudane ładowanie niczego nie zapisuje, więc następne wywołanie ładuje ponownie. Gdy wywołanie, które ładuje, zostanie anulowane, czekające wywołania ładują same. Resztę obsługują `get`, `put`, `invalidate`, `invalidateAll`, `size` i `statistics`.
+Równoległe wywołania dla tego samego brakującego klucza ładują raz i wszystkie dostają wynik. Nieudane ładowanie niczego nie zapisuje, więc następne wywołanie ładuje ponownie. Gdy wywołanie, które ładuje, zostanie anulowane, czekające wywołania ładują same. Resztę obsługują `get`, `put`, `invalidate`, `invalidateAll`, `size` i `statistics`. Każdy cache z beana `caches` jest w beanie `cacheRegistry`, póki jest otwarty; jego `snapshot` daje statystyki i rozmiar każdej nazwy, zsumowane dla cache o tej samej nazwie, a moduł `metrics` je raportuje.
 
 ## Opcje w kodzie
 
