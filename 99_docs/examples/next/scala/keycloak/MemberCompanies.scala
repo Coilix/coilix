@@ -14,13 +14,13 @@ import dev.coilix.keycloak.admin.model.OrganizationId
 import dev.coilix.keycloak.admin.model.OrganizationLink
 import dev.coilix.keycloak.admin.model.UserId
 
-final class CustomerCompanies(client: KeycloakAdminClient) {
+final class MemberCompanies(client: KeycloakAdminClient) {
   private def organizations: OrganizationsApi = client.realm("staff").organizations
 
   def open(company: String, domain: String, admin: String): EitherIO[KeycloakError, OrganizationId] =
     for {
       id <- organizations.create(NewOrganization(company, List(OrganizationDomain(domain))))
-      _  <- organizations.groups(id).create(NewGroup("buyers"))
+      _  <- organizations.groups(id).create(NewGroup("managers"))
       _  <- organizations.members(id).invite(NewInvitation(admin))
     } yield id
 
@@ -33,10 +33,10 @@ final class CustomerCompanies(client: KeycloakAdminClient) {
            )
     } yield ()
 
-  def addBuyer(id: OrganizationId, user: UserId): EitherIO[KeycloakError, Unit] =
+  def addManager(id: OrganizationId, user: UserId): EitherIO[KeycloakError, Unit] =
     for {
-      _      <- organizations.members(id).add(user)
-      buyers <- organizations.groups(id).byPath("/buyers")
-      _      <- organizations.groups(id).addMember(buyers.id, user)
+      _        <- organizations.members(id).add(user)
+      managers <- organizations.groups(id).byPath("/managers")
+      _        <- organizations.groups(id).addMember(managers.id, user)
     } yield ()
 }

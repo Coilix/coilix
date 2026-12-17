@@ -8,9 +8,9 @@ import java.util.concurrent.atomic.AtomicReference
 final class Invoices {
   private val exported = AtomicReference(Set.empty[String])
 
-  def customers: List[String] = List("acme", "globex", "initech", "umbrella", "hooli")
+  def shops: List[String] = List("acme", "globex", "initech", "umbrella", "hooli")
 
-  def send(customer: String): Unit = exported.getAndUpdate(_ + customer): Unit
+  def send(shop: String): Unit = exported.getAndUpdate(_ + shop): Unit
 
-  def exportedCustomers: Set[String] = exported.get
+  def exportedShops: Set[String] = exported.get
 }

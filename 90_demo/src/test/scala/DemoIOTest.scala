@@ -26,7 +26,7 @@ import dev.coilix.demo.workshop.FaultLedger
 import dev.coilix.demo.workshop.FaultSummary
 import dev.coilix.demo.workshop.FaultSummaryBoard
 import dev.coilix.demo.workshop.FileJobArchive
-import dev.coilix.demo.workshop.FleetCustomers
+import dev.coilix.demo.workshop.FleetCompanies
 import dev.coilix.demo.workshop.FleetRegistry
 import dev.coilix.demo.workshop.JobArchive
 import dev.coilix.demo.workshop.JobNotes
@@ -91,11 +91,11 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
   coilixTest("answers GraphQL queries about the open jobs with types from the GraphQL handles") {
     val ledger = bean[ServiceJobLedger]
     for {
-      jobs    <- graphQL(ledger, "{ jobs { vin task sameVehicle notes { customer } } }")
+      jobs    <- graphQL(ledger, "{ jobs { vin task sameVehicle notes { handover } } }")
       preview <-
         graphQL(
           ledger,
-          """{ preview(job: "WVWZZZ1KZ6W000001 brakes", change: {customer: {value: "Ready at 5"}}) { customer internal } }"""
+          """{ preview(job: "WVWZZZ1KZ6W000001 brakes", change: {handover: {value: "Ready at 5"}}) { handover internal } }"""
         )
     } yield {
       assertEquals(
@@ -105,7 +105,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
       assertEquals(jobs.hcursor.downField("data").downField("jobs").downArray.downField("sameVehicle").as[Int], Right(0))
       assertEquals(
         preview,
-        Json.obj("data" -> Json.obj("preview" -> Json.obj("customer" -> Json.fromString("Ready at 5"), "internal" -> Json.Null)))
+        Json.obj("data" -> Json.obj("preview" -> Json.obj("handover" -> Json.fromString("Ready at 5"), "internal" -> Json.Null)))
       )
     }
   }
@@ -358,31 +358,31 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
 
   coilixTest("sends the card of a job and edits its notes as JSON") {
     val job  = "/service-board/jobs/WVWZZZ1KZ6W000001%20brakes"
-    val edit = """{"customer":{"value":"Pads replaced"},"internal":null}"""
+    val edit = """{"handover":{"value":"Pads replaced"},"internal":null}"""
     bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
       for {
         ann     <- staffToken("staff-1", "ann", "mechanic")
         edited  <- client.patch(s"$job/notes", edit, ann)
-        cleared <- client.patch(s"$job/notes", """{"customer":{"value":null}}""", ann)
+        cleared <- client.patch(s"$job/notes", """{"handover":{"value":null}}""", ann)
         card    <- client.get(job, ann)
         own     <- client.get("/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment", ann)
-        invalid <- client.patch(s"$job/notes", """{"customer":"Pads"}""", ann)
+        invalid <- client.patch(s"$job/notes", """{"handover":"Pads"}""", ann)
       } yield {
         assertEquals((edited.status, edited.header("content-type")), (Status.Ok, Some("application/json")))
-        assertEquals(edited.body, """{"customer":"Pads replaced","internal":null}""")
-        assertEquals(cleared.body, """{"customer":null,"internal":null}""")
+        assertEquals(edited.body, """{"handover":"Pads replaced","internal":null}""")
+        assertEquals(cleared.body, """{"handover":null,"internal":null}""")
         assertEquals(
           card.body,
-          """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","vehicleSystem":"Brakes","notes":{"customer":null,"internal":null},""" +
+          """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","vehicleSystem":"Brakes","notes":{"handover":null,"internal":null},""" +
             """"link":"/service-board/jobs/WVWZZZ1KZ6W000001%20brakes"}"""
         )
         assertEquals(
           own.body,
-          """{"vin":"TMBJJ7NE8J0000002","task":"wheel-alignment","vehicleSystem":null,"notes":{"customer":null,"internal":null},""" +
+          """{"vin":"TMBJJ7NE8J0000002","task":"wheel-alignment","vehicleSystem":null,"notes":{"handover":null,"internal":null},""" +
             """"link":"/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment"}"""
         )
         assertEquals(invalid.status, Status.BadRequest)
-        assert(invalid.body.contains("at .customer"), invalid.body)
+        assert(invalid.body.contains("at .handover"), invalid.body)
       }
     }
   }
@@ -398,12 +398,12 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         resumed  <- client.post(job, """{"type":"resumed"}""", ann)
         unknown  <- client.post(job, """{"type":"teleported"}""", ann)
       } yield {
-        assertEquals(ordered.body, """{"customer":null,"internal":"PartsOrdered: brake pads"}""")
+        assertEquals(ordered.body, """{"handover":null,"internal":"PartsOrdered: brake pads"}""")
         assertEquals((paused.status, approval.status), (Status.Ok, Status.Ok))
         assertEquals(
           resumed.body,
-          """{"customer":null,"internal":"PartsOrdered: brake pads; Paused: waiting for pads; """ +
-            """Paused: waiting for the customer; Resumed"}"""
+          """{"handover":null,"internal":"PartsOrdered: brake pads; Paused: waiting for pads; """ +
+            """Paused: waiting for the approval of the costs; Resumed"}"""
         )
         assertEquals(unknown.status, Status.BadRequest)
         assert(unknown.body.contains("parts-ordered"), unknown.body)
@@ -587,7 +587,7 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
     }
   }
 
-  test("opens a fleet customer as a Keycloak organization, invites its manager and lists its managers") {
+  test("opens a fleet company as a Keycloak organization, invites its manager and lists its managers") {
     Ref.of[IO, List[String]](Nil).flatMap { calls =>
       NorthsideKeycloak(calls).clients.flatMap { clients =>
         CoilixTestSetup
@@ -595,9 +595,9 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
           .replaceBean[KeycloakAdminClients](clients)
           .withIORuntime(munitIORuntime)
           .useIO {
-            val customers = bean[FleetCustomers]
-            customers.open("Baltic Haulage", "baltic-haulage.example", "fleet@baltic-haulage.example")
-              .flatMap(customers.managers)
+            val companies = bean[FleetCompanies]
+            companies.open("Baltic Haulage", "baltic-haulage.example", "fleet@baltic-haulage.example")
+              .flatMap(companies.managers)
               .value
           }
       }.product(calls.get)

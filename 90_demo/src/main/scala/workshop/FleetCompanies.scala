@@ -21,7 +21,7 @@ import dev.coilix.keycloak.admin.model.OrganizationId
  *   the Admin API clients of the application
  */
 @Service
-case class FleetCustomers(clients: KeycloakAdminClients) {
+case class FleetCompanies(clients: KeycloakAdminClients) {
 
   private def organizations: OrganizationsApi = clients.client("northside").realm("northside").organizations
 

@@ -7,7 +7,7 @@ import dev.coilix.testkit.CoilixTestSetup
 final class InvoiceBatchesTest extends munit.FunSuite with CoilixContextOps {
   private val setup = CoilixTestSetup.forApplication[ReplicasApplication.type]
 
-  test("a single replica takes every customer") {
+  test("a single replica takes every shop") {
     setup.use {
       assertEquals(bean[InvoiceBatches].mine(List(1, 2, 3)), List(1, 2, 3))
     }

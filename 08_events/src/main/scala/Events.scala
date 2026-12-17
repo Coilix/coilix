@@ -11,7 +11,7 @@ import dev.coilix.common.TypeInfo
  * ```scala
  * @Service
  * final class Checkout(using EventPublisher) {
- *   def place(order: Order): IO[Unit] = Events.publish(OrderPlaced(order.id, order.customer))
+ *   def place(order: Order): IO[Unit] = Events.publish(OrderPlaced(order.id, order.placedBy))
  * }
  * ```
  */

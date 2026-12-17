@@ -1,4 +1,4 @@
 package com.example
 package events
 
-final case class OrderPlaced(orderId: String, customer: String, total: BigDecimal)
+final case class OrderPlaced(orderId: String, placedBy: String, total: BigDecimal)

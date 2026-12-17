@@ -7,6 +7,6 @@ import dev.coilix.events.EventPublisher
 
 @Service
 final class Checkout(events: EventPublisher) {
-  def place(orderId: String, customer: String, total: BigDecimal): IO[Unit] =
-    events.publish(OrderPlaced(orderId, customer, total))
+  def place(orderId: String, placedBy: String, total: BigDecimal): IO[Unit] =
+    events.publish(OrderPlaced(orderId, placedBy, total))
 }

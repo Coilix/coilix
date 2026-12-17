@@ -9,7 +9,7 @@ import java.util.UUID
 
 final case class OrderPlaced(
   @ProtoNumber(1) id:       UUID,
-  @ProtoNumber(2) customer: String,
+  @ProtoNumber(2) placedBy: String,
   @ProtoNumber(3) lines:    List[OrderLine],
   @ProtoNumber(4) priority: Priority,
   @ProtoNumber(5) placedAt: Instant,

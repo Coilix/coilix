@@ -14,5 +14,5 @@ final class ConfirmationMailer {
 
   @EventListener(async = true)
   def onOrderPlaced(event: OrderPlaced): IO[Unit] =
-    IO.blocking(sent.updateAndGet(_ :+ s"Order ${event.orderId} confirmed for ${event.customer}")).void
+    IO.blocking(sent.updateAndGet(_ :+ s"Order ${event.orderId} confirmed for ${event.placedBy}")).void
 }

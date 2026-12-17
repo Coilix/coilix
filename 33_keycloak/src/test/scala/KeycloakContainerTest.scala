@@ -222,7 +222,7 @@ object KeycloakContainerTest {
 
   private def roles: RolesRepresentation = {
     val roles = RolesRepresentation()
-    roles.setRealm(List(RoleRepresentation("clerk", "Serves customers", false)).asJava)
+    roles.setRealm(List(RoleRepresentation("clerk", "Serves the counter", false)).asJava)
     roles
   }
 

@@ -42,7 +42,7 @@ The name of an identifier is the name of the object in kebab case, such as `invo
 
 A processor is a class with `@Processor` that extends a style of processor. Its constructor receives beans and `@Value` parameters like a bean, and its `@PostConstruct` and `@PreDestroy` methods run, but it is not a bean: no bean can inject it.
 
-An `IOProcessor` does the work of one shard in `run`, which returns `IO[Unit]`. Blocking calls go through `IO.blocking` or `IO.onBlockingExecutor`. This export splits the customers between its two shards by the slot of each customer and ends when its customers are sent:
+An `IOProcessor` does the work of one shard in `run`, which returns `IO[Unit]`. Blocking calls go through `IO.blocking` or `IO.onBlockingExecutor`. This export splits the shops between its two shards by the slot of each shop and ends when the invoices of its shops are sent:
 
 <CodeBlock language="scala" title="InvoiceExport.scala">{InvoiceExport}</CodeBlock>
 

@@ -7,7 +7,7 @@ import dev.coilix.common.GenericType
 import dev.coilix.common.TypeInfo
 import dev.coilix.events.listeners.Recorder
 import dev.coilix.events.model.Changed
-import dev.coilix.events.model.Customer
+import dev.coilix.events.model.Person
 import munit.CatsEffectSuite
 
 final class EventsTest extends CatsEffectSuite {
@@ -18,10 +18,10 @@ final class EventsTest extends CatsEffectSuite {
       override def tryPublish[E: TypeInfo](event: E): EitherIO[PublishError, Unit] =
         EitherT.right(IO(published.record((event, TypeInfo[E].genericType))))
     }
-    Events.publish(Changed(Customer("Ann"))).map { _ =>
+    Events.publish(Changed(Person("Ann"))).map { _ =>
       assertEquals(
         published.recorded,
-        List((Changed(Customer("Ann")), GenericType.Concrete(classOf[Changed[?]], List(GenericType.of(classOf[Customer])))))
+        List((Changed(Person("Ann")), GenericType.Concrete(classOf[Changed[?]], List(GenericType.of(classOf[Person])))))
       )
     }
   }
@@ -32,11 +32,11 @@ final class EventsTest extends CatsEffectSuite {
         EitherT.leftT(PublishError.Closed(TypeInfo[E].genericType))
     }
     for {
-      refused <- Events.tryPublish(Customer("Ann")).value
-      failure <- Events.publish(Customer("Ann")).intercept[EventBusClosedException]
+      refused <- Events.tryPublish(Person("Ann")).value
+      failure <- Events.publish(Person("Ann")).intercept[EventBusClosedException]
     } yield {
-      assertEquals(refused, Left(PublishError.Closed(GenericType.of(classOf[Customer]))))
-      assertEquals(failure.getMessage, s"Cannot publish an event of type ${classOf[Customer].getName}, the context is closed")
+      assertEquals(refused, Left(PublishError.Closed(GenericType.of(classOf[Person]))))
+      assertEquals(failure.getMessage, s"Cannot publish an event of type ${classOf[Person].getName}, the context is closed")
     }
   }
 }

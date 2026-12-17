@@ -9,8 +9,8 @@ import dev.coilix.events.invalid.ReturnsValue
 import dev.coilix.events.invalid.TwoParameters
 import dev.coilix.events.listeners.OrderAudit
 import dev.coilix.events.listeners.OrderJournal
-import dev.coilix.events.model.Customer
 import dev.coilix.events.model.OrderEvent
+import dev.coilix.events.model.Person
 import munit.FunSuite
 
 final class ReflectiveEventListenerScannerTest extends FunSuite {
@@ -57,7 +57,7 @@ final class ReflectiveEventListenerScannerTest extends FunSuite {
   }
 
   test("rejects listeners whose event type is not known at runtime") {
-    val messages = List("generic" -> GenericListener[Customer](), "lambda" -> LambdaListener.listener)
+    val messages = List("generic" -> GenericListener[Person](), "lambda" -> LambdaListener.listener)
       .map { case (name, bean) => rejected(name, bean) }
     assertEquals(
       messages.map(_.takeWhile(_ != '.')),

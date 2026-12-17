@@ -11,8 +11,8 @@ import dev.coilix.web.Response
 final class OrderController extends OrderApi {
   private val orders = Map("o-1" -> "tea for anna", "o-2" -> "coffee for boris")
 
-  override def list(customer: Option[String]): IO[String] =
-    IO.pure(orders.values.filter(order => customer.forall(order.endsWith)).toList.sorted.mkString("\n"))
+  override def list(placedBy: Option[String]): IO[String] =
+    IO.pure(orders.values.filter(order => placedBy.forall(order.endsWith)).toList.sorted.mkString("\n"))
 
   override def find(id: String): EitherIO[OrderError, Response[String]] =
     EitherT.fromOption[IO](orders.get(id).map(Response.ok), OrderError.Unknown(id))

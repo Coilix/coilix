@@ -8,6 +8,6 @@ import dev.coilix.events.Events
 
 @Service
 final class ExpressCheckout(using EventPublisher) {
-  def place(orderId: String, customer: String): IO[Unit] =
-    Events.publish(OrderPlaced(orderId, customer, BigDecimal(0)))
+  def place(orderId: String, placedBy: String): IO[Unit] =
+    Events.publish(OrderPlaced(orderId, placedBy, BigDecimal(0)))
 }

@@ -1427,12 +1427,12 @@ final class AdminRoutesTest extends CatsEffectSuite {
     ),
     Route(
       "replace an organization",
-      _.organizations.update(acme, Organization(acme, "Acme", description = Some("Customer"))),
+      _.organizations.update(acme, Organization(acme, "Acme", description = Some("Haulier"))),
       (
         "PUT",
         "/admin/realms/shop/organizations/acme",
         "",
-        """{"id":"acme","name":"Acme","enabled":true,"description":"Customer","attributes":{},"domains":[]}""",
+        """{"id":"acme","name":"Acme","enabled":true,"description":"Haulier","attributes":{},"domains":[]}""",
         json
       )
     ),

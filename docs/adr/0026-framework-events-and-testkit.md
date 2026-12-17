@@ -20,6 +20,6 @@ Moduł `events` (ADR 0025) dostarcza zdarzenia aplikacji, ale sam framework nie 
 ## Konsekwencje
 
 - Odbiorca może zareagować na koniec startu albo na początek zamykania bez implementowania `ContextLifecycleListener` i bez znajomości faz.
-- `recordedEvents` filtruje po klasie, bez argumentów typu: `recordedEvents[Changed[Customer]]` zwraca też `Changed[Product]`. Rekorder nie zna statycznego typu z `publish`, a pełne dopasowanie po typie zostaje w odbiorcach.
+- `recordedEvents` filtruje po klasie, bez argumentów typu: `recordedEvents[Changed[Order]]` zwraca też `Changed[Product]`. Rekorder nie zna statycznego typu z `publish`, a pełne dopasowanie po typie zostaje w odbiorcach.
 - Każdy kontekst testkitu ma o jeden bean więcej (`eventRecorder`), a każda aplikacja bean `contextClosingPublisher`. Testy listujące wszystkie beany muszą je uwzględnić.
 - Nowa faza `Announcement` jest zmianą zgodną: słuchacze bez jawnej fazy zostają w `Producers`.

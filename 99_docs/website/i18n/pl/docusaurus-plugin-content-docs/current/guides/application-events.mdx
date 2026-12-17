@@ -42,7 +42,7 @@ Bean może też rozszerzać `ApplicationEventListener` z typem zdarzenia. Argume
 
 <CodeBlock language="scala" title="LoyaltyProgram.scala">{LoyaltyProgram}</CodeBlock>
 
-Odbiorca dostaje zdarzenia swojego typu i każdego podtypu, więc odbiorca sealed traitu dostaje każdy jego przypadek. Liczą się też argumenty typu: odbiorca `Changed[Customer]` nie dostaje `Changed[Product]`.
+Odbiorca dostaje zdarzenia swojego typu i każdego podtypu, więc odbiorca sealed traitu dostaje każdy jego przypadek. Liczą się też argumenty typu: odbiorca `Changed[Order]` nie dostaje `Changed[Product]`.
 
 Coilix znajduje odbiorców, gdy istnieją już wszystkie beany aplikacji. Zdarzenie opublikowane wcześniej, na przykład w metodzie `@PostConstruct` zwracającej `IO[Unit]`, czeka i jest dostarczane zaraz po starcie. Metoda odbiorcy, która przyjmuje więcej albo mniej niż jeden parametr, zwraca coś innego niż `IO` albo ma tę samą nazwę co inna metoda odbiorcy w tym beanie, zatrzymuje start wyjątkiem `InvalidEventListenerException`.
 

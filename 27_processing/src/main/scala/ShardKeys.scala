@@ -10,7 +10,7 @@ import scala.util.hashing.MurmurHash3
  * the JVM, Scala and the application. It does not depend on the number of shards or replicas:
  *
  * ```scala
- * val slot = ShardKeys.slotOf(order.customerId, slotCount = 256)
+ * val slot = ShardKeys.slotOf(order.shopId, slotCount = 256)
  * if (shard.slots.contains(slot)) process(order)
  * ```
  */

@@ -3,7 +3,7 @@ package workshop
 
 import dev.coilix.annotation.Service
 
-/** The menu of fixed-price services that the service desk shows to customers, from [[dev.coilix.demo.workshop.ServicePackages]]. */
+/** The menu of fixed-price services that the service desk offers, from [[dev.coilix.demo.workshop.ServicePackages]]. */
 @Service
 case class PackageMenu() {
 

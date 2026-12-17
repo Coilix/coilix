@@ -42,7 +42,7 @@ A bean can also extend `ApplicationEventListener` with the event type. The type 
 
 <CodeBlock language="scala" title="LoyaltyProgram.scala">{LoyaltyProgram}</CodeBlock>
 
-A listener receives events of its type and of every subtype, so a listener of a sealed trait receives each of its cases. Type arguments count too: a listener of `Changed[Customer]` does not receive `Changed[Product]`.
+A listener receives events of its type and of every subtype, so a listener of a sealed trait receives each of its cases. Type arguments count too: a listener of `Changed[Order]` does not receive `Changed[Product]`.
 
 Coilix finds the listeners when every bean of the application exists. An event published earlier, for example in a `@PostConstruct` method that returns `IO[Unit]`, waits and is delivered right after the start. A listener method that takes more or fewer than one parameter, returns something other than `IO`, or has the same name as another listener method of its bean stops the startup with `InvalidEventListenerException`.
 
