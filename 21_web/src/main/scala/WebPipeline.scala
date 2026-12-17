@@ -4,7 +4,6 @@ import cats.effect.IO
 import dev.coilix.annotation.Slf4s
 import dev.coilix.metrics.MetricHistogram
 import dev.coilix.metrics.Metrics
-import java.util.UUID
 import org.slf4j.MDC
 import scala.concurrent.duration.FiniteDuration
 
@@ -28,7 +27,7 @@ case class WebPipeline(settings: WebSettings, filters: List[HttpFilter], router:
 
   /** The response to the request. */
   def handle(request: HttpRequest): IO[HttpResponse] =
-    requestIdOf(request).flatMap { requestId =>
+    requestIdOf(request).map(_.value).flatMap { requestId =>
       (IO(MDC.put("requestId", requestId)) *> answered(request, requestId).timed.flatMap((took, response) =>
         (logged(request, response, took.toMillis) *> measured(request, response, took)).as(response.withHeader(
           "X-Request-Id",
@@ -50,8 +49,8 @@ case class WebPipeline(settings: WebSettings, filters: List[HttpFilter], router:
     )
   }
 
-  private def requestIdOf(request: HttpRequest): IO[String] =
-    traceIdOf(request).orElse(request.header("x-request-id").filter(_.nonEmpty)).fold(IO(UUID.randomUUID().toString))(IO.pure)
+  private def requestIdOf(request: HttpRequest): IO[RequestId] =
+    traceIdOf(request).orElse(request.header("x-request-id").filter(_.nonEmpty)).map(RequestId(_)).fold(RequestId.newId)(IO.pure)
 
   private def traceIdOf(request: HttpRequest): Option[String] =
     request.header("traceparent").map(_.split('-').toList).collect { case _ :: traceId :: _ if traceId.nonEmpty => traceId }

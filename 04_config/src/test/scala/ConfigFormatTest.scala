@@ -28,6 +28,13 @@ final class ConfigFormatTest extends FunSuite {
     assert(!parsed(YamlConfigFormat(), "formats/sample.yaml").hasPath("app.empty"))
   }
 
+  test("reads a YAML key with dots as a path, and one that is not a valid path as it is written") {
+    val tree = TypesafeConfigTree(parsed(YamlConfigFormat(), "formats/keys.yaml"))
+    assertEquals(tree.string("levels.org.reflections"), Right("warn"))
+    assertEquals(tree.keys("caches"), Right(List("entity:order", "entity:product")))
+    assertEquals(tree.int(tree.child("caches", "entity:product")), Right(5))
+  }
+
   test("orders formats by precedence") {
     assertEquals(ConfigFormat.byPrecedence.flatMap(_.extensions), List("properties", "yaml", "yml", "conf"))
   }

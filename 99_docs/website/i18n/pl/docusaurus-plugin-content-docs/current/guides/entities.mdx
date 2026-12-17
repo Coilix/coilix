@@ -1,0 +1,159 @@
+---
+id: entities
+title: Encje i Elasticsearch
+description: Opisz encję raz i dostań typowane identyfikatory, repozytorium w IO z rewizjami, kursorami i strumieniami, mapowania Elasticsearch wyprowadzone z typu, sekwencje, partycje czasowe i cache.
+sidebar_position: 26
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import EntitiesYaml from '!!raw-loader!@examples/resources/guides/entities/application.yaml';
+import OrderId from '!!raw-loader!@examples/scala/entities/OrderId.scala';
+import Order from '!!raw-loader!@examples/scala/entities/Order.scala';
+import OrderDesk from '!!raw-loader!@examples/scala/entities/OrderDesk.scala';
+import OrderNumbers from '!!raw-loader!@examples/scala/entities/OrderNumbers.scala';
+import OrderLog from '!!raw-loader!@examples/scala/entities/OrderLog.scala';
+import Regions from '!!raw-loader!@examples/scala/entities/Regions.scala';
+import Product from '!!raw-loader!@examples/scala/entities/Product.scala';
+import StockReading from '!!raw-loader!@examples/scala/entities/StockReading.scala';
+import StockHistory from '!!raw-loader!@examples/scala/entities/StockHistory.scala';
+import OrderDeskTest from '!!raw-loader!@examples/test/entities/OrderDeskTest.scala';
+
+Ta strona pokazuje, jak trzymać encje aplikacji w Elasticsearch. Encję opisuje się raz, w kodzie; Coilix wyprowadza jej mapowanie, tworzy identyfikatory i daje jedno repozytorium w `IO` dla wszystkich typów encji.
+
+## Dodaj moduł
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-elasticsearch" % "<version>"
+```
+
+Moduł działa z najnowszym Elasticsearch. Jego beany istnieją tylko wtedy, gdy klaster `default` jest skonfigurowany, więc aplikacja uruchamia się też bez niego. `coilix.modules.elasticsearch.enabled = false` wyłącza moduł.
+
+## Skonfiguruj klastry
+
+<CodeBlock language="yaml" title="application.yaml">{EntitiesYaml}</CodeBlock>
+
+| Klucz pod `coilix.elasticsearch.clusters.<nazwa>` | Domyślnie | Znaczenie |
+|---|---|---|
+| `uris` | wymagany | węzły, pytane po kolei |
+| `prefix` | brak | początek nazw indeksów, dzięki któremu aplikacje dzielą jeden klaster |
+| `auth` | brak | `api-key` albo `username` i `password` |
+| `refresh` | `none` | kiedy zapis widzą wyszukiwania: `none` (następne okresowe odświeżenie), `wait-for` albo `immediate` |
+| `request-timeout` | `30s` | najdłuższe czekanie na odpowiedź |
+| `concurrency.reads`, `concurrency.writes` | `64`, `16` | żądania wysyłane jednocześnie; kolejne czekają na wolne miejsce |
+| `connections.max-total` | `100` | pula połączeń, co najmniej tyle co odczyty i zapisy razem, sprawdzana przy starcie |
+| `bulk.max-documents`, `bulk.max-bytes`, `bulk.parallelism` | `1000`, `5242880`, `4` | paczki zapisów zbiorczych |
+| `retry.max-attempts`, `retry.initial-delay`, `retry.max-delay` | `5`, `100ms`, `5s` | jak ponawiane są żądania z odpowiedzią `429` albo `503` |
+| `modify-attempts` | `3` | ile razy `modify` czyta i zapisuje dokument, który zmienia ktoś inny |
+
+Typ encji i sekwencja używają klastra `default`, chyba że nadpisują `cluster`. `ElasticsearchClients` daje klienta każdego klastra do żądań, których nie obejmuje repozytorium.
+
+## Opisz encję
+
+Identyfikator to klasa wartości, która wskazuje swoją encję. Numer w obiekcie towarzyszącym trafia do każdego identyfikatora, więc każdy typ dostaje własny, a raz użytego numeru nie wykorzystuje się ponownie:
+
+<CodeBlock language="scala" title="OrderId.scala">{OrderId}</CodeBlock>
+
+Obiekt towarzyszący encji to jej `EntityType`, znajdowany przez `@Registered`:
+
+<CodeBlock language="scala" title="Order.scala">{Order}</CodeBlock>
+
+Mapowanie wynika z typów pól:
+
+| Pole | Mapowanie |
+|---|---|
+| `String`, identyfikatory, enumy bez parametrów | `keyword` |
+| `@Text` | `text` z podpolem `keyword`; `@Analyzer` wybiera analizator |
+| liczby, `Boolean`, daty i czas | `long`, `double`, `boolean`, `date`; `@DateFormat` ustawia formaty |
+| `@ValueType` | typ jego wartości |
+| case class | obiekt |
+| lista case class | `nested` albo obiekt z `@Flattened` |
+| `Map` | `flattened` |
+
+`@NotIndexed` zachowuje pole, którego zapytania nie porównują, `@IgnoreAbove` ogranicza długość indeksowanego słowa kluczowego, a `@FieldMapping` dodaje ustawienia Elasticsearch jako JSON. Mapowanie jest ścisłe: pole spoza niego jest odrzucane, a nie zgadywane.
+
+## Indeksy
+
+Dokumenty typu są za aliasem `<prefix>-<typ>`, tutaj `shop-order`. Z `install-on-start: true` aplikacja przy starcie zakłada brakujące indeksy i dodaje brakujące pola, co pasuje do pracy lokalnej i testów. Bez tego tylko je sprawdza i nie uruchamia się, gdy czegoś brakuje, a wszystkie problemy wypisuje naraz. Na produkcji niech zakłada je jeden krok wdrożenia, np. uruchomienie aplikacji z `install-on-start`, zanim wystartują repliki.
+
+Instalator tylko dodaje. Pole ze zmienionym typem to błąd z nazwą tego pola, bo wymaga reindeksacji.
+
+## Czytaj i zapisuj
+
+`EntityRepository` bierze typ z encji albo z identyfikatora, więc wyniki są typowane bez osobnego repozytorium dla każdej encji:
+
+<CodeBlock language="scala" title="OrderDesk.scala">{OrderDesk}</CodeBlock>
+
+- `insert` kończy się błędem `AlreadyExists`, gdy identyfikator jest zajęty.
+- `get` daje `Stored[E]`: encję i jej `document` z czasami, autorami, dostępem i rewizją odczytu.
+- `update(stored)` zapisuje tylko na odczytanej rewizji, a gdy ktoś w międzyczasie zmienił dokument, kończy się błędem `ConcurrentModification`.
+- `modify(id)(zmiana)` czyta, zmienia i zapisuje, a po takim konflikcie zaczyna od nowa, więc `zmiana` może wykonać się więcej niż raz.
+- `delete(stored)` też sprawdza rewizję.
+
+Przewidywalne problemy to wartości `RepositoryError` po lewej stronie wyniku. Awaria klastra kończy `IO` błędem.
+
+## Szukaj
+
+Zapytania to dane budowane z pól `SearchField` obiektu towarzyszącego: `===`, `=!=`, `in`, `<`, `<=`, `>`, `>=`, `exists`, `startsWith`, `matches` i `matchesPhrase`, łączone przez `&&`, `||` i `!`. `Query.Nested` porównuje pola wewnątrz jednego elementu zagnieżdżonej listy, a `Query.Native` przekazuje JSON Elasticsearch bez zmian.
+
+- `Page.First(size, after)` przechodzi przez dowolną liczbę dokumentów: `next` strony to kursor następnej. Każde sortowanie kończy się identyfikatorem, więc żadna strona nie gubi ani nie powtarza dokumentu o równej wartości.
+- `Page.Offset(from, size)` służy do stron z numerami i sięga 10 000 dokumentów.
+
+## Strumienie i zapisy zbiorcze
+
+`stream` czyta wszystkie dokumenty zapytania z jednego punktu w czasie, paczkami, i zwalnia go na końcu strumienia. `sink`, `insertAll` i `upsertAll` zapisują paczkami i dają wynik każdego dokumentu:
+
+<CodeBlock language="scala" title="StockHistory.scala">{StockHistory}</CodeBlock>
+
+## Dziel dokumenty według czasu
+
+`partitioning` trzyma dokumenty każdego dnia, tygodnia, miesiąca, kwartału albo roku w osobnym indeksie:
+
+<CodeBlock language="scala" title="StockReading.scala">{StockReading}</CodeBlock>
+
+Czas pochodzi z identyfikatora, więc `get` idzie prosto do właściwego indeksu, a wyszukiwania przez alias wszystkich. Typ z partycjami wymaga domyślnych identyfikatorów uporządkowanych czasem.
+
+## Trzymaj dokumenty w cache
+
+Typ z `cache` trzyma w pamięci dokumenty czytane przez `get` i `getMany`. Tutaj identyfikator powstaje też z klucza, więc ten sam produkt ma wszędzie ten sam identyfikator:
+
+<CodeBlock language="scala" title="Product.scala">{Product}</CodeBlock>
+
+Zapis usuwa dokument z cache wszystkich replik, zanim się zakończy, i czeka na nie najwyżej `coilix.cluster.request-timeout`. Replika, która nie odpowie, trafia do logu i trzyma swój dokument do końca `ttl`. Z replikami łączy [klaster](replicas.mdx). `coilix.caches."entity:<typ>"` zastępuje rozmiar i czas z kodu, jak w `application.yaml` powyżej.
+
+## Numeruj dokumenty
+
+Sekwencja daje rosnące numery z licznika w Elasticsearch: jednego dla aplikacji (`Global`), dla każdego tenanta (`PerTenant`, domyślnie) albo dla każdej organizacji (`PerOrganization`):
+
+<CodeBlock language="scala" title="OrderNumbers.scala">{OrderNumbers}</CodeBlock>
+
+Numery są unikalne, ale mogą mieć dziury, bo numer nieudanego zapisu nie wraca. Z `blockSize` większym niż 1 replika bierze tyle numerów naraz, co jest szybsze; repliki wydają je wtedy nie po kolei. `SystemSequences.reset` ustawia licznik, np. po migracji.
+
+## Autorzy, dostęp i zmiany
+
+Opcjonalne beany aplikacji uzupełniają dokumenty:
+
+- `EntityActor` daje użytkownika zapisywanego jako `createdBy` i `modifiedBy`,
+- `AccessHierarchy` daje przodków `owner` i `participants` encji, zapisywanych jako ścieżki pod `document.access`, więc zapytanie znajduje dokumenty całej gałęzi,
+- `EntityChangeListener` słyszy każdą zmianę po jej zapisaniu. Jego błąd jest logowany i liczony, a zmiany nie cofa.
+
+<CodeBlock language="scala" title="Regions.scala">{Regions}</CodeBlock>
+
+<CodeBlock language="scala" title="OrderLog.scala">{OrderLog}</CodeBlock>
+
+`documentFields = false` w typie encji pomija czasy, autorów i dostęp.
+
+## Metryki
+
+Gdy [metryki](metrics.mdx) są udostępniane albo wysyłane, klastry raportują `coilix_elasticsearch_requests_total`, `coilix_elasticsearch_request_duration_seconds`, `coilix_elasticsearch_bulk_items_total`, `coilix_elasticsearch_retries_total`, `coilix_elasticsearch_permit_wait_seconds` i `coilix_elasticsearch_permits_in_use`, sekwencje `coilix_sequence_values_total` i `coilix_sequence_block_refills_total`, a nieudani słuchacze `coilix_entity_change_listener_failures_total`.
+
+## Test
+
+`coilix-elasticsearch-testkit` uruchamia testy na prawdziwym Elasticsearch w kontenerze, więc potrzebuje Dockera:
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-elasticsearch-testkit" % "<version>" % Test
+```
+
+<CodeBlock language="scala" title="OrderDeskTest.scala">{OrderDeskTest}</CodeBlock>
+
+Kontener startuje raz dla JVM testów, a każdy `elasticsearchTest` dostaje kontekst z własnymi, pustymi indeksami. Zapis widać w wyszukiwaniach, gdy tylko się zakończy. `entityTypes` ogranicza indeksy do typów, których używa zestaw testów, więc działa on szybciej. Właściwość systemowa `coilix.test.elasticsearch-image` wybiera inny obraz.

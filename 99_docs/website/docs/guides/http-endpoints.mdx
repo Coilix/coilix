@@ -74,7 +74,7 @@ The endpoints follow the [access annotations](security.mdx) of the security mode
 
 An `HttpFilter` bean sees every request it `appliesTo`, in the order of `@Order`, the lowest outermost, and calls `next` to go on. For what a filter cannot do, such as compression, an `HttpMiddleware` bean wraps the http4s application.
 
-Every request gets an identifier: the trace id of a `traceparent` header, an `X-Request-Id` header, or a new one. It goes to the MDC as `requestId`, to the `X-Request-Id` header of the response and to the `errorId` of problems. Each request is logged with its status and time; with `coilix.web.access-log.headers` its headers too, with `Authorization`, `Cookie` and `Set-Cookie` masked. CORS answers browsers from the origins in `coilix.web.cors.allowed-origins`.
+Every request gets an identifier: the trace id of a `traceparent` header, an `X-Request-Id` header, or a new one of 22 characters that sort in the order requests came in. It goes to the MDC as `requestId`, to the `X-Request-Id` header of the response and to the `errorId` of problems. Each request is logged with its status and time; with `coilix.web.access-log.headers` its headers too, with `Authorization`, `Cookie` and `Set-Cookie` masked. CORS answers browsers from the origins in `coilix.web.cors.allowed-origins`.
 
 ## The management port
 

@@ -8,11 +8,12 @@ Użytkownik dodaje tylko te moduły, których potrzebuje. Aplikacja konsolowa u�
 
 | Warstwa | Moduły | Wymagane | Może zależeć od |
 |---|---|---|---|
-| rdzeń | `common`, `annotations`, `config`, `context`, `concurrency`, `cluster`, `events` | tak | tylko rdzenia |
+| rdzeń | `common`, `annotations`, `config`, `context`, `concurrency`, `cluster`, `events`, `entity` | tak | tylko rdzenia |
 | start | `boot` | nie (kontekst można zbudować ręcznie) | rdzenia |
 | testy | `testkit` | nie (tylko w zależnościach testowych) | rdzenia i `boot` |
-| funkcje | `data`, `web` | nie | rdzenia, nigdy od `boot` ani od innej funkcji |
-| integracje | np. `web-circe` | nie | rdzenia i dokładnie tych funkcji, które łączy |
+| testy modułu | `elasticsearch-testkit` | nie (tylko w zależnościach testowych) | swojego modułu i `testkit` |
+| funkcje | np. `web`, `json` | nie | rdzenia, nigdy od `boot` ani od innej funkcji |
+| integracje | np. `web-circe`, `elasticsearch` (`json` i model `entity`) | nie | rdzenia i dokładnie tych funkcji, które łączy |
 | narzędzia | `compiler-plugin` | nie (tylko przy `@Slf4s` i `@Registered`) | niczego z frameworka w runtime |
 | przykłady | `demo` | nie, niepublikowane | czegokolwiek |
 
@@ -31,15 +32,15 @@ Użytkownik dodaje tylko te moduły, których potrzebuje. Aplikacja konsolowa u�
 ```
 common ← config ← context ← boot ← testkit ← demo (testy)
                               boot ← demo
-annotations ↗        ↖ data
-                     ↖ web
+annotations ↗        ↖ web
+                     ↖ entity ← elasticsearch → json
 security (rdzeń) ← web, GraphQL
 compiler-plugin (plugin kompilatora: @Slf4s i @Registered, w każdym module Scali)
 ```
 
-- `boot` zależy tylko od `context`, `concurrency` i `events` (moduły rdzenia, które podłączają się przez `CoilixModule` jak moduły funkcji, ADR 0020 i 0025), a `data` i `web` tylko od rdzenia (`web` od `concurrency`, `diagnostics` i `security`, COILIX-00010). Pilnuje tego `checkModuleLayers` w buildzie.
+- `boot` zależy tylko od `context`, `concurrency` i `events` (moduły rdzenia, które podłączają się przez `CoilixModule` jak moduły funkcji, ADR 0020 i 0025), a `web` tylko od rdzenia (od `concurrency`, `diagnostics` i `security`, COILIX-00010). Pilnuje tego `checkModuleLayers` w buildzie.
 - Numery katalogów idą zakresami (ADR 0018): biblioteki rdzenia `01`–`14`, `15_boot`, `16_testkit`, funkcje i integracje od `20`, niepublikowane aplikacje `90`–`98` i `99_docs`. Nowy moduł nie wymaga przenumerowania istniejących. Model autoryzacji ma numer rdzenia `11_security` (ADR 0073).
-- `data` jest jeszcze pusty.
+- Model danych jest w rdzeniu (`14_entity`), a baza w module integracyjnym `40_elasticsearch` (ADR 0102). Encja, zapytanie i repozytorium nie znają więc Elasticsearch; wskazuje go tylko `document` typu encji.
 - `config` zawiera trzy formaty (HOCON, properties, YAML). YAML ciągnie `snakeyaml-engine` do rdzenia. Opcjonalnie: wydzielić `config-yaml` jako moduł funkcji. Niski priorytet, bo biblioteka jest mała.
 
 ## SPI
@@ -64,4 +65,4 @@ trait ModuleLoader {
 
 ## Weryfikacja w buildzie
 
-Zadanie `checkModuleLayers` (`project/ModuleLayers.scala`) sprawdza drzewo `dependsOn`: rdzeń i `boot` nie mogą przechodnio zależeć od `data` ani `web`, a moduły funkcji od siebie nawzajem. Kompilacja roota zależy od tego zadania, więc przypadkowa zależność przerywa `sbt testFull` z listą naruszeń.
+Zadanie `checkModuleLayers` (`project/ModuleLayers.scala`) sprawdza drzewo `dependsOn`: rdzeń i `boot` nie mogą przechodnio zależeć od modułów funkcji, a moduły funkcji od siebie nawzajem. Kompilacja roota zależy od tego zadania, więc przypadkowa zależność przerywa `sbt testFull` z listą naruszeń.

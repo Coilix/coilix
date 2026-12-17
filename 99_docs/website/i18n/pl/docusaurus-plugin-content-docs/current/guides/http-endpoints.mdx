@@ -74,7 +74,7 @@ Endpointy stosują [adnotacje dostępu](security.mdx) modelu bezpieczeństwa: be
 
 Bean `HttpFilter` widzi każde żądanie, do którego się stosuje (`appliesTo`), w kolejności `@Order`, najniższy na zewnątrz, i woła `next`, żeby iść dalej. Do tego, czego filtr nie zrobi, np. kompresji, bean `HttpMiddleware` opakowuje aplikację http4s.
 
-Każde żądanie dostaje identyfikator: trace id z nagłówka `traceparent`, nagłówek `X-Request-Id` albo nowy. Trafia do MDC jako `requestId`, do nagłówka `X-Request-Id` odpowiedzi i do `errorId` problemów. Każde żądanie jest logowane ze statusem i czasem; z `coilix.web.access-log.headers` także z nagłówkami, z zamaskowanymi `Authorization`, `Cookie` i `Set-Cookie`. CORS odpowiada przeglądarkom z originów z `coilix.web.cors.allowed-origins`.
+Każde żądanie dostaje identyfikator: trace id z nagłówka `traceparent`, nagłówek `X-Request-Id` albo nowy, z 22 znaków, które sortują się w kolejności przyjścia żądań. Trafia do MDC jako `requestId`, do nagłówka `X-Request-Id` odpowiedzi i do `errorId` problemów. Każde żądanie jest logowane ze statusem i czasem; z `coilix.web.access-log.headers` także z nagłówkami, z zamaskowanymi `Authorization`, `Cookie` i `Set-Cookie`. CORS odpowiada przeglądarkom z originów z `coilix.web.cors.allowed-origins`.
 
 ## Port zarządzania
 

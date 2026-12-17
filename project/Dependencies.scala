@@ -67,6 +67,19 @@ object Dependencies {
   /** An SMTP server in the test JVM, for the e-mails Keycloak sends in the integration tests of the keycloak-admin module. */
   val greenMail: ModuleID = "com.icegreen" % "greenmail" % "2.1.16"
 
+  /** The Elasticsearch client elastic4s on the http4s client Ember, with circe for documents, for the elasticsearch module. */
+  val elastic4s: Seq[ModuleID] = Seq(
+    "nl.gn0s1s"  %% "elastic4s-client-http4s" % "9.5.2",
+    "nl.gn0s1s"  %% "elastic4s-json-circe"    % "9.5.2",
+    "org.http4s" %% "http4s-ember-client"     % "0.23.39"
+  )
+
+  /** Elasticsearch in a Testcontainers container, for the integration tests of the elasticsearch module. */
+  val elasticsearchContainer: ModuleID = "org.testcontainers" % "testcontainers-elasticsearch" % "2.0.5"
+
+  /** The image of Elasticsearch for the integration tests, always the latest release. */
+  val elasticsearchImage: String = "docker.elastic.co/elasticsearch/elasticsearch:9.6.0"
+
   /** The Kafka client on fs2 and cats-effect, for the kafka module. */
   val fs2Kafka: ModuleID = "com.github.fd4s" %% "fs2-kafka" % "3.9.1"
 

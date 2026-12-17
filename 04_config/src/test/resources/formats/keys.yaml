@@ -1,0 +1,5 @@
+levels:
+  org.reflections: warn
+caches:
+  entity:product: 5
+  "entity:order": 7

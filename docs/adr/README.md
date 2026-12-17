@@ -104,6 +104,7 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0099](0099-authorization-on-user-type.md) | Decyzja o dostępie na typie użytkownika aplikacji | proponowana |
 | [0100](0100-cache-metrics.md) | Metryki cache z rejestru otwartych cache | proponowana |
 | [0101](0101-metric-filters-kafka-keycloak-metrics.md) | Wyłączanie metryk oraz metryki Kafki i Keycloaka | proponowana |
+| [0102](0102-entities-and-elasticsearch.md) | Model encji w rdzeniu i repozytorium na Elasticsearch | proponowana |
 
 ## Nowa decyzja
 
