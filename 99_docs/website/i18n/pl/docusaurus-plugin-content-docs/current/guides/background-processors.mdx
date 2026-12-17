@@ -42,7 +42,7 @@ Nazwa identyfikatora to nazwa obiektu w kebab case, np. `invoice-export`. Trafia
 
 Procesor to klasa z `@Processor`, która rozszerza jeden ze stylów procesorów. Jej konstruktor dostaje beany i parametry `@Value` tak jak bean, a jej metody `@PostConstruct` i `@PreDestroy` są wywoływane, ale nie jest beanem: żaden bean nie może jej wstrzyknąć.
 
-`IOProcessor` wykonuje pracę jednego sharda w `run`, które zwraca `IO[Unit]`. Wywołania blokujące idą przez `IO.blocking` albo `IO.onBlockingExecutor`. Ten eksport dzieli klientów między dwa shardy według slotu każdego klienta i kończy się, gdy wyśle swoich klientów:
+`IOProcessor` wykonuje pracę jednego sharda w `run`, które zwraca `IO[Unit]`. Wywołania blokujące idą przez `IO.blocking` albo `IO.onBlockingExecutor`. Ten eksport dzieli sklepy między dwa shardy według slotu każdego sklepu i kończy się, gdy wyśle faktury swoich sklepów:
 
 <CodeBlock language="scala" title="InvoiceExport.scala">{InvoiceExport}</CodeBlock>
 

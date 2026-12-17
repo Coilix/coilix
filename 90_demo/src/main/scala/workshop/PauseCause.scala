@@ -7,7 +7,7 @@ import dev.coilix.json.DecoderObject
 
 /**
  * Why work on a service job stopped, read from JSON whose field `kind` names the case, such as
- * `{"kind":"waiting-for-parts","part":"brake pads"}` or `{"kind":"customer-approval"}`.
+ * `{"kind":"waiting-for-parts","part":"brake pads"}` or `{"kind":"cost-approval"}`.
  */
 @Discriminator("kind")
 sealed trait PauseCause derives DecoderObject {
@@ -25,9 +25,9 @@ object PauseCause {
     override def text: String = s"waiting for $part"
   }
 
-  /** The job waits until the customer approves the work. */
-  @TypeName(value = "customer-approval", aliases = Array("approval"))
-  case object CustomerApproval extends PauseCause {
-    override def text: String = "waiting for the customer"
+  /** The job waits until the costs are approved. */
+  @TypeName(value = "cost-approval", aliases = Array("approval"))
+  case object CostApproval extends PauseCause {
+    override def text: String = "waiting for the approval of the costs"
   }
 }

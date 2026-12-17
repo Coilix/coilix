@@ -15,7 +15,7 @@ final class InvoiceExport(invoices: Invoices) extends IOProcessor {
   override def defaultShards: Int = 2
 
   override def run(shard: Shard): IO[Unit] =
-    invoices.customers
-      .filter(customer => shard.owns(ShardKeys.slotOf(customer, shard.slots.slotCount)))
-      .traverse_(customer => shard.metrics.timed(IO.blocking(invoices.send(customer)), count = 1))
+    invoices.shops
+      .filter(shop => shard.owns(ShardKeys.slotOf(shop, shard.slots.slotCount)))
+      .traverse_(shop => shard.metrics.timed(IO.blocking(invoices.send(shop)), count = 1))
 }

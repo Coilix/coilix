@@ -36,7 +36,7 @@ Ten task to analiza i decyzje. Implementacja (pliki licencji, konfiguracja publi
    - decyzja o modelu kontrybucji zewnętrznych: DCO albo CLA.
 6. **Wymagania publikacji**
    - Maven Central (Sonatype Central Portal): weryfikacja przestrzeni nazw (domena albo `io.github.<login>`), podpis PGP, jary źródeł i dokumentacji, metadane POM, kompatybilność wtyczek publikujących z sbt 2,
-   - JetBrains Marketplace dla `11_intellij_plugin`: wymagania licencyjne, vendor, Plugin Verifier, zgodność z warunkami Marketplace,
+   - JetBrains Marketplace dla `11_intellij_plugin`: wymagania licencyjne, dane wydawcy, Plugin Verifier, zgodność z warunkami Marketplace,
    - publikacja kodu źródłowego (GitHub): `LICENSE`, `NOTICE`, `README` z zastrzeżeniem o braku powiązania ze Springiem, `CONTRIBUTING`.
 7. **Raport końcowy** w `docs/legal/` z decyzjami, uzasadnieniem i listą tasków implementacyjnych.
 

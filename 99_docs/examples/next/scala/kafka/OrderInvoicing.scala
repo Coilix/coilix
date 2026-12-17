@@ -8,8 +8,8 @@ import dev.coilix.kafka.KafkaClients
 @Service
 case class OrderInvoicing(clients: KafkaClients) {
 
-  def place(orderId: String, customer: String): IO[Unit] =
-    clients.forTopic(ShopTopics.orders).publish(ShopTopics.orders, orderId, customer).void
+  def place(orderId: String, placedBy: String): IO[Unit] =
+    clients.forTopic(ShopTopics.orders).publish(ShopTopics.orders, orderId, placedBy).void
 
   def invoiceOrders: IO[Unit] = {
     val kafka = clients.forTopic(ShopTopics.orders)
@@ -21,5 +21,5 @@ case class OrderInvoicing(clients: KafkaClients) {
       .drain
   }
 
-  private def invoice(orderId: String, customer: String): IO[Unit] = IO.unit
+  private def invoice(orderId: String, placedBy: String): IO[Unit] = IO.unit
 }

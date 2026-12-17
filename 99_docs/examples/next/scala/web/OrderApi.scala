@@ -17,7 +17,7 @@ import dev.coilix.web.Response
 @Public
 trait OrderApi derives HttpEndpoints {
   @Get("")
-  def list(@Query customer: Option[String]): IO[String]
+  def list(@Query placedBy: Option[String]): IO[String]
 
   @Get("/{id}")
   def find(@Path id: String): EitherIO[OrderError, Response[String]]

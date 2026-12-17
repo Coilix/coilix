@@ -4,7 +4,7 @@ package model
 import dev.coilix.json.JsonObject
 
 /**
- * An organization of a realm, such as a customer company (`OrganizationRepresentation`). Replacing an organization sends one
+ * An organization of a realm, such as a company whose employees sign in (`OrganizationRepresentation`). Replacing an organization sends one
  * read and copied.
  *
  * @param alias

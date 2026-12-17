@@ -73,9 +73,9 @@ final class ServiceDesk(
       .status(WorkshopProcessor.FaultCodeExport)
       .fold(_.message, _.shards.map(shard => s"${shard.index} ${shard.state}").mkString(", "))
 
-  /** The notes after the customer note is set and the internal note is cleared. */
+  /** The notes after the handover note is set and the internal note is cleared. */
   def updatedNotes: JobNotes =
-    JobNotesChange(customer = EditOption.SetTo(Some("Brake pads replaced")), internal = EditOption.SetTo(None))
+    JobNotesChange(handover = EditOption.SetTo(Some("Brake pads replaced")), internal = EditOption.SetTo(None))
       .applyTo(JobNotes(None, Some("check brake pads")))
 
   private def showHistory(vehicle: Vehicle): Unit =

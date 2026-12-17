@@ -5,12 +5,12 @@ import cats.effect.IO
 import dev.coilix.annotation.Component
 import dev.coilix.annotation.EventListener
 import dev.coilix.events.model.Changed
-import dev.coilix.events.model.Customer
+import dev.coilix.events.model.Person
 
 @Component
-final class CustomerWatcher {
-  val changes: Recorder[Changed[Customer]] = Recorder()
+final class PersonWatcher {
+  val changes: Recorder[Changed[Person]] = Recorder()
 
   @EventListener
-  def onCustomerChanged(event: Changed[Customer]): IO[Unit] = IO(changes.record(event))
+  def onPersonChanged(event: Changed[Person]): IO[Unit] = IO(changes.record(event))
 }

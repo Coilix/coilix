@@ -14,7 +14,7 @@ import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClie
 import CorporateSignIn from '!!raw-loader!@examples/scala/keycloak/CorporateSignIn.scala';
 import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/DirectoryFederation.scala';
 import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
-import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCompanies.scala';
+import MemberCompanies from '!!raw-loader!@examples/scala/keycloak/MemberCompanies.scala';
 import RealmUpkeep from '!!raw-loader!@examples/scala/keycloak/RealmUpkeep.scala';
 import DormantAccounts from '!!raw-loader!@examples/scala/keycloak/DormantAccounts.scala';
 
@@ -91,9 +91,9 @@ A client with `authorizationServicesEnabled` is a resource server, and `realm.cl
 
 ## Organizations
 
-`realm.organizations` manages the organizations of a realm with `organizationsEnabled`, such as customer companies. An organization has internet domains and attributes; its members are existing users, either `Managed` by the organization and deleted with it or `Unmanaged`. `members(id).invite` e-mails a link to a person without an account and `inviteExisting` one to a user, both through the e-mail settings of the realm, and `invitations(id)` lists, resends and withdraws them. `identityProviders(id)` links providers of the realm whose users join the organization, and `groups(id)` keeps a tree of groups apart from the groups of the realm, with members and roles:
+`realm.organizations` manages the organizations of a realm with `organizationsEnabled`, such as companies whose employees sign in. An organization has internet domains and attributes; its members are existing users, either `Managed` by the organization and deleted with it or `Unmanaged`. `members(id).invite` e-mails a link to a person without an account and `inviteExisting` one to a user, both through the e-mail settings of the realm, and `invitations(id)` lists, resends and withdraws them. `identityProviders(id)` links providers of the realm whose users join the organization, and `groups(id)` keeps a tree of groups apart from the groups of the realm, with members and roles:
 
-<CodeBlock language="scala" title="CustomerCompanies.scala">{CustomerCompanies}</CodeBlock>
+<CodeBlock language="scala" title="MemberCompanies.scala">{MemberCompanies}</CodeBlock>
 
 ## Realm upkeep and keys
 

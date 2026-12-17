@@ -14,7 +14,7 @@ import ReportingClient from '!!raw-loader!@examples/scala/keycloak/ReportingClie
 import CorporateSignIn from '!!raw-loader!@examples/scala/keycloak/CorporateSignIn.scala';
 import DirectoryFederation from '!!raw-loader!@examples/scala/keycloak/DirectoryFederation.scala';
 import InvoiceAccess from '!!raw-loader!@examples/scala/keycloak/InvoiceAccess.scala';
-import CustomerCompanies from '!!raw-loader!@examples/scala/keycloak/CustomerCompanies.scala';
+import MemberCompanies from '!!raw-loader!@examples/scala/keycloak/MemberCompanies.scala';
 import RealmUpkeep from '!!raw-loader!@examples/scala/keycloak/RealmUpkeep.scala';
 import DormantAccounts from '!!raw-loader!@examples/scala/keycloak/DormantAccounts.scala';
 
@@ -91,9 +91,9 @@ Klient z `authorizationServicesEnabled` jest serwerem zasobów, a `realm.clients
 
 ## Organizacje
 
-`realm.organizations` zarządza organizacjami realmu z `organizationsEnabled`, np. firmami klientów. Organizacja ma domeny internetowe i atrybuty; jej członkowie to istniejący użytkownicy, zarządzani przez organizację (`Managed`) i usuwani razem z nią albo niezarządzani (`Unmanaged`). `members(id).invite` wysyła link osobie bez konta, a `inviteExisting` użytkownikowi realmu, oba przez ustawienia e-mail realmu, a `invitations(id)` listuje zaproszenia, wysyła je ponownie i wycofuje. `identityProviders(id)` łączy dostawców tożsamości realmu, których użytkownicy dołączają do organizacji, a `groups(id)` prowadzi drzewo grup oddzielne od grup realmu, z członkami i rolami:
+`realm.organizations` zarządza organizacjami realmu z `organizationsEnabled`, np. firmami, których pracownicy się logują. Organizacja ma domeny internetowe i atrybuty; jej członkowie to istniejący użytkownicy, zarządzani przez organizację (`Managed`) i usuwani razem z nią albo niezarządzani (`Unmanaged`). `members(id).invite` wysyła link osobie bez konta, a `inviteExisting` użytkownikowi realmu, oba przez ustawienia e-mail realmu, a `invitations(id)` listuje zaproszenia, wysyła je ponownie i wycofuje. `identityProviders(id)` łączy dostawców tożsamości realmu, których użytkownicy dołączają do organizacji, a `groups(id)` prowadzi drzewo grup oddzielne od grup realmu, z członkami i rolami:
 
-<CodeBlock language="scala" title="CustomerCompanies.scala">{CustomerCompanies}</CodeBlock>
+<CodeBlock language="scala" title="MemberCompanies.scala">{MemberCompanies}</CodeBlock>
 
 ## Utrzymanie realmu i klucze
 

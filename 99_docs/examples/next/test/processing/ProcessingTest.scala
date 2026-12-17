@@ -15,10 +15,10 @@ import scala.concurrent.duration.DurationInt
 class ProcessingTest extends CatsEffectSuite with CoilixIOSuite {
   private given CoilixTestSetup = CoilixTestSetup.forApplication[ProcessingApplication.type]
 
-  coilixTest("the shards of the export together export every customer") {
+  coilixTest("the shards of the export together export every shop") {
     within(bean[ProcessorManager].status(ShopProcessor.InvoiceExport).exists(_.all(WorkerState.Completed))).map { completed =>
       assert(completed)
-      assertEquals(bean[Invoices].exportedCustomers, bean[Invoices].customers.toSet)
+      assertEquals(bean[Invoices].exportedShops, bean[Invoices].shops.toSet)
     }
   }
 
@@ -27,7 +27,7 @@ class ProcessingTest extends CatsEffectSuite with CoilixIOSuite {
       _      <- within(bean[ProcessorManager].status(ShopProcessor.InvoiceExport).exists(_.all(WorkerState.Completed)))
       status <- ProcessorError.raised(bean[ProcessorManager].status(ShopProcessor.InvoiceExport))
     } yield {
-      assertEquals(status.shards.map(_.counters.processed).sum, bean[Invoices].customers.size.toLong)
+      assertEquals(status.shards.map(_.counters.processed).sum, bean[Invoices].shops.size.toLong)
       assertEquals(bean[ProcessorAlerts].failed, Nil)
     }
   }

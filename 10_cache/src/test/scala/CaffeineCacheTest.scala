@@ -1,5 +1,6 @@
 package dev.coilix.cache
 
+import cats.effect.Deferred
 import cats.effect.IO
 import cats.effect.Ref
 import cats.effect.testkit.TestControl
@@ -44,11 +45,16 @@ final class CaffeineCacheTest extends CatsEffectSuite {
   test("gives callers that wait the failure of the load") {
     cached(CacheSettings()) { cache =>
       for {
-        leader <-
-          cache.getOrLoad("brake")(IO.sleep(50.millis) *> IO.raiseError(IllegalStateException("supplier down"))).attempt.start
-        _      <- IO.sleep(10.millis)
-        waiter <- cache.getOrLoad("brake")(IO.pure(3)).attempt
-        _      <- leader.joinWithNever
+        loading <- Deferred[IO, Unit]
+        leader  <- cache
+                     .getOrLoad("brake")(
+                       loading.complete(()) *> IO.sleep(50.millis) *> IO.raiseError(IllegalStateException("supplier down"))
+                     )
+                     .attempt
+                     .start
+        _       <- loading.get
+        waiter  <- cache.getOrLoad("brake")(IO.pure(3)).attempt
+        _       <- leader.joinWithNever
       } yield assertEquals(waiter.left.map(_.getMessage), Left("supplier down"))
     }
   }
@@ -56,12 +62,13 @@ final class CaffeineCacheTest extends CatsEffectSuite {
   test("lets a waiting caller load again when the call that loads is canceled") {
     cached(CacheSettings()) { cache =>
       for {
-        leader <- cache.getOrLoad("brake")(IO.never).start
-        _      <- IO.sleep(20.millis)
-        waiter <- cache.getOrLoad("brake")(IO.pure(3)).start
-        _      <- IO.sleep(20.millis)
-        _      <- leader.cancel
-        value  <- waiter.joinWithNever
+        loading <- Deferred[IO, Unit]
+        leader  <- cache.getOrLoad("brake")(loading.complete(()) *> IO.never).start
+        _       <- loading.get
+        waiter  <- cache.getOrLoad("brake")(IO.pure(3)).start
+        _       <- IO.sleep(20.millis)
+        _       <- leader.cancel
+        value   <- waiter.joinWithNever
       } yield assertEquals(value, 3)
     }
   }
@@ -69,8 +76,9 @@ final class CaffeineCacheTest extends CatsEffectSuite {
   test("does not see a value that is still being loaded") {
     cached(CacheSettings()) { cache =>
       for {
-        leader  <- cache.getOrLoad("brake")(IO.sleep(50.millis).as(1)).start
-        _       <- IO.sleep(10.millis)
+        loading <- Deferred[IO, Unit]
+        leader  <- cache.getOrLoad("brake")(loading.complete(()) *> IO.sleep(50.millis).as(1)).start
+        _       <- loading.get
         pending <- cache.get("brake")
         _       <- leader.joinWithNever
         done    <- cache.get("brake")

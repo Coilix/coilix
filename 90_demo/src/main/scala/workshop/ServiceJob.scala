@@ -10,7 +10,7 @@ object ServiceJob {
   private val abs         = ModuleId("abs")
   private val immobilizer = ModuleId("immobilizer")
 
-  /** Inspection after a misfire complaint, with a spare key for the customer. */
+  /** Inspection after a misfire complaint, with a spare key. */
   val inspection: List[ServiceStep] =
     List(
       ServiceStep(engine, Action.ReadFaults, "Read engine fault codes"),

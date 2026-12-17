@@ -16,7 +16,7 @@ This page shows the two exceptions to the usual rule that every bean is one inst
 
 ## A new instance for every use with @Prototype
 
-A shopping cart belongs to one customer, so sharing one cart in the whole application would be wrong. `@Prototype` on the class, or on a `@Bean` method, makes the context create a new instance for every lookup:
+A shopping cart belongs to one user, so sharing one cart in the whole application would be wrong. `@Prototype` on the class, or on a `@Bean` method, makes the context create a new instance for every lookup:
 
 <CodeBlock language="scala" title="ShoppingCart.scala">{ShoppingCart}</CodeBlock>
 

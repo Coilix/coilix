@@ -6,6 +6,6 @@ import dev.coilix.cluster.ReplicaIdentity
 
 @Component
 final class InvoiceBatches(identity: ReplicaIdentity) {
-  def mine(customers: List[Int]): List[Int] =
-    customers.filter(customer => customer % identity.replicaCount == identity.self.index)
+  def mine(shops: List[Int]): List[Int] =
+    shops.filter(shop => shop % identity.replicaCount == identity.self.index)
 }

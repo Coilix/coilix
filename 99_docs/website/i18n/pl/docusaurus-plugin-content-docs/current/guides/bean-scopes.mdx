@@ -16,7 +16,7 @@ Ta strona pokazuje dwa wyjątki od zwykłej zasady, że każdy bean to jedna ins
 
 ## Nowa instancja przy każdym użyciu przez @Prototype
 
-Koszyk należy do jednego klienta, więc jeden koszyk na całą aplikację byłby błędem. `@Prototype` na klasie albo na metodzie `@Bean` sprawia, że kontekst tworzy nową instancję przy każdym pobraniu:
+Koszyk należy do jednego użytkownika, więc jeden koszyk na całą aplikację byłby błędem. `@Prototype` na klasie albo na metodzie `@Bean` sprawia, że kontekst tworzy nową instancję przy każdym pobraniu:
 
 <CodeBlock language="scala" title="ShoppingCart.scala">{ShoppingCart}</CodeBlock>
 

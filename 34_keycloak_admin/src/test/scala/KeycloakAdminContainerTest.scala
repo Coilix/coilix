@@ -697,7 +697,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
                        NewOrganization("Acme", List(OrganizationDomain("acme.example")), attributes = Map("tier" -> List("gold")))
                      )
         read      <- organizations.get(acme)
-        _         <- organizations.update(acme, read.copy(description = Some("Customer")))
+        _         <- organizations.update(acme, read.copy(description = Some("Haulier")))
         changed   <- organizations.get(acme)
         counted   <- organizations.count(OrganizationQuery(search = Some("Acme"), exact = Some(true)))
         ann       <- shop.users.create(NewUser("ann.acme", email = Some("ann@acme.example")))
@@ -727,7 +727,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
         _         <- organizations.delete(acme)
         gone      <- EitherIO.liftF(shop.users.get(ann).value)
       } yield {
-        assertEquals((changed.description, changed.attributes), (Some("Customer"), Map("tier" -> List("gold"))))
+        assertEquals((changed.description, changed.attributes), (Some("Haulier"), Map("tier" -> List("gold"))))
         assertEquals(counted, 1L)
         assertEquals((member.membershipType, managed.map(_.id), joined.map(_.id)), (MembershipType.Managed, List(ann), List(acme)))
         assertEquals(
@@ -1014,7 +1014,7 @@ final class KeycloakAdminContainerTest extends CatsEffectSuite {
       val orders =
         ClientUuid(KeycloakAdminContainerTest.ordersUuid(container))
       for {
-        _         <- shop.roles.create(NewRole("clerk", Some("Serves customers")))
+        _         <- shop.roles.create(NewRole("clerk", Some("Serves the counter")))
         _         <- shop.roles.create(NewRole("manager"))
         clerk     <- shop.roles.get("clerk")
         _         <- shop.roles.addComposites("manager", List(clerk))

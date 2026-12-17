@@ -16,7 +16,7 @@ final class RolesApiTest extends CatsEffectSuite {
     FakeKeycloak.of { case call if call.method != "GET" => FakeKeycloak.noContent }.flatMap { keycloak =>
       keycloak.admin.flatMap { admin =>
         val shop = admin.realm("shop")
-        (shop.roles.create(NewRole("clerk", Some("Serves customers"))) *>
+        (shop.roles.create(NewRole("clerk", Some("Serves the counter"))) *>
           shop.clientRoles(ClientUuid("c1")).update("refund", RoleChange(description = Some("Refunds orders"))) *>
           shop.rolesById.delete(RoleId("r9"))).value
       } *> keycloak.adminRequests
@@ -24,7 +24,7 @@ final class RolesApiTest extends CatsEffectSuite {
       assertEquals(
         recorded.map(call => (call.method, call.path, call.body)),
         List(
-          ("POST", "/admin/realms/shop/roles", """{"name":"clerk","description":"Serves customers","attributes":{}}"""),
+          ("POST", "/admin/realms/shop/roles", """{"name":"clerk","description":"Serves the counter","attributes":{}}"""),
           ("PUT", "/admin/realms/shop/clients/c1/roles/refund", """{"description":"Refunds orders"}"""),
           ("DELETE", "/admin/realms/shop/roles-by-id/r9", "")
         )

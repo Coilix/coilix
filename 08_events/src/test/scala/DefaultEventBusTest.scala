@@ -17,7 +17,6 @@ import dev.coilix.context.RegisteredBean
 import dev.coilix.events.listeners.AsyncJournal
 import dev.coilix.events.listeners.CancellingListener
 import dev.coilix.events.listeners.ClosingWatcher
-import dev.coilix.events.listeners.CustomerWatcher
 import dev.coilix.events.listeners.EarlyPublisher
 import dev.coilix.events.listeners.FailingClosingListener
 import dev.coilix.events.listeners.FailingNotifier
@@ -26,12 +25,13 @@ import dev.coilix.events.listeners.LazyAuditor
 import dev.coilix.events.listeners.MailServer
 import dev.coilix.events.listeners.OrderAudit
 import dev.coilix.events.listeners.OrderJournal
+import dev.coilix.events.listeners.PersonWatcher
 import dev.coilix.events.listeners.SlowMailer
 import dev.coilix.events.listeners.StrictValidators
 import dev.coilix.events.listeners.StuckListener
 import dev.coilix.events.model.Changed
-import dev.coilix.events.model.Customer
 import dev.coilix.events.model.OrderEvent
+import dev.coilix.events.model.Person
 import dev.coilix.events.model.Product
 import java.util.concurrent.TimeUnit
 import munit.CatsEffectSuite
@@ -51,10 +51,10 @@ final class DefaultEventBusTest extends CatsEffectSuite {
   }
 
   test("matches type arguments of the event") {
-    contextOf(classOf[CustomerWatcher]).use { context =>
+    contextOf(classOf[PersonWatcher]).use { context =>
       val bus = context.getBean[EventBus]
-      (bus.publish(Changed(Customer("Ann"))) *> bus.publish(Changed(Product("Lamp")))).map(_ =>
-        assertEquals(context.getBean[CustomerWatcher].changes.recorded, List(Changed(Customer("Ann"))))
+      (bus.publish(Changed(Person("Ann"))) *> bus.publish(Changed(Product("Lamp")))).map(_ =>
+        assertEquals(context.getBean[PersonWatcher].changes.recorded, List(Changed(Person("Ann"))))
       )
     }
   }
@@ -69,7 +69,7 @@ final class DefaultEventBusTest extends CatsEffectSuite {
         assert(idle)
         assertEquals(
           (failure.getMessage, failure.getSuppressed.toList.map(_.getMessage)),
-          ("customer rejected", List("stock rejected"))
+          ("contents rejected", List("stock rejected"))
         )
         assertEquals(context.getBean[StrictValidators].warehouse.recorded, Nil)
       }

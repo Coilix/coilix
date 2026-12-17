@@ -11,10 +11,10 @@ import munit.CatsEffectSuite
 class OrderApiTest extends CatsEffectSuite with CoilixIOSuite {
   private given CoilixTestSetup = CoilixTestSetup.forApplication[WebApplication.type]
 
-  coilixTest("lists the orders of a customer and finds one by its id") {
+  coilixTest("lists the orders that a user placed and finds one by its id") {
     bean[WebServer].application.map(WebTestClient(_)).flatMap { client =>
       for {
-        listed <- client.get("/orders?customer=anna")
+        listed <- client.get("/orders?placedBy=anna")
         found  <- client.get("/orders/o-2")
       } yield {
         assertEquals((listed.status, listed.body), (Status.Ok, "tea for anna"))

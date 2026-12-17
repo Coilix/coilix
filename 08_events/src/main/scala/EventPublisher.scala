@@ -14,7 +14,7 @@ import dev.coilix.common.TypeInfo
  * @Service
  * final class Checkout(events: EventPublisher) {
  *   def place(order: Order): IO[Unit] =
- *     orders.save(order) *> events.publish(OrderPlaced(order.id, order.customer))
+ *     orders.save(order) *> events.publish(OrderPlaced(order.id, order.placedBy))
  * }
  * ```
  */

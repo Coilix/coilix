@@ -11,13 +11,13 @@ import dev.coilix.graphql.InputObject
  * the input `JobNotesChangeInput` of [[dev.coilix.demo.workshop.ServiceJobsGraph]].
  */
 final case class JobNotesChange(
-  customer: EditOption[String] = EditOption.NoEdit,
+  handover: EditOption[String] = EditOption.NoEdit,
   internal: EditOption[String] = EditOption.NoEdit
 ) derives InputObject {
 
   /** `notes` with this change applied. */
   def applyTo(notes: JobNotes): JobNotes =
-    JobNotes(edited(customer, notes.customer), edited(internal, notes.internal))
+    JobNotes(edited(handover, notes.handover), edited(internal, notes.internal))
 
   private def edited(change: EditOption[String], current: Option[String]): Option[String] =
     change.fold(current, None)(Some(_))

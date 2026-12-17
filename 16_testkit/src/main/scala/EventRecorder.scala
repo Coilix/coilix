@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
  * ```scala
  * setup.use {
  *   bean[Checkout].place(order)
- *   assertEquals(recordedEvents[OrderPlaced], List(OrderPlaced(order.id, order.customer)))
+ *   assertEquals(recordedEvents[OrderPlaced], List(OrderPlaced(order.id, order.placedBy)))
  * }
  * ```
  *
@@ -32,7 +32,7 @@ case class EventRecorder(recorded: AtomicReference[List[AnyRef]]) extends Applic
 
   /**
    * The recorded events whose class is `E` or a subclass of it, oldest first. Type arguments are not compared, so
-   * `eventsOf[Changed[Customer]]` also returns a `Changed[Product]`.
+   * `eventsOf[Changed[Order]]` also returns a `Changed[Product]`.
    */
   def eventsOf[E: TypeInfo]: List[E] =
     recorded.get.collect { case event if TypeInfo[E].isInstance(event) => TypeInfo[E].runtimeClass.cast(event) }

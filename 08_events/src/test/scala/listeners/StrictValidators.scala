@@ -11,7 +11,7 @@ final class StrictValidators {
   val warehouse: Recorder[OrderEvent.Cancelled] = Recorder()
 
   @EventListener
-  def checkCustomer(event: OrderEvent.Cancelled): IO[Unit] = IO.raiseError(IllegalArgumentException("customer rejected"))
+  def checkContents(event: OrderEvent.Cancelled): IO[Unit] = IO.raiseError(IllegalArgumentException("contents rejected"))
 
   @EventListener
   def checkStock(event: OrderEvent.Cancelled): IO[Unit] = IO.raiseError(IllegalStateException("stock rejected"))

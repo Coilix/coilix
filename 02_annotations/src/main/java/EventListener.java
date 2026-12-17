@@ -22,7 +22,7 @@ import java.lang.annotation.*;
  * final class ConfirmationMailer(mail: MailSender) {
  *   {@literal @}EventListener(async = true)
  *   def onOrderPlaced(event: OrderPlaced): IO[Unit] =
- *     IO.blocking(mail.sendConfirmation(event.customer, event.orderId))
+ *     IO.blocking(mail.sendConfirmation(event.placedBy, event.orderId))
  * }</pre>
  */
 @Retention(RetentionPolicy.RUNTIME)
