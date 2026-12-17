@@ -1,0 +1,8 @@
+coilix:
+  elasticsearch:
+    install-on-start: true
+    clusters:
+      default:
+        uris: ["http://localhost:9200"]
+        prefix: northside
+        refresh: immediate

@@ -35,14 +35,14 @@ ThisBuild / developers           := List(
 
 ReleaseGroups.buildSettings(Seq(
   ReleaseGroups.core,
-  "data",
   "web",
   "processing",
   "logging",
   "kafka",
   "json",
   "keycloak",
-  "opentelemetry"
+  "opentelemetry",
+  "elasticsearch"
 ))
 
 lazy val forbiddenWarts: Seq[wartremover.Wart] = Seq(
@@ -168,6 +168,7 @@ lazy val coreModules: Seq[Project] =
     security,
     i18n,
     metrics,
+    entity,
     boot,
     testkit
   )
@@ -181,7 +182,12 @@ lazy val common = scalaModule("common", "01_common", "dev.coilix.common")
   .settings(coreGroup)
   .settings(
     description := "Shared types and extensions for Coilix, with the logger in IO that @Slf4s adds as logF",
-    libraryDependencies ++= Seq(Dependencies.catsEffect, Dependencies.slf4jApi, Dependencies.munitCatsEffect % Test)
+    libraryDependencies ++= Seq(
+      Dependencies.catsEffect,
+      Dependencies.slf4jApi,
+      Dependencies.munitCatsEffect   % Test,
+      Dependencies.catsEffectTestkit % Test
+    )
   )
 
 lazy val annotations = javaModule("annotations", "02_annotations", "dev[.]coilix[.]annotation")
@@ -273,12 +279,6 @@ lazy val cache = slf4sModule("cache", "10_cache", "dev.coilix.cache")
     libraryDependencies += Dependencies.caffeine,
     libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.catsEffectTestkit % Test)
   )
-
-lazy val data = slf4sModule("data", "20_data", "dev.coilix.data")
-  .dependsOn(context)
-  .settings(featureGroup("data"))
-  .settings(unpublished)
-  .settings(description := "Database support for Coilix")
 
 lazy val web = slf4sModule("web", "21_web", "dev.coilix.web")
   .dependsOn(concurrency, diagnostics, security, i18n, metrics, testkit % Test)
@@ -399,6 +399,36 @@ lazy val openTelemetry = slf4sModule("opentelemetry", "35_opentelemetry", "dev.c
     libraryDependencies ++= Dependencies.openTelemetrySdk :+ (Dependencies.munitCatsEffect % Test)
   )
 
+lazy val elasticsearch = slf4sModule("elasticsearch", "40_elasticsearch", "dev.coilix.elasticsearch")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(entity, json, cache, cluster, metrics, testkit % Test)
+  .settings(featureGroup("elasticsearch"))
+  .settings(
+    description                                               :=
+      "Elasticsearch for Coilix: repositories of entities with revisions, cursors, streams and bulk writes, mappings derived from types, sequences, time partitions and caches of entities",
+    libraryDependencies ++= Dependencies.elastic4s,
+    libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.catsEffectTestkit % Test),
+    libraryDependencies += Dependencies.elasticsearchContainer % Test,
+    libraryDependencies ++= Dependencies.openTelemetrySdkTesting.map(_ % Test),
+    Test / javaOptions += s"-Dcoilix.test.elasticsearch-image=${Dependencies.elasticsearchImage}",
+    Test / fork                                               := true,
+    Test / parallelExecution                                  := false
+  )
+
+lazy val elasticsearchTestkit = scalaModule("elasticsearch-testkit", "41_elasticsearch_testkit", "dev.coilix.elasticsearch.testkit")
+  .dependsOn(elasticsearch, testkit)
+  .settings(featureGroup("elasticsearch"))
+  .settings(
+    description                                    :=
+      "Test support for Coilix applications on Elasticsearch: one node in a container for the test JVM and indexes of its own for each test",
+    libraryDependencies += Dependencies.elasticsearchContainer,
+    libraryDependencies ++= Seq(Dependencies.munit % Provided, Dependencies.munitCatsEffect % Provided),
+    libraryDependencies += Dependencies.slf4jSimple % Test,
+    Test / javaOptions += s"-Dcoilix.test.elasticsearch-image=${Dependencies.elasticsearchImage}",
+    Test / fork                                    := true,
+    Test / parallelExecution                       := false
+  )
+
 lazy val webCirce = slf4sModule("web-circe", "32_web_circe", "dev.coilix.web.circe")
   .dependsOn(web, json, testkit % Test)
   .settings(featureGroup("web"))
@@ -439,6 +469,16 @@ lazy val metrics = slf4sModule("metrics", "13_metrics", "dev.coilix.metrics")
     libraryDependencies ++= Dependencies.openTelemetrySdkTesting.map(_ % Test)
   )
 
+lazy val entity = slf4sModule("entity", "14_entity", "dev.coilix.entity")
+  .settings(Compile / compile / wartremoverErrors ++= runtimeWarts)
+  .dependsOn(concurrency, testkit % Test)
+  .settings(coreGroup)
+  .settings(
+    description :=
+      "Entities of Coilix: typed identifiers, stored documents with revisions and access, queries as data, pages and cursors, changes, sequences and time partitions, independent of the store",
+    libraryDependencies ++= Seq(Dependencies.munitCatsEffect % Test, Dependencies.catsEffectTestkit % Test)
+  )
+
 lazy val boot = slf4sModule("boot", "15_boot", "dev.coilix.boot")
   .dependsOn(context, concurrency, applicationEvents, diagnostics)
   .settings(coreGroup)
@@ -472,6 +512,7 @@ lazy val demo = slf4sModule("demo", "90_demo", "dev.coilix.demo")
     processingKafka,
     json,
     graphql,
+    elasticsearch,
     webCirce,
     keycloak,
     keycloakAdmin,
@@ -520,11 +561,13 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     processingKafka,
     json,
     graphql,
+    elasticsearch,
     webCirce,
     keycloak,
     keycloakAdmin,
     openTelemetry,
-    testkit % Test
+    testkit              % Test,
+    elasticsearchTestkit % Test
   )
   .settings(unpublished)
   .settings(
@@ -556,6 +599,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (security / Compile / tastyFiles).value,
         (i18n / Compile / tastyFiles).value,
         (metrics / Compile / tastyFiles).value,
+        (entity / Compile / tastyFiles).value,
         (boot / Compile / tastyFiles).value,
         (testkit / Compile / tastyFiles).value,
         (web / Compile / tastyFiles).value,
@@ -565,6 +609,8 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
         (processingKafka / Compile / tastyFiles).value,
         (json / Compile / tastyFiles).value,
         (graphql / Compile / tastyFiles).value,
+        (elasticsearch / Compile / tastyFiles).value,
+        (elasticsearchTestkit / Compile / tastyFiles).value,
         (webCirce / Compile / tastyFiles).value,
         (keycloak / Compile / tastyFiles).value,
         (keycloakAdmin / Compile / tastyFiles).value,
@@ -573,6 +619,7 @@ lazy val docs = slf4sModule("docs", "99_docs", "com.example")
     ),
     Compile / doc / dependencyClasspath ++= (coilixCompilerPlugin / Compile / dependencyClasspath).value,
     Compile / doc / dependencyClasspath ++= (testkit / Compile / dependencyClasspath).value,
+    Compile / doc / dependencyClasspath ++= (elasticsearchTestkit / Compile / dependencyClasspath).value,
     Compile / doc / scalacOptions += javadocMapping(documentationLine(version.value)),
     apiSite                                := Def.uncached(
       ApiSite.assemble(
@@ -598,7 +645,7 @@ lazy val modules: Seq[ProjectReference] =
     security,
     i18n,
     metrics,
-    data,
+    entity,
     web,
     processingAnnotations,
     processing,
@@ -607,6 +654,8 @@ lazy val modules: Seq[ProjectReference] =
     processingKafka,
     json,
     graphql,
+    elasticsearch,
+    elasticsearchTestkit,
     webCirce,
     keycloak,
     keycloakAdmin,
@@ -626,7 +675,7 @@ lazy val root = (project in file("."))
       ModuleLayers.check(
         buildDependencies.value,
         coreModules.map(_.id),
-        Seq(data, web, processing, logging, json, keycloak).map(_.id)
+        Seq(web, processing, logging, json, keycloak).map(_.id)
       )
     ),
     Compile / compile := Def.uncached((Compile / compile).dependsOn(checkModuleLayers).value)
@@ -651,6 +700,8 @@ addCommandAlias(
     " ; cluster/runMain dev.coilix.common.i18n.MessageFilesGenerator 07_cluster/src/main/resources coilix/messages dev.coilix.cluster pl" +
     " ; events/runMain dev.coilix.common.i18n.MessageFilesGenerator 08_events/src/main/resources coilix/messages dev.coilix.events pl" +
     " ; security/runMain dev.coilix.common.i18n.MessageFilesGenerator 11_security/src/main/resources coilix/messages dev.coilix.security pl" +
+    " ; entity/runMain dev.coilix.common.i18n.MessageFilesGenerator 14_entity/src/main/resources coilix/messages dev.coilix.entity pl" +
+    " ; elasticsearch/runMain dev.coilix.common.i18n.MessageFilesGenerator 40_elasticsearch/src/main/resources coilix/messages dev.coilix.elasticsearch pl" +
     " ; boot/runMain dev.coilix.common.i18n.MessageFilesGenerator 15_boot/src/main/resources coilix/messages dev.coilix.boot pl" +
     " ; processing/runMain dev.coilix.common.i18n.MessageFilesGenerator 27_processing/src/main/resources coilix/messages dev.coilix.processing pl" +
     " ; web/runMain dev.coilix.common.i18n.MessageFilesGenerator 21_web/src/main/resources coilix/messages dev.coilix.web pl" +

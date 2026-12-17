@@ -36,7 +36,7 @@ The goal of the first release is a usable dependency injection container with co
 | COILIX-00024 | JSON on circe: `EncoderObject`, `DecoderObject` and `JsonObject` handles, declarative type shape, the HTTP bridge |
 | COILIX-00025 | GraphQL types on Sangria: `derives InputObject` and `derives OutputObject` handles |
 | COILIX-00047 | HTTP client |
-| COILIX-00049 | data layer: entities, repositories, Elasticsearch (not yet specified) |
+| COILIX-00049 | `entity` core module and `elasticsearch`: typed identifiers, repositories with revisions, mappings from types, sequences |
 | COILIX-00054 | GraphQL queries and mutations from annotated methods (not yet specified) |
 
 ## Known limitations
@@ -46,4 +46,4 @@ The goal of the first release is a usable dependency injection container with co
 
 ## 1.0
 
-Version 1.0 freezes the public API under [Semantic Versioning](docs/architecture/versioning.md). It requires the features above, at least one feature module (`web` or `data`), and feedback from real applications on the `0.x` releases.
+Version 1.0 freezes the public API under [Semantic Versioning](docs/architecture/versioning.md). It requires the features above, at least one feature module (such as `web` or `elasticsearch`), and feedback from real applications on the `0.x` releases.

@@ -220,6 +220,12 @@ final class WebEndpointsTest extends CatsEffectSuite with CoilixContextOps {
     }
   }
 
+  test("gives a request without an identifier a new request id of 22 characters") {
+    withClient(garage) { client =>
+      client.get("/garage/hours").map(hours => assertEquals(hours.header("x-request-id").map(_.length), Some(22)))
+    }
+  }
+
   test("answers a CORS preflight and marks responses only for allowed origins") {
     withClient(garage.withProperties("coilix.web.cors.allowed-origins" -> "https://fleet.example.com")) { client =>
       for {

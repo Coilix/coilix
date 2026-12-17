@@ -49,12 +49,13 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00043 | [Enumy zamiast tekstu o stałym zbiorze wartości](COILIX-00043_enums.md) | średni | zrobiony (ADR 0091): `@EnumOther`, otwarte enumy w `keycloak-admin`, enumy ustawień `web`, `kafka`, `keycloak` i `processing` |
 | COILIX-00044 | [Metryki na OpenTelemetry i zgłaszanie nieznanych wartości](COILIX-00044_metrics.md) | wysoki | zrobiony (ADR 0092): moduły `13_metrics` i `35_opentelemetry`, `/metrics` w `web`, metryki żądań i procesorów, ostrzeżenie i licznik nieznanych wartości otwartych enumów; metryki cache, Kafki i Keycloaka w COILIX-00057 |
 | COILIX-00047 | [Klient HTTP](COILIX-00047_http_client.md) | średni | do zrobienia |
-| COILIX-00049 | [Warstwa danych, Elasticsearch i dynamiczne zapytania](COILIX-00049_data_layer.md) | wysoki | do omówienia |
+| COILIX-00049 | [Encje i repozytorium na Elasticsearch](COILIX-00049_data_layer.md) | wysoki | w trakcie: zakres ustalony (grill 2026-12-08…11), kroki 1–5 zrobione (ADR 0102), zostaje `searchAll` |
 | COILIX-00050 | [Rejestry obiektów oznaczonych adnotacją](COILIX-00050_registries.md) | wysoki | zrobione (ADR 0095) |
 | COILIX-00055 | [Bezpieczeństwo niezależne od dostawcy tożsamości](COILIX-00055_provider_neutral_security.md) | najwyższy | zrobione (ADR 0098) |
 | COILIX-00057 | [Metryki cache, Kafki i Keycloaka](COILIX-00057_more_metrics.md) | wysoki | zrobione (ADR 0100, 0101) |
 | COILIX-00056 | [Decyzja o dostępie na typie użytkownika aplikacji](COILIX-00056_authorization_on_user_type.md) | najwyższy | zrobione (ADR 0099) |
 | COILIX-00054 | [Zapytania i mutacje GraphQL z adnotacji nad metodami](COILIX-00054_graphql_operations.md) | wysoki | do omówienia (grill), po COILIX-00025 |
+| COILIX-00058 | [Interpolacja zamiast sklejania tekstu przez `+`](COILIX-00058_string_interpolation.md) | niski | do zrobienia |
 
 Zależności między taskami:
 

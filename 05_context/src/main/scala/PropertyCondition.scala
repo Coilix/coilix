@@ -8,7 +8,7 @@ import dev.coilix.config.Environment
  * @param name
  *   the configuration key
  * @param havingValue
- *   the expected value, compared without letter case, or an empty text to accept any value except `false`
+ *   the expected value, compared without letter case, or an empty text to accept any value except `false`, also a section or a list
  * @param matchIfMissing
  *   whether the condition holds when the key is not set
  */
@@ -16,7 +16,11 @@ case class PropertyCondition(name: String, havingValue: String = "", matchIfMiss
     extends BeanCondition {
 
   override def matches(environment: Environment): Boolean =
-    environment.get[String](name).fold(matchIfMissing)(accepts)
+    environment.lookup[String](name) match {
+      case Right(Some(value)) => accepts(value)
+      case Right(None)        => matchIfMissing
+      case Left(_)            => havingValue.isEmpty
+    }
 
   override def description: String =
     if (havingValue.isEmpty) s"configuration '$name' is set and not false"

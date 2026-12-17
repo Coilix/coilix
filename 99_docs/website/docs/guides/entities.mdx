@@ -1,0 +1,159 @@
+---
+id: entities
+title: Entities and Elasticsearch
+description: Describe an entity once and get typed identifiers, a repository in IO with revisions, cursors and streams, Elasticsearch mappings derived from the type, sequences, time partitions and a cache.
+sidebar_position: 26
+---
+
+import CodeBlock from '@theme/CodeBlock';
+import EntitiesYaml from '!!raw-loader!@examples/resources/guides/entities/application.yaml';
+import OrderId from '!!raw-loader!@examples/scala/entities/OrderId.scala';
+import Order from '!!raw-loader!@examples/scala/entities/Order.scala';
+import OrderDesk from '!!raw-loader!@examples/scala/entities/OrderDesk.scala';
+import OrderNumbers from '!!raw-loader!@examples/scala/entities/OrderNumbers.scala';
+import OrderLog from '!!raw-loader!@examples/scala/entities/OrderLog.scala';
+import Regions from '!!raw-loader!@examples/scala/entities/Regions.scala';
+import Product from '!!raw-loader!@examples/scala/entities/Product.scala';
+import StockReading from '!!raw-loader!@examples/scala/entities/StockReading.scala';
+import StockHistory from '!!raw-loader!@examples/scala/entities/StockHistory.scala';
+import OrderDeskTest from '!!raw-loader!@examples/test/entities/OrderDeskTest.scala';
+
+This page shows how to keep the entities of an application in Elasticsearch. An entity is described once, in the code; Coilix derives its mapping, makes its identifiers and gives one repository in `IO` for all entity types.
+
+## Add the module
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-elasticsearch" % "<version>"
+```
+
+The module works with the latest Elasticsearch. Its beans exist only when the cluster `default` is configured, so an application starts without one. `coilix.modules.elasticsearch.enabled = false` turns the module off.
+
+## Configure the clusters
+
+<CodeBlock language="yaml" title="application.yaml">{EntitiesYaml}</CodeBlock>
+
+| Key under `coilix.elasticsearch.clusters.<name>` | Default | Meaning |
+|---|---|---|
+| `uris` | required | the nodes, asked in turn |
+| `prefix` | none | the beginning of the names of the indexes, so applications share a cluster |
+| `auth` | none | `api-key`, or `username` and `password` |
+| `refresh` | `none` | when a write is visible to searches: `none` (the next periodic refresh), `wait-for` or `immediate` |
+| `request-timeout` | `30s` | the longest wait for a response |
+| `concurrency.reads`, `concurrency.writes` | `64`, `16` | the requests sent at the same time; more wait for a free place |
+| `connections.max-total` | `100` | the pool of connections, at least the reads and writes together, checked at startup |
+| `bulk.max-documents`, `bulk.max-bytes`, `bulk.parallelism` | `1000`, `5242880`, `4` | the batches of bulk writes |
+| `retry.max-attempts`, `retry.initial-delay`, `retry.max-delay` | `5`, `100ms`, `5s` | how requests answered with `429` or `503` are sent again |
+| `modify-attempts` | `3` | how many times `modify` reads and writes a document that someone else changes |
+
+An entity type or a sequence uses the cluster `default` unless it overrides `cluster`. `ElasticsearchClients` gives the client of every cluster for requests that the repository does not cover.
+
+## Describe an entity
+
+The identifier is a value class that names its entity. The number in its companion is written into every identifier, so give each type its own and never use one again:
+
+<CodeBlock language="scala" title="OrderId.scala">{OrderId}</CodeBlock>
+
+The companion of the entity is its `EntityType`, found by `@Registered`:
+
+<CodeBlock language="scala" title="Order.scala">{Order}</CodeBlock>
+
+The mapping follows the types of the fields:
+
+| Field | Mapping |
+|---|---|
+| `String`, identifiers, enums without parameters | `keyword` |
+| `@Text` | `text` with a subfield `keyword`; `@Analyzer` chooses the analyzer |
+| numbers, `Boolean`, dates and times | `long`, `double`, `boolean`, `date`; `@DateFormat` sets the formats |
+| `@ValueType` | the type of its value |
+| a case class | an object |
+| a list of case classes | `nested`, or an object with `@Flattened` |
+| `Map` | `flattened` |
+
+`@NotIndexed` keeps a field that queries do not compare, `@IgnoreAbove` limits the length of an indexed keyword, and `@FieldMapping` adds settings of Elasticsearch as JSON. The mapping is strict: a field outside it is rejected instead of being guessed.
+
+## Indexes
+
+The documents of a type are behind the alias `<prefix>-<type>`, here `shop-order`. With `install-on-start: true` the application creates missing indexes and adds missing fields when it starts, which suits development and tests. Without it the application only checks them and does not start when something is missing, listing every problem at once. In production let one step of the deployment install them, such as a run of the application with `install-on-start`, before the replicas start.
+
+The installer only adds. A field whose type changed is an error that names the field, because it needs a reindex.
+
+## Read and write
+
+`EntityRepository` takes the type from the entity or the identifier, so results are typed without a repository for each entity:
+
+<CodeBlock language="scala" title="OrderDesk.scala">{OrderDesk}</CodeBlock>
+
+- `insert` fails with `AlreadyExists` when the identifier is taken.
+- `get` gives a `Stored[E]`: the entity and its `document`, with the times, authors, access and the revision of the read.
+- `update(stored)` writes only over the revision that was read, and fails with `ConcurrentModification` when someone changed the document in between.
+- `modify(id)(change)` reads, changes and writes, and starts again after such a conflict, so `change` may run more than once.
+- `delete(stored)` checks the revision too.
+
+Expected problems are `RepositoryError` values on the left of the result. A failure of the cluster fails the `IO`.
+
+## Search
+
+Queries are data, built from the `SearchField`s of the companion: `===`, `=!=`, `in`, `<`, `<=`, `>`, `>=`, `exists`, `startsWith`, `matches` and `matchesPhrase`, joined with `&&`, `||` and `!`. `Query.Nested` compares fields inside one element of a nested list, and `Query.Native` passes JSON of Elasticsearch as it is.
+
+- `Page.First(size, after)` goes through any number of documents: the `next` of a page is the cursor of the following one. Every order ends with the identifier, so no page loses or repeats a document with an equal value.
+- `Page.Offset(from, size)` is for pages with numbers and reaches 10 000 documents.
+
+## Streams and bulk writes
+
+`stream` reads every document of a query from one point in time, in batches, and releases it when the stream ends. `sink`, `insertAll` and `upsertAll` write in batches and give the result of each document:
+
+<CodeBlock language="scala" title="StockHistory.scala">{StockHistory}</CodeBlock>
+
+## Split documents by time
+
+`partitioning` keeps the documents of each day, week, month, quarter or year in an index of its own:
+
+<CodeBlock language="scala" title="StockReading.scala">{StockReading}</CodeBlock>
+
+The time comes from the identifier, so `get` goes straight to the right index and searches go through the alias of all of them. A partitioned type needs the default, time-ordered identifiers.
+
+## Cache documents
+
+A type with `cache` keeps the documents read with `get` and `getMany` in memory. Here the identifier is also made from a key, so the same product has the same identifier everywhere:
+
+<CodeBlock language="scala" title="Product.scala">{Product}</CodeBlock>
+
+A write removes the document from the caches of every replica before it returns, waiting for them at most `coilix.cluster.request-timeout`. A replica that does not answer is logged and keeps its document until `ttl`. Replicas are reached through the [cluster](replicas.mdx). `coilix.caches."entity:<type>"` replaces the size and the time from the code, as in `application.yaml` above.
+
+## Number documents
+
+A sequence gives growing numbers from a counter in Elasticsearch, one counter for the application (`Global`), each tenant (`PerTenant`, the default) or each organization (`PerOrganization`):
+
+<CodeBlock language="scala" title="OrderNumbers.scala">{OrderNumbers}</CodeBlock>
+
+Numbers are unique, but may have gaps, because the number of a failed write is not given again. With a `blockSize` above 1 a replica takes that many numbers at once, which is faster; replicas then give them out of order. `SystemSequences.reset` sets a counter, for example after a migration.
+
+## Authors, access and changes
+
+Optional beans of the application complete the documents:
+
+- `EntityActor` gives the user written as `createdBy` and `modifiedBy`,
+- `AccessHierarchy` gives the ancestors of the `owner` and `participants` of an entity, written as paths under `document.access`, so a query finds the documents of a whole branch,
+- `EntityChangeListener` hears every change after it was written. Its failure is logged and counted, and does not undo the change.
+
+<CodeBlock language="scala" title="Regions.scala">{Regions}</CodeBlock>
+
+<CodeBlock language="scala" title="OrderLog.scala">{OrderLog}</CodeBlock>
+
+`documentFields = false` in the entity type leaves the times, authors and access out.
+
+## Metrics
+
+Once the [metrics](metrics.mdx) are served or sent, the clusters report `coilix_elasticsearch_requests_total`, `coilix_elasticsearch_request_duration_seconds`, `coilix_elasticsearch_bulk_items_total`, `coilix_elasticsearch_retries_total`, `coilix_elasticsearch_permit_wait_seconds` and `coilix_elasticsearch_permits_in_use`, sequences report `coilix_sequence_values_total` and `coilix_sequence_block_refills_total`, and failed listeners `coilix_entity_change_listener_failures_total`.
+
+## Test
+
+`coilix-elasticsearch-testkit` runs tests on a real Elasticsearch in a container, so it needs Docker:
+
+```scala
+libraryDependencies += "dev.coilix" %% "coilix-elasticsearch-testkit" % "<version>" % Test
+```
+
+<CodeBlock language="scala" title="OrderDeskTest.scala">{OrderDeskTest}</CodeBlock>
+
+The container starts once for the test JVM, and each `elasticsearchTest` gets a context with empty indexes of its own. A write is visible to searches when it returns. `entityTypes` limits the indexes to the types that the suite uses, so it runs faster. The system property `coilix.test.elasticsearch-image` chooses another image.

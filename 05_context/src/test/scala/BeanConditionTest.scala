@@ -27,6 +27,12 @@ final class BeanConditionTest extends FunSuite {
     assertEquals(condition.description, "configuration 'feature.on' is set and not false")
   }
 
+  test("a property condition without an expected value holds for a section or a list") {
+    assert(PropertyCondition("store.clusters.default").matches(environment("store.clusters.default { uris = [\"a\"] }")))
+    assert(PropertyCondition("store.uris").matches(environment("store.uris = [\"a\", \"b\"]")))
+    assert(!PropertyCondition("store.uris", "a").matches(environment("store.uris = [\"a\"]")))
+  }
+
   test("a property condition with an expected value ignores letter case") {
     val condition = PropertyCondition("mode", "Fast")
     assert(condition.matches(environment("mode = fast")))

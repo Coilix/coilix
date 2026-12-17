@@ -57,7 +57,7 @@ object App extends CoilixIOApp
 | `coilix-boot` | application startup |
 | `coilix-testkit` | Coilix contexts in munit tests (test dependency) |
 
-`data`, `web` and `security` are planned as optional modules.
+Optional modules add HTTP endpoints, background processors, Kafka, JSON and GraphQL, Keycloak, OpenTelemetry, logging, and entities in Elasticsearch (`coilix-elasticsearch`).
 
 ## Installation
 

@@ -8,6 +8,7 @@ Each release group of Coilix has its own directory and its own versions:
 | `processing/` | `coilix-processing-annotations`, `coilix-processing` | `processing-vX.Y.Z` |
 | `logging/` | `coilix-logging` | `logging-vX.Y.Z` |
 | `web/` | `coilix-web` | `web-vX.Y.Z` |
+| `elasticsearch/` | `coilix-elasticsearch`, `coilix-elasticsearch-testkit` | `elasticsearch-vX.Y.Z` |
 | `<module>/`, e.g. `web/` | one feature module | `<module>-vX.Y.Z` |
 
 The released changes are listed at [docs.coilix.dev/changelog](https://docs.coilix.dev/changelog) and in the GitHub releases.

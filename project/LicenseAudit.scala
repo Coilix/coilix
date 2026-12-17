@@ -16,7 +16,8 @@ object LicenseAudit {
 
   private val chosenLicenses: Map[String, String] = Map(
     "org.reflections:reflections" -> "Apache-2.0 (dual-licensed with WTFPL)",
-    "org.javassist:javassist"     -> "Apache-2.0 (tri-licensed with MPL-1.1 and LGPL-2.1)"
+    "org.javassist:javassist"     -> "Apache-2.0 (tri-licensed with MPL-1.1 and LGPL-2.1)",
+    "net.java.dev.jna:jna"        -> "Apache-2.0 (dual-licensed with LGPL-2.1)"
   )
 
   private val auditedConfigurations: Set[String] = Set("compile", "runtime")

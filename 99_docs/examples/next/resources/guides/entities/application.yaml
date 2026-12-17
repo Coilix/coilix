@@ -1,0 +1,16 @@
+coilix:
+  elasticsearch:
+    install-on-start: true
+    clusters:
+      default:
+        uris: ["http://es-1:9200", "http://es-2:9200"]
+        prefix: shop
+        auth:
+          username: shop
+          password: change-me
+        concurrency:
+          reads: 64
+          writes: 16
+  caches:
+    "entity:product":
+      max-size: 50000

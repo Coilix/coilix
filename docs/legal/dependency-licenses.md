@@ -50,6 +50,13 @@
 | `com.github.luben:zstd-jni` (przez kafka-clients) | 1.5.6-4 | BSD-2-Clause | `kafka` | tak |
 | `org.lz4:lz4-java` (przez kafka-clients) | 1.8.0 | Apache-2.0 | `kafka` | tak |
 | `org.xerial.snappy:snappy-java` (przez kafka-clients) | 1.1.10.5 | Apache-2.0 | `kafka` | tak |
+| `nl.gn0s1s:elastic4s-client-http4s_3`, `elastic4s-json-circe_3` i pozostałe moduły elastic4s | 9.5.2 | Apache-2.0 | `elasticsearch` | tak |
+| `tools.jackson.core:jackson-databind`, `jackson-core`, `jackson-module-scala_3`, `com.fasterxml.jackson.core:jackson-annotations` (przez elastic4s) | 3.3.0, 2.23 | Apache-2.0 | `elasticsearch` | tak |
+| `org.testcontainers:testcontainers-elasticsearch`, `testcontainers` | 2.0.5 | MIT | `elasticsearch-testkit` | tak |
+| `com.github.docker-java:docker-java-api`, `docker-java-transport`, `docker-java-transport-zerodep` (przez testcontainers) | 3.7.1 | Apache-2.0 | `elasticsearch-testkit` | tak |
+| `net.java.dev.jna:jna` (przez testcontainers) | 5.18.1 | LGPL-2.1 **lub** Apache-2.0 (do wyboru) | `elasticsearch-testkit` | tak, korzystamy z Apache-2.0 |
+| `org.apache.commons:commons-compress`, `commons-lang3`, `commons-codec`, `commons-io`, `org.jetbrains:annotations` (przez testcontainers) | 1.28.0, 3.18.0, 1.19.0, 2.20.0, 17.0.0 | Apache-2.0 | `elasticsearch-testkit` | tak |
+| `org.rnorth.duct-tape:duct-tape` (przez testcontainers) | 1.0.8 | MIT | `elasticsearch-testkit` | tak |
 
 `sbt dependencyLicenseInfo` pokazuje tylko pierwszą licencję z POM-a (dla javassist MPL 1.1, dla reflections WTFPL). Pełne listy z POM-ów potwierdzają, że obie biblioteki dają też Apache-2.0.
 

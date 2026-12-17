@@ -10,7 +10,7 @@
   | Grupa | Moduły | Tag |
   |---|---|---|
   | `core` | `common`, `annotations`, `compiler-plugin`, `config`, `context`, `concurrency`, `cluster`, `events`, `boot`, `testkit` | `core-vX.Y.Z` |
-  | moduł funkcji, np. `web` | jeden moduł funkcji (`data`, `web`, `security`) | `web-vX.Y.Z` |
+  | moduł funkcji, np. `web` | jeden moduł funkcji z jego integracjami i testkitem (`web`, `kafka`, `elasticsearch`) | `web-vX.Y.Z` |
 
   Moduły rdzenia mają zawsze tę samą wersję i wychodzą razem, nawet jeśli któryś się nie zmienił, więc użytkownik nie sprawdza, które wersje rdzenia do siebie pasują. Moduł funkcji wychodzi niezależnie od rdzenia i od innych modułów funkcji.
 - **Przynależność do grupy jest tylko w `build.sbt`:** moduł rdzenia dostaje `.settings(coreGroup)`, a moduł funkcji `.settings(featureGroup("<id>"))`. Lista grup jest w `ReleaseGroups.buildSettings(...)` w `build.sbt`, a logika w `project/ReleaseGroups.scala`. `sbt "show releaseGroup"` pokazuje grupę każdego modułu. Moduły niepublikowane bez grupy (`demo`, `docs`) i root mają wersję grupy `core`.
