@@ -57,4 +57,20 @@ object EntityMessages extends MessageCatalog("coilix.entity") {
   /** The message of [[dev.coilix.entity.RepositoryError.InvalidCursor]]. */
   val invalidCursor: MessageTemplate[RepositoryError.InvalidCursor] =
     MessageTemplate[RepositoryError.InvalidCursor]("The cursor %s is not a cursor of %s")(_.cursor, _.entity)
+
+  /** The message of [[dev.coilix.entity.RepositoryError.NoEntityTypes]]. */
+  val noEntityTypes: MessageTemplate[RepositoryError.NoEntityTypes] =
+    MessageTemplate[RepositoryError.NoEntityTypes]("A search of several entity types names no type")()
+
+  /** The message of [[dev.coilix.entity.RepositoryError.ClustersDiffer]]. */
+  val clustersDiffer: MessageTemplate[RepositoryError.ClustersDiffer] =
+    MessageTemplate[RepositoryError.ClustersDiffer](
+      "Entity types %s are in different clusters %s, so one search cannot read them together"
+    )(_.entities.mkString(", "), _.clusters.mkString(", "))
+
+  /** The message of [[dev.coilix.entity.RepositoryError.FieldNotShared]]. */
+  val fieldNotShared: MessageTemplate[RepositoryError.FieldNotShared] =
+    MessageTemplate[RepositoryError.FieldNotShared](
+      "Entity types %s lack the field %s or map it differently, so one search cannot use it for all of them"
+    )(_.entities.mkString(", "), _.field)
 }

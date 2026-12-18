@@ -35,7 +35,7 @@ Aplikacja opisuje encję raz, w kodzie, a framework daje typowane id, repozytori
 
 - Jedno globalne repozytorium dla zarejestrowanych typów encji, kierujące żądania do klastra encji.
 - Bez repozytorium per typ: `EntityRepository` bierze typ encji z argumentu. Encja implementuje `Entity` z `type Self`, a id implementuje `EntityId` z `type Target` i `entityType`, więc wyniki są typowane typami zależnymi (`get(id): IO[Option[Stored[id.Target]]]`, `insert(entity): Change[entity.Self]`). Operacje na kolekcjach i na `Stored[E]` są generyczne po `E <: Entity.Of[E]`, a wyszukiwanie podaje `EntityType` wprost (`search(Order, Search(...))`).
-- Wyszukiwanie przez wiele typów naraz (krok 6): `searchAll(search, types)` po polach wspólnych dokumentów (`document.*`, `access.*`, `id`) i po tekście, z wynikami mieszanymi, z których każdy zna swój typ encji (rozpoznany po indeksie albo po kodzie typu w id). Typy z różnych klastrów są do ustalenia przy tym kroku.
+- Wyszukiwanie przez wiele typów naraz (krok 6, ustalone 2026-12-18): `searchAll[T <: Entity](types: List[EntityType[? <: T, ?]], search)` z typami podanymi jawnie w wywołaniu, bez brania ich z rejestru. `T` to wspólny trait encji z polami `SearchField` w obiekcie towarzyszącym, więc wynik to `PageResult[T]`, a każdy element zna swój typ przez `entity.entityType` (rozpoznany po indeksie trafienia). Zapytanie i sortowanie mogą użyć każdego pola, które wszystkie typy mapują tak samo (pola traitu, `document.*`); pole, którego brakuje albo które ma inne mapowanie, to `FieldNotShared` przed wysłaniem. Pusta lista to `NoEntityTypes`, typy z różnych klastrów to `ClustersDiffer`.
 - `insert` z `op_type=create` → `AlreadyExists`; `update(stored)` zawsze z `if_seq_no`/`if_primary_term` → `ConcurrentModification(id, expected)` w `EitherT`, bez ponawiania; `modify(id)(E => E)` i `modifyStored` czytają, zmieniają i zapisują z N ponowieniami z configu, ponowienie czyta z pominięciem cache.
 - Każdy zapis zwraca `Change[E](kind: Created | Updated | Deleted, before, after)`; beany `EntityChangeListener` są wołane po udanym zapisie, ich błąd jest logowany i liczony, nie cofa zapisu.
 - Zapytania jako dane: tekstowy DSL, ścieżki `SearchField` deklarowane w companionie (z polami dokumentu), `NativeQuery` jako wyjście. W tej wersji zapytania idą jako system.
@@ -101,6 +101,7 @@ Aplikacja opisuje encję raz, w kodzie, a framework daje typowane id, repozytori
 6. Zapis czyści cache encji na wszystkich replikach.
 7. 429 z ES jest ponawiany, a metryki pokazują żądania, ponowienia i przegrody.
 8. Demo kompiluje się z encjami i startuje bez ES; testy demo przechodzą bez Dockera.
+9. `searchAll` czyta dokumenty kilku typów jedną stroną z kursorami, każdy jako jego własny typ, i odrzuca pole, którego któryś typ nie ma albo mapuje inaczej.
 
 ## Poza zakresem
 

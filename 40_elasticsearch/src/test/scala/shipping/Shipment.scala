@@ -21,7 +21,7 @@ case class ShipmentId(value: String) extends AnyVal with EntityId {
 
 object ShipmentId extends IdType[ShipmentId](TypeCode(40))
 
-case class Shipment(id: ShipmentId, depot: String, parcels: Int) extends Entity derives JsonObject {
+case class Shipment(id: ShipmentId, depot: String, parcels: Int) extends Routed derives JsonObject {
   override type Self = Shipment
 
   override type Id = ShipmentId

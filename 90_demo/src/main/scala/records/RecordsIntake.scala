@@ -36,5 +36,6 @@ case class RecordsIntake(registry: VehicleRegistry, records: VehicleRecords, ord
       _      <- orders.complete(order.id)
       _      <- EitherT.liftF(faults.record(vehicle.vin, "engine", Stream("P0301", "P0420")).compile.drain)
       codes  <- EitherT.liftF(faults.of(vehicle.vin).compile.toList)
-    } yield s"${record.model} ${record.vin.value}: order ${order.number}, ${codes.size} faults on record"
+      kept   <- records.history(vehicle.vin)
+    } yield s"${record.model} ${record.vin.value}: order ${order.number}, ${codes.size} faults, ${kept.size} entries on record"
 }

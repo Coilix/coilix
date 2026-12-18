@@ -10,16 +10,21 @@ import dev.coilix.demo.records.ServiceOrderNumbers
 import dev.coilix.demo.records.ServiceOrderStatus
 import dev.coilix.demo.records.ServiceOrders
 import dev.coilix.demo.records.VehicleRecord
+import dev.coilix.demo.records.VehicleRecords
 import dev.coilix.demo.records.WorkshopTree
 import dev.coilix.elasticsearch.EntityIndex
 import dev.coilix.elasticsearch.Mappings
+import dev.coilix.elasticsearch.SharedFields
 import dev.coilix.entity.Access
 import dev.coilix.entity.AccessNode
 import dev.coilix.entity.Entities
 import dev.coilix.entity.EntityRepository
 import dev.coilix.entity.Query
 import dev.coilix.entity.RegisteredSequences
+import dev.coilix.entity.RepositoryError
 import dev.coilix.entity.SequenceScope
+import dev.coilix.entity.Sort
+import dev.coilix.entity.SortOrder
 import dev.coilix.testkit.CoilixIOSuite
 import dev.coilix.testkit.CoilixIOTestSetup.*
 import dev.coilix.testkit.CoilixTestSetup
@@ -54,6 +59,17 @@ final class RecordsTest extends CatsEffectSuite with CoilixIOSuite {
     val fields = List("service-order.complaint", "service-order.lines", "service-order.vehicle", "vehicle.vin")
     assertEquals(fields.flatMap(kinds.get), List("text", "nested", "keyword", "keyword"))
     assertEquals(kinds.get("fault-reading.readAt"), Some("date"))
+  }
+
+  test("searches the orders and the faults of a vehicle together by the field they share, but not by a field of orders") {
+    val history = VehicleRecords.historyOf(TestWorkshop.golfVin)
+    val byTime  = history.copy(sort = List(Sort("readAt", SortOrder.Ascending)))
+    assertEquals(VehicleRecords.entryTypes.map(_.name), List("service-order", "fault-reading"))
+    assertEquals(
+      (SharedFields.unshared(VehicleRecords.entryTypes, history), SharedFields.unshared(VehicleRecords.entryTypes, byTime)),
+      (None, Some(RepositoryError.FieldNotShared("readAt", List("service-order"))))
+    )
+    assertEquals(SharedFields.pathsOf(history), List("vehicle", "document.id"))
   }
 
   test("gives a vehicle the same record on every replica and puts a fault into the index of its month") {

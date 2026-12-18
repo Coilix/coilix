@@ -1,5 +1,6 @@
 package dev.coilix.elasticsearch
 
+import cats.data.EitherT
 import cats.effect.IO
 import dev.coilix.common.EitherIO
 import dev.coilix.entity.AccessHierarchy
@@ -54,6 +55,17 @@ case class ElasticsearchEntityRepository(
 
   override def search[E <: Entity](entityType: EntityType[E, ?], search: Search): EitherIO[RepositoryError, PageResult[E]] =
     of(entityType).search(search)
+
+  override def searchAll[T <: Entity](
+    entityTypes: List[EntityType[? <: T, ?]],
+    search:      Search
+  ): EitherIO[RepositoryError, PageResult[T]] =
+    entityTypes.map(_.cluster).distinct match {
+      case Nil            => EitherT.leftT[IO, PageResult[T]](RepositoryError.NoEntityTypes())
+      case cluster :: Nil => SearchAcrossTypes(entityTypes, contextOf(cluster)).search(search)
+      case clusters       =>
+        EitherT.leftT[IO, PageResult[T]](RepositoryError.ClustersDiffer(entityTypes.map(_.name), clusters))
+    }
 
   override def count(entityType: EntityType[?, ?], query: Query): IO[Long] =
     of(entityType).count(query)

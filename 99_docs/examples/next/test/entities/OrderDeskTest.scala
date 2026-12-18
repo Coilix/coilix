@@ -11,7 +11,7 @@ final class OrderDeskTest extends ElasticsearchSuite {
 
   private given CoilixTestSetup = CoilixTestSetup.forPackages("com.example.entities")
 
-  override def entityTypes: List[EntityType[?, ?]] = List(Order, StockReading)
+  override def entityTypes: List[EntityType[?, ?]] = List(Order, Product, StockReading)
 
   elasticsearchTest("numbers the orders of each shop and finds the open ones that a user placed, the latest first") {
     val desk = bean[OrderDesk]
@@ -46,5 +46,20 @@ final class OrderDeskTest extends ElasticsearchSuite {
       loaded <- history.load("lamp", fs2.Stream(7, 3, 9))
       lowest <- history.lowest("lamp")
     } yield assertEquals((loaded, lowest), (3L, Some(3)))
+  }
+
+  elasticsearchTest("finds a product and its readings together by the sku they share") {
+    for {
+      _     <- bean[EntityRepository].insert(Product.of("lamp", "Desk lamp")).value
+      _     <- bean[StockHistory].load("lamp", fs2.Stream(7, 3))
+      _     <- bean[StockHistory].load("chair", fs2.Stream(1))
+      found <- bean[SkuLookup].everythingAbout("lamp").value
+    } yield assertEquals(
+      found.map(_.map {
+        case product: Product => product.name
+        case other => other.entityType.name
+      }.sorted),
+      Right(List("Desk lamp", "stock-reading", "stock-reading"))
+    )
   }
 }

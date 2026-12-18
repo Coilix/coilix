@@ -4,7 +4,6 @@ package records
 import dev.coilix.annotation.Registered
 import dev.coilix.elasticsearch.ElasticsearchDocument
 import dev.coilix.entity.DateFormat
-import dev.coilix.entity.Entity
 import dev.coilix.entity.EntityDocument
 import dev.coilix.entity.EntityType
 import dev.coilix.entity.Partitioning
@@ -23,7 +22,7 @@ case class FaultRecord(
   module:                                     String,
   code:                                       String,
   @DateFormat(DateFormat.EpochMillis) readAt: Long
-) extends Entity derives JsonObject {
+) extends VehicleEntry derives JsonObject {
   override type Self = FaultRecord
 
   override type Id = FaultRecordId
