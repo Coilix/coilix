@@ -72,10 +72,14 @@ final class RecordsTest extends CatsEffectSuite with CoilixIOSuite {
     assertEquals(SharedFields.pathsOf(history), List("vehicle", "document.id"))
   }
 
-  test("gives a vehicle the same record on every replica and puts a fault into the index of its month") {
-    val index = EntityIndex(FaultRecord, "northside-fault-reading")
-    FaultRecordId.newId.map { id =>
-      assertEquals(VehicleRecord.idOf(TestWorkshop.golfVin), VehicleRecord.idOf(TestWorkshop.golfVin))
+  test(
+    "gives a vehicle the same record on every replica and puts a fault into the index of its month and the bucket of the record"
+  ) {
+    val index  = EntityIndex(FaultRecord, "northside-fault-reading")
+    val record = VehicleRecord.idOf(TestWorkshop.golfVin)
+    FaultRecordId.newIdRoutedBy(record).map { id =>
+      assertEquals(id.bucket, record.bucket)
+      assertEquals(VehicleRecord.idOf(TestWorkshop.golfVin), record)
       assertNotEquals(VehicleRecord.idOf(TestWorkshop.golfVin), VehicleRecord.idOf(TestWorkshop.octaviaVin))
       assertEquals(Some(index.indexOf(id)), id.createdAt.map(index.indexAt))
       assert(index.indexOf(id).matches("northside-fault-reading-\\d{4}-\\d{2}"), index.indexOf(id))

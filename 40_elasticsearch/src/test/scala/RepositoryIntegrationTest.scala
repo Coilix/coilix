@@ -19,7 +19,7 @@ final class RepositoryIntegrationTest extends CatsEffectSuite {
 
   override def munitIOTimeout: scala.concurrent.duration.Duration = 3.minutes
 
-  private def depot(key: String): Depot = Depot(DepotId.ofKey(key), key)
+  private def depot(key: String): Depot = Depot(DepotId.named(key), key)
 
   private def failed[A](result: Either[RepositoryError, A]): RepositoryError =
     result.left.getOrElse(fail(s"Expected an error, got $result"))
@@ -31,7 +31,7 @@ final class RepositoryIntegrationTest extends CatsEffectSuite {
         inserted <- run.repository.insert(gdansk).value
         read     <- run.repository.get(gdansk.id)
         again    <- run.repository.insert(gdansk).value
-        missing  <- run.repository.get(DepotId.ofKey("nowhere"))
+        missing  <- run.repository.get(DepotId.named("nowhere"))
       } yield {
         val stored = read.getOrElse(fail("The inserted document is missing"))
         assertEquals(stored.entity, gdansk)

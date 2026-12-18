@@ -1,5 +1,7 @@
 package dev.coilix.processing
 
+import dev.coilix.common.id.Bucket
+import dev.coilix.common.id.IdCodec
 import dev.coilix.config.ConfigurationException
 import munit.FunSuite
 
@@ -24,6 +26,13 @@ final class ShardingTest extends FunSuite {
     assertEquals(ShardKeys.slotOf("WVWZZZ1JZXW000001", 256), slot)
     assert(slot >= 0 && slot < 256)
     assertEquals(List(6, 12).map(count => ShardKeys.shardOf(slot, count)), List(slot % 6, slot % 12))
+  }
+
+  test("puts an identifier into the slot of its bucket, and other keys into the slot of their text") {
+    val id    = JobId(IdCodec.timeOrdered(JobId.typeCode, Bucket(300), 1_000L, Array.fill[Byte](13)(1)))
+    assertEquals(ShardKeys.slotOf(id, 256), 300    % 256)
+    assertEquals(ShardKeys.slotOfKey(id, 256), 300 % 256)
+    assertEquals(ShardKeys.slotOfKey("WVWZZZ1JZXW000001", 256), ShardKeys.slotOf("WVWZZZ1JZXW000001", 256))
   }
 
   test("spreads keys over all slots") {

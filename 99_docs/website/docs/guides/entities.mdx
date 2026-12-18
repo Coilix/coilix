@@ -8,6 +8,7 @@ sidebar_position: 26
 import CodeBlock from '@theme/CodeBlock';
 import EntitiesYaml from '!!raw-loader!@examples/resources/guides/entities/application.yaml';
 import OrderId from '!!raw-loader!@examples/scala/entities/OrderId.scala';
+import ProductId from '!!raw-loader!@examples/scala/entities/ProductId.scala';
 import Order from '!!raw-loader!@examples/scala/entities/Order.scala';
 import OrderDesk from '!!raw-loader!@examples/scala/entities/OrderDesk.scala';
 import OrderNumbers from '!!raw-loader!@examples/scala/entities/OrderNumbers.scala';
@@ -54,6 +55,12 @@ An entity type or a sequence uses the cluster `default` unless it overrides `clu
 The identifier is a value class that names its entity. The number in its companion is written into every identifier, so give each type its own and never use one again:
 
 <CodeBlock language="scala" title="OrderId.scala">{OrderId}</CodeBlock>
+
+The base of the companion says how the identifiers are made. `TimeOrderedIdType` gives `newId`: identifiers from the time and random bits, which sort in the order they were made and are needed for partitions by time. `DeterministicIdType` gives `ofKey`: the same key always gives the same identifier, on every replica. Its keys are case classes that extend `Key` of the companion. A type may have several, such as one for roots and one for children, and a key of another type does not compile. Each base has only its own generators, so `ProductId.newId` does not compile:
+
+<CodeBlock language="scala" title="ProductId.scala">{ProductId}</CodeBlock>
+
+Every identifier carries a bucket: a random one, or the bucket of the hash of its key. Identifiers that belong together can share it. `newIdRoutedBy(id)` makes a time-ordered identifier in the bucket of another identifier, of any type, and a key that overrides `routedBy`, such as `Some(Bucket.of(parent))`, puts its identifier into the bucket of its parent. `StockHistory` below makes the readings of a product in the bucket of the product. A Kafka producer of Coilix puts a record whose key is an identifier into the partition of its bucket, and a processor keeps its state in the slot of that bucket, so the product and its readings meet in the same partition and shard. Elasticsearch does not route documents by the bucket.
 
 The companion of the entity is its `EntityType`, found by `@Registered`:
 

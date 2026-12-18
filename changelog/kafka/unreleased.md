@@ -1,5 +1,6 @@
 ### Added
 
+- `IdPartitioner`, the partitioner of every producer of a Kafka client, puts a record whose key is the text of a Coilix identifier into the partition of its bucket, `bucket % partitions`, so identifiers that share a bucket share a partition; other keys keep the partition of the Kafka client. `partitioner.class` in the producer `properties` replaces it (COILIX-00060).
 - Metrics of the Kafka clients, read from the metrics the producers and consumers measure while they are open: `coilix_kafka_consumer_lag{client,group,topic,partition}`, `coilix_kafka_consumer_records_total{client,group,topic}`, `coilix_kafka_producer_records_total`, `coilix_kafka_producer_errors_total` and `coilix_kafka_producer_retries_total{client,topic}`, and `coilix_kafka_request_latency_seconds{client,kind}`. The `kafkaMetricsRegistry` bean keeps the metrics of the open clients through a `KafkaMetricsReporter` added to `metric.reporters`, and the `kafkaMetrics` bean observes them; `coilix-kafka` depends on `coilix-metrics` (COILIX-00057).
 - A paused shard of a `KafkaProcessor` stops fetching the records of its partitions until it is resumed (COILIX-00026).
 - `TopicCodec.proto` writes a protobuf message with its `ProtoCodec` (COILIX-00038).

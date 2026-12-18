@@ -29,5 +29,5 @@ case class InMemoryShardStates[K, S](slots: Ref[IO, Map[Int, Map[K, StoredState[
     slots.update(all => all.updated(slot, change(all.getOrElse(slot, Map.empty))))
   }
 
-  private def slotOf(key: K): Int = ShardKeys.slotOf(key.toString, shardSlots.slotCount)
+  private def slotOf(key: K): Int = ShardKeys.slotOfKey(key, shardSlots.slotCount)
 }

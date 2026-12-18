@@ -17,7 +17,7 @@ import dev.coilix.common.registry.RegisteredObject
  *   override def entityType: EntityType[Order, OrderId] = Order
  * }
  *
- * object OrderId extends IdType[OrderId](TypeCode(12))
+ * object OrderId extends TimeOrderedIdType[OrderId](TypeCode(12))
  *
  * case class Order(id: OrderId, workshop: WorkshopId, lines: List[OrderLine]) extends Entity derives JsonObject {
  *   override type Self = Order
@@ -60,8 +60,8 @@ abstract class EntityType[E <: Entity, I <: EntityId.Of[E]](val idType: IdType[I
   /** How the entity is written as a document, derived by a store module from the type of the entity. */
   def document: EntityDocument[E]
 
-  /** How the identifiers of the type are made; partitioning by time needs time-ordered identifiers. */
-  def idKind: IdKind = IdKind.TimeOrdered
+  /** How the identifiers of the type are made, set by the companion of the identifier; partitioning by time needs time-ordered identifiers. */
+  final def idKind: IdKind = idType.kind
 
   /** Whether documents keep the times, authors and access of [[dev.coilix.entity.DocumentInfo]]. */
   def documentFields: Boolean = true

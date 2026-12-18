@@ -34,6 +34,12 @@ object Bucket {
   def of(high: Byte, low: Byte): Bucket =
     Bucket((((high & 0xff) << 8) | (low & 0xff)) % Count)
 
+  /**
+   * The bucket of the identifier `id`, so another identifier can share it; an identifier without a bucket, such as one not
+   * made by Coilix, gives the bucket of its text.
+   */
+  def of(id: Identifier): Bucket = id.bucket.getOrElse(ofKey(id.value))
+
   /** The bucket of a key, the same for equal keys in every process. */
   def ofKey[K](key: K)(using canonical: CanonicalKey[K]): Bucket = {
     val hash = Hashing.sha256(canonical.bytes(key))

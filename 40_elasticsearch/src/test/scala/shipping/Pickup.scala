@@ -2,7 +2,7 @@ package dev.coilix.elasticsearch
 package shipping
 
 import dev.coilix.annotation.ValueType
-import dev.coilix.common.id.IdType
+import dev.coilix.common.id.TimeOrderedIdType
 import dev.coilix.common.id.TypeCode
 import dev.coilix.entity.EntityDocument
 import dev.coilix.entity.EntityId
@@ -17,7 +17,7 @@ case class PickupId(value: String) extends AnyVal with EntityId {
   override def entityType: EntityType[Pickup, PickupId] = Pickup
 }
 
-object PickupId extends IdType[PickupId](TypeCode(43))
+object PickupId extends TimeOrderedIdType[PickupId](TypeCode(43))
 
 case class Pickup(id: PickupId, depot: String, parcels: String, @Text note: String) extends Routed derives JsonObject {
   override type Self = Pickup

@@ -20,7 +20,7 @@ import scala.concurrent.duration.DurationInt
 final class DocumentCacheTest extends CatsEffectSuite {
 
   private def stored(name: String, trucks: Int): Stored[Carrier] =
-    Stored(Carrier(CarrierId.ofKey(name), name, trucks), DocumentInfo.empty)
+    Stored(Carrier(CarrierId.named(name), name, trucks), DocumentInfo.empty)
 
   private val north = stored("north", 1)
 
@@ -61,12 +61,12 @@ final class DocumentCacheTest extends CatsEffectSuite {
         asked <- Ref.of[IO, List[List[String]]](Nil)
         read   = (ids: List[EntityId]) => asked.update(_ :+ ids.map(_.value)).as(List(south))
         _     <- cache.get(north.entity.id)(IO.pure(Some(north)))
-        both  <- cache.getMany(List(south.entity.id, north.entity.id, CarrierId.ofKey("nowhere")))(read)
+        both  <- cache.getMany(List(south.entity.id, north.entity.id, CarrierId.named("nowhere")))(read)
         again <- cache.getMany(List(north.entity.id, south.entity.id))(read)
         read  <- asked.get
       } yield {
         assertEquals((both, again), (List(south, north), List(north, south)))
-        assertEquals(read, List(List(south.entity.id.value, CarrierId.ofKey("nowhere").value)))
+        assertEquals(read, List(List(south.entity.id.value, CarrierId.named("nowhere").value)))
       }
     }
   }

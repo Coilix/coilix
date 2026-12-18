@@ -26,7 +26,7 @@ case class ServiceOrders(entities: EntityRepository, sequences: Sequences, prope
   /** Opens an order with the next number of the workshop. */
   def open(vehicle: VehicleRecordId, complaint: String, fleet: Option[String] = None): EitherIO[RepositoryError, ServiceOrder] =
     for {
-      id     <- EitherT.liftF(ServiceOrderId.newId)
+      id     <- EitherT.liftF(ServiceOrderId.newIdRoutedBy(vehicle))
       number <- EitherT.liftF(sequences.next(ServiceOrderNumbers))
       order   =
         ServiceOrder(id, number, vehicle, properties.name, fleet, complaint, None, ServiceOrderStatus.Open, Nil)
