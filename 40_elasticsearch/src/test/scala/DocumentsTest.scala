@@ -74,7 +74,7 @@ final class DocumentsTest extends CatsEffectSuite {
     assertEquals((single.firstIndex, single.pattern, single.template), ("app-depot-v1", "app-depot-*", "app-depot"))
     assertEquals(partitioned.indexAt(Instant.parse("2026-12-17T08:00:00Z")), "app-shipment-2026-12")
     assertEquals(single.indexAt(Instant.parse("2026-12-17T08:00:00Z")), "app-depot")
-    assertEquals(single.indexOf(DepotId.ofKey("gdansk")), "app-depot")
+    assertEquals(single.indexOf(DepotId.named("gdansk")), "app-depot")
     ShipmentId.newId.map { id =>
       assertEquals(partitioned.indexOf(id), partitioned.indexAt(id.createdAt.getOrElse(fail("no time in a time-ordered id"))))
     }

@@ -9,9 +9,9 @@ import dev.coilix.common.CoilixException
  * default store of a [[dev.coilix.processing.StatefulProcessor]].
  *
  * [[dev.coilix.processing.InMemoryStateStore.opened]] gives the [[dev.coilix.processing.StateStore]] of one shard, whose keys
- * go to slots by [[dev.coilix.processing.ShardKeys.slotOf]] of their text, so the text of a key must be stable. The store
- * remembers the number of slots it was first opened with and refuses a shard with another number, because its keys would
- * belong to other slots.
+ * go to slots by [[dev.coilix.processing.ShardKeys.slotOfKey]]: an identifier by its bucket, another key by its text, so the
+ * text of such a key must be stable. The store remembers the number of slots it was first opened with and refuses a shard
+ * with another number, because its keys would belong to other slots.
  *
  * @param slots
  *   the states by slot and key

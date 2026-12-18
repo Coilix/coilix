@@ -2,7 +2,6 @@ package dev.coilix.demo
 package records
 
 import dev.coilix.annotation.Registered
-import dev.coilix.common.id.IdKind
 import dev.coilix.demo.vehicle.Vin
 import dev.coilix.elasticsearch.ElasticsearchDocument
 import dev.coilix.entity.Entity
@@ -35,12 +34,10 @@ object VehicleRecord extends EntityType[VehicleRecord, VehicleRecordId](VehicleR
 
   override lazy val document: EntityDocument[VehicleRecord] = ElasticsearchDocument.derived[VehicleRecord]
 
-  override def idKind: IdKind = IdKind.Deterministic
-
   override def cache: Option[EntityCache] = Some(EntityCache(maxSize = 1000, ttl = 10.minutes))
 
   /** The identifier of the record of the vehicle `vin`, the same on every replica. */
-  def idOf(vin: Vin): VehicleRecordId = VehicleRecordId.ofKey(vin.value)
+  def idOf(vin: Vin): VehicleRecordId = VehicleRecordId.ofKey(VehicleRecordId.ByVin(vin))
 
   /** A new record of a vehicle. */
   def of(vin: Vin, model: String): VehicleRecord = VehicleRecord(idOf(vin), vin, model, None)

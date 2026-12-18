@@ -4,7 +4,8 @@ import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
 /**
- * The settings of the producer of a Kafka client. A setting left out keeps the default of the Kafka client.
+ * The settings of the producer of a Kafka client. A setting left out keeps the default of the Kafka client, except the
+ * partitioner, which is the [[dev.coilix.kafka.IdPartitioner]] unless `properties` name another `partitioner.class`.
  *
  * @param acks
  *   how many replicas confirm a record before it counts as sent
@@ -34,10 +35,10 @@ case class KafkaProducerSettings(
 
   /** The Kafka properties of these settings, without the close timeout, which belongs to fs2-kafka. */
   def kafkaProperties: Map[String, String] =
-    List(
+    Map("partitioner.class" -> classOf[IdPartitioner].getName) ++ List(
       acks.map("acks" -> _.kafkaName),
       linger.map("linger.ms" -> _.toMillis.toString),
       compression.map("compression.type" -> _.kafkaName),
       deliveryTimeout.map("delivery.timeout.ms" -> _.toMillis.toString)
-    ).flatten.toMap + ("batch.size" -> batchSize.toString) ++ properties
+    ).flatten.toMap + ("batch.size" -> batchSize.toString)     ++ properties
 }

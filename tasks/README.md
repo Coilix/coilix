@@ -53,6 +53,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00050 | [Rejestry obiektów oznaczonych adnotacją](COILIX-00050_registries.md) | wysoki | zrobione (ADR 0095) |
 | COILIX-00055 | [Bezpieczeństwo niezależne od dostawcy tożsamości](COILIX-00055_provider_neutral_security.md) | najwyższy | zrobione (ADR 0098) |
 | COILIX-00059 | [Neutralne nazwy w przykładach](COILIX-00059_neutral_examples.md) | średni | zrobione |
+| COILIX-00060 | [Klucze identyfikatorów i routing po kubełku](COILIX-00060_id_keys_and_routing.md) | wysoki | zrobione (ADR 0103) |
 | COILIX-00057 | [Metryki cache, Kafki i Keycloaka](COILIX-00057_more_metrics.md) | wysoki | zrobione (ADR 0100, 0101) |
 | COILIX-00056 | [Decyzja o dostępie na typie użytkownika aplikacji](COILIX-00056_authorization_on_user_type.md) | najwyższy | zrobione (ADR 0099) |
 | COILIX-00054 | [Zapytania i mutacje GraphQL z adnotacji nad metodami](COILIX-00054_graphql_operations.md) | wysoki | do omówienia (grill), po COILIX-00025 |

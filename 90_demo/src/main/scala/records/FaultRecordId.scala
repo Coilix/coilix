@@ -2,7 +2,7 @@ package dev.coilix.demo
 package records
 
 import dev.coilix.annotation.ValueType
-import dev.coilix.common.id.IdType
+import dev.coilix.common.id.TimeOrderedIdType
 import dev.coilix.common.id.TypeCode
 import dev.coilix.entity.EntityId
 import dev.coilix.entity.EntityType
@@ -16,4 +16,4 @@ case class FaultRecordId(value: String) extends AnyVal with EntityId {
 }
 
 /** Makes identifiers of fault records. */
-object FaultRecordId extends IdType[FaultRecordId](TypeCode(3))
+object FaultRecordId extends TimeOrderedIdType[FaultRecordId](TypeCode(3))

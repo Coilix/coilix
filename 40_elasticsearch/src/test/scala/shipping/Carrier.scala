@@ -3,8 +3,8 @@ package shipping
 
 import dev.coilix.annotation.Registered
 import dev.coilix.annotation.ValueType
-import dev.coilix.common.id.IdKind
-import dev.coilix.common.id.IdType
+import dev.coilix.common.id.CanonicalKey
+import dev.coilix.common.id.DeterministicIdType
 import dev.coilix.common.id.TypeCode
 import dev.coilix.entity.Entity
 import dev.coilix.entity.EntityCache
@@ -21,7 +21,12 @@ case class CarrierId(value: String) extends AnyVal with EntityId {
   override def entityType: EntityType[Carrier, CarrierId] = Carrier
 }
 
-object CarrierId extends IdType[CarrierId](TypeCode(42))
+object CarrierId extends DeterministicIdType[CarrierId](TypeCode(42)) {
+
+  case class Named(name: String) extends Key derives CanonicalKey
+
+  def named(name: String): CarrierId = ofKey(Named(name))
+}
 
 case class Carrier(id: CarrierId, name: String, trucks: Int) extends Entity derives JsonObject {
   override type Self = Carrier
@@ -33,8 +38,6 @@ case class Carrier(id: CarrierId, name: String, trucks: Int) extends Entity deri
 object Carrier extends EntityType[Carrier, CarrierId](CarrierId) {
 
   override lazy val document: EntityDocument[Carrier] = ElasticsearchDocument.derived[Carrier]
-
-  override def idKind: IdKind = IdKind.Deterministic
 
   override def cache: Option[EntityCache] = Some(EntityCache(100, 10.minutes))
 }

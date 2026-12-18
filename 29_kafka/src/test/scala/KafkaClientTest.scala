@@ -2,6 +2,8 @@ package dev.coilix.kafka
 
 import cats.effect.IO
 import cats.effect.Resource
+import cats.syntax.all.*
+import dev.coilix.common.id.Bucket
 import munit.CatsEffectSuite
 import org.apache.kafka.common.TopicPartition
 import scala.concurrent.duration.DurationInt
@@ -110,6 +112,18 @@ class KafkaClientTest extends CatsEffectSuite {
         assert(count > 0, "partition 1 got no records")
         assertEquals(read.map(_.record.partition).distinct, List(1))
       }
+    }
+  }
+
+  test("publishes identifiers that share a bucket into the partition of the bucket") {
+    val parcels = KafkaTopic[ParcelId, String](KafkaBroker.uniqueName("parcels"), settings = TopicSettings(partitions = 3))
+    client.use { kafka =>
+      for {
+        _       <- kafka.admin.createTopics(List(parcels))
+        owner   <- ParcelId.newIdIn(Bucket(3001))
+        owned   <- List.fill(5)(ParcelId.newIdRoutedBy(owner)).sequence
+        written <- kafka.publishAll(parcels, (owner :: owned).map(_ -> "parcel"))
+      } yield assertEquals(written.map(_.partition).distinct, List(3001 % 3))
     }
   }
 

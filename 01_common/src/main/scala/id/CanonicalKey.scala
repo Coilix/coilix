@@ -17,7 +17,7 @@ import scala.deriving.Mirror
  * The bytes of a key, the same for equal keys in every process and every version of the application, from which
  * deterministic identifiers and buckets are hashed.
  *
- * Instances exist for strings, numbers, `Boolean`, `UUID`, `Instant`, `LocalDate`, `Option`, `List`, `Vector`, `Set`,
+ * Instances exist for identifiers, strings, numbers, `Boolean`, `UUID`, `Instant`, `LocalDate`, `Option`, `List`, `Vector`, `Set`,
  * `Map` and are derived for case classes, value types and enums. A case class writes its name and fields in order, so two
  * types with the same fields give different bytes; an enum writes the name of its case. Sets and maps write their elements
  * sorted by their bytes, so the order of insertion does not matter. Decimals drop trailing zeros, so `1.0` and `1.00` are
@@ -51,6 +51,9 @@ object CanonicalKey {
 
   /** Strings as their length and UTF-8 bytes. */
   given string: CanonicalKey[String] = instance(value => sized(value.getBytes(StandardCharsets.UTF_8)))
+
+  /** Identifiers as their text, so a key can hold the identifier of its parent. */
+  given identifier[I <: Identifier]: CanonicalKey[I] = instance(id => string.bytes(id.value))
 
   /** Integers as 4 bytes. */
   given int: CanonicalKey[Int] = instance(value => ByteBuffer.allocate(4).putInt(value).array())

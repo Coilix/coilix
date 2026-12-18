@@ -27,7 +27,7 @@ final class ElasticsearchModuleIntegrationTest extends CatsEffectSuite with Coil
 
   private given SequenceScope = SequenceScope.global
 
-  private val north = Carrier(CarrierId.ofKey("north"), "north", 1)
+  private val north = Carrier(CarrierId.named("north"), "north", 1)
 
   private def setup(prefix: String): CoilixTestSetup =
     CoilixTestSetup

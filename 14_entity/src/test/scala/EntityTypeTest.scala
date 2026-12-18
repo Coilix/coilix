@@ -32,8 +32,8 @@ final class EntityTypeTest extends CatsEffectSuite {
   }
 
   test("makes the same identifier of the same key") {
-    assertEquals(VinId.ofKey("WVWZZZ1KZ6W000001"), VinId.ofKey("WVWZZZ1KZ6W000001"))
-    assertEquals(VinId.ofKey("WVWZZZ1KZ6W000001").parts.map(_.kind), Some(IdKind.Deterministic))
+    assertEquals(VinId.named("WVWZZZ1KZ6W000001"), VinId.named("WVWZZZ1KZ6W000001"))
+    assertEquals(VinId.named("WVWZZZ1KZ6W000001").parts.map(_.kind), Some(IdKind.Deterministic))
   }
 
   test("reads only identifiers of its own type") {

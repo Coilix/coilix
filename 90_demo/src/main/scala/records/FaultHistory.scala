@@ -29,7 +29,7 @@ case class FaultHistory(entities: EntityRepository) {
 
   private def reading(vin: Vin, module: String, code: String): IO[FaultRecord] =
     for {
-      id  <- FaultRecordId.newId
+      id  <- FaultRecordId.newIdRoutedBy(VehicleRecord.idOf(vin))
       now <- IO.realTime
     } yield FaultRecord(id, VehicleRecord.idOf(vin), module, code, now.toMillis)
 }
