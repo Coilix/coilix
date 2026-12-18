@@ -9,7 +9,11 @@ import dev.coilix.annotation.Service
 import dev.coilix.common.EitherIO
 import dev.coilix.demo.vehicle.Vin
 import dev.coilix.entity.EntityRepository
+import dev.coilix.entity.EntityType
+import dev.coilix.entity.Page
 import dev.coilix.entity.RepositoryError
+import dev.coilix.entity.Search
+import dev.coilix.entity.Sort
 
 /** Keeps a record of every vehicle the workshop has seen. */
 @Service
@@ -29,7 +33,21 @@ case class VehicleRecords(entities: EntityRepository) {
     }
   }
 
+  /** The service orders and faults of the vehicle in one list, the oldest first, searched together in one request. */
+  def history(vin: Vin): EitherIO[RepositoryError, List[VehicleEntry]] =
+    entities.searchAll[VehicleEntry](VehicleRecords.entryTypes, VehicleRecords.historyOf(vin)).map(_.items.map(_.entity))
+
   /** Notes the address of the repair manual. */
   def noteManual(vin: Vin, address: String): EitherIO[RepositoryError, Unit] =
     entities.modify(VehicleRecord.idOf(vin))(_.copy(manual = Some(address))).void
+}
+
+/** What the history of a vehicle reads. */
+object VehicleRecords {
+
+  /** The types of the documents about a vehicle. */
+  val entryTypes: List[EntityType[? <: VehicleEntry, ?]] = List(ServiceOrder, FaultRecord)
+
+  /** The search of the first documents about the vehicle, the oldest first by their time-ordered identifiers. */
+  def historyOf(vin: Vin): Search = Search(VehicleEntry.vehicle === VehicleRecord.idOf(vin), List(Sort.byId), Page.first(100))
 }

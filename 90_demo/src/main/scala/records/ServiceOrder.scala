@@ -38,7 +38,7 @@ case class ServiceOrder(
   @NotIndexed keyTag:                          Option[String],
   status:                                      ServiceOrderStatus,
   lines:                                       List[ServiceOrderLine]
-) extends Entity derives JsonObject {
+) extends VehicleEntry derives JsonObject {
   override type Self = ServiceOrder
 
   override type Id = ServiceOrderId

@@ -3,14 +3,13 @@ package entities
 
 import dev.coilix.annotation.Registered
 import dev.coilix.elasticsearch.ElasticsearchDocument
-import dev.coilix.entity.Entity
 import dev.coilix.entity.EntityDocument
 import dev.coilix.entity.EntityType
 import dev.coilix.entity.Partitioning
 import dev.coilix.entity.SearchField
 import dev.coilix.json.JsonObject
 
-case class StockReading(id: StockReadingId, sku: String, pieces: Int) extends Entity derives JsonObject {
+case class StockReading(id: StockReadingId, sku: String, pieces: Int) extends Stocked derives JsonObject {
   override type Self = StockReading
 
   override type Id = StockReadingId

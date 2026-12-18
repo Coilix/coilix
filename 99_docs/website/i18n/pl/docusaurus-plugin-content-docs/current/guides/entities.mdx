@@ -16,6 +16,8 @@ import Regions from '!!raw-loader!@examples/scala/entities/Regions.scala';
 import Product from '!!raw-loader!@examples/scala/entities/Product.scala';
 import StockReading from '!!raw-loader!@examples/scala/entities/StockReading.scala';
 import StockHistory from '!!raw-loader!@examples/scala/entities/StockHistory.scala';
+import Stocked from '!!raw-loader!@examples/scala/entities/Stocked.scala';
+import SkuLookup from '!!raw-loader!@examples/scala/entities/SkuLookup.scala';
 import OrderDeskTest from '!!raw-loader!@examples/test/entities/OrderDeskTest.scala';
 
 Ta strona pokazuje, jak trzymać encje aplikacji w Elasticsearch. Encję opisuje się raz, w kodzie; Coilix wyprowadza jej mapowanie, tworzy identyfikatory i daje jedno repozytorium w `IO` dla wszystkich typów encji.
@@ -97,6 +99,18 @@ Zapytania to dane budowane z pól `SearchField` obiektu towarzyszącego: `===`, 
 
 - `Page.First(size, after)` przechodzi przez dowolną liczbę dokumentów: `next` strony to kursor następnej. Każde sortowanie kończy się identyfikatorem, więc żadna strona nie gubi ani nie powtarza dokumentu o równej wartości.
 - `Page.Offset(from, size)` służy do stron z numerami i sięga 10 000 dokumentów.
+
+## Szukaj w kilku typach naraz
+
+`searchAll` przeszukuje dokumenty kilku typów encji z jednego klastra jednym żądaniem i sortuje je razem, np. żeby znaleźć wszystko o jednym produkcie. Wywołanie podaje typy, a jego parametr typu to to, co mają wspólnego, zwykle trait rozszerzany przez ich encje, z polami `SearchField` w obiekcie towarzyszącym:
+
+<CodeBlock language="scala" title="Stocked.scala">{Stocked}</CodeBlock>
+
+<CodeBlock language="scala" title="SkuLookup.scala">{SkuLookup}</CodeBlock>
+
+Kompilator odrzuca typ, którego encja nie rozszerza traitu. Każdy wynik jest typu `Stocked` i zna swój typ przez `entity.entityType`, więc pola jednego typu czyta się przez `match`. Strony, kursory i liczba wszystkich wyników działają jak w `search`. `searchAll[Entity]` przeszukuje typy bez wspólnego traitu.
+
+Zapytanie i sortowanie mogą użyć pola tylko wtedy, gdy każdy typ mapuje je tak samo: pól traitu i pól pod `document`. Pole, którego nie ma jeden z typów albo które mapuje inaczej, np. jako tekst w jednym typie, a jako słowo kluczowe w drugim, kończy wyszukiwanie błędem `FieldNotShared` przed wysłaniem, bo Elasticsearch po cichu pominąłby dokumenty tego typu. `Query.Native` idzie bez tej kontroli. Pusta lista typów to `NoEntityTypes`, a typy z różnych klastrów to `ClustersDiffer`.
 
 ## Strumienie i zapisy zbiorcze
 

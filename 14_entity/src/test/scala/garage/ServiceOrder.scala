@@ -6,7 +6,7 @@ import dev.coilix.entity.NoDocument
 import java.time.Instant
 
 case class ServiceOrder(id: OrderId, workshop: String, carrier: Option[String], status: OrderStatus, placedAt: Instant)
-    extends Entity {
+    extends Placed {
   override type Self = ServiceOrder
 
   override type Id = OrderId

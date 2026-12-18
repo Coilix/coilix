@@ -49,6 +49,26 @@ trait EntityRepository {
   /** A page of the documents of `entityType` matching the search. */
   def search[E <: Entity](entityType: EntityType[E, ?], search: Search): EitherIO[RepositoryError, PageResult[E]]
 
+  /**
+   * A page of the documents of several entity types of one cluster matching the search, sorted together. The types are named
+   * by the call, and `T` is what they have in common, such as a trait their entities extend, so each item is a `T` and knows
+   * its own type through `entity.entityType`:
+   *
+   * ```scala
+   * entities.searchAll[Tracked](List(Order, Payment), Search(Tracked.status === WorkStatus.Open))
+   * ```
+   *
+   * The query and the sort may use every field that all the types map the same way: the fields of a common trait, and the
+   * fields of the framework under `document`. A field that one of the types lacks or maps otherwise fails the search with
+   * [[dev.coilix.entity.RepositoryError.FieldNotShared]], because a store would quietly leave the documents of that type out.
+   * A native query is sent as it is, without this check.
+   *
+   * @return
+   *   [[dev.coilix.entity.RepositoryError.NoEntityTypes]] for an empty list and
+   *   [[dev.coilix.entity.RepositoryError.ClustersDiffer]] for types of different clusters
+   */
+  def searchAll[T <: Entity](entityTypes: List[EntityType[? <: T, ?]], search: Search): EitherIO[RepositoryError, PageResult[T]]
+
   /** The number of documents of `entityType` matching the query. */
   def count(entityType: EntityType[?, ?], query: Query): IO[Long]
 

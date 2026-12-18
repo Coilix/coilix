@@ -16,6 +16,8 @@ import Regions from '!!raw-loader!@examples/scala/entities/Regions.scala';
 import Product from '!!raw-loader!@examples/scala/entities/Product.scala';
 import StockReading from '!!raw-loader!@examples/scala/entities/StockReading.scala';
 import StockHistory from '!!raw-loader!@examples/scala/entities/StockHistory.scala';
+import Stocked from '!!raw-loader!@examples/scala/entities/Stocked.scala';
+import SkuLookup from '!!raw-loader!@examples/scala/entities/SkuLookup.scala';
 import OrderDeskTest from '!!raw-loader!@examples/test/entities/OrderDeskTest.scala';
 
 This page shows how to keep the entities of an application in Elasticsearch. An entity is described once, in the code; Coilix derives its mapping, makes its identifiers and gives one repository in `IO` for all entity types.
@@ -97,6 +99,18 @@ Queries are data, built from the `SearchField`s of the companion: `===`, `=!=`, 
 
 - `Page.First(size, after)` goes through any number of documents: the `next` of a page is the cursor of the following one. Every order ends with the identifier, so no page loses or repeats a document with an equal value.
 - `Page.Offset(from, size)` is for pages with numbers and reaches 10 000 documents.
+
+## Search several types at once
+
+`searchAll` searches the documents of several entity types of one cluster in one request and sorts them together, for example to find everything about one product. The call names the types, and its type parameter is what they have in common, usually a trait that their entities extend, with the `SearchField`s of its fields in its companion:
+
+<CodeBlock language="scala" title="Stocked.scala">{Stocked}</CodeBlock>
+
+<CodeBlock language="scala" title="SkuLookup.scala">{SkuLookup}</CodeBlock>
+
+The compiler refuses a type whose entity does not extend the trait. Each item is a `Stocked` and knows its own type through `entity.entityType`, so a `match` reads the fields of one type. Pages, cursors and the total work as in `search`. `searchAll[Entity]` searches types without a common trait.
+
+The query and the sort may use a field only when every type maps it the same way: the fields of the trait and the fields under `document`. A field that one of the types lacks, or maps otherwise, such as text in one type and a keyword in another, fails the search with `FieldNotShared` before it is sent, because Elasticsearch would quietly leave out the documents of that type. `Query.Native` is sent without this check. An empty list of types is `NoEntityTypes`, and types of different clusters are `ClustersDiffer`.
 
 ## Streams and bulk writes
 
