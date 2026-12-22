@@ -2,7 +2,7 @@ package dev.coilix.elasticsearch.testkit
 package garden
 
 import dev.coilix.annotation.ValueType
-import dev.coilix.common.id.IdType
+import dev.coilix.common.id.TimeOrderedIdType
 import dev.coilix.common.id.TypeCode
 import dev.coilix.entity.EntityId
 import dev.coilix.entity.EntityType
@@ -14,4 +14,4 @@ case class WateringId(value: String) extends AnyVal with EntityId {
   override def entityType: EntityType[Watering, WateringId] = Watering
 }
 
-object WateringId extends IdType[WateringId](TypeCode(51))
+object WateringId extends TimeOrderedIdType[WateringId](TypeCode(51))

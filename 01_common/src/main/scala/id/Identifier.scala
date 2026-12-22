@@ -5,12 +5,13 @@ import java.time.Instant
 
 /**
  * An identifier: a value class over its text, declared by the application together with its companion, an
- * [[dev.coilix.common.id.IdType]] for identifiers of a type or an [[dev.coilix.common.id.UntypedIdType]] for the others:
+ * [[dev.coilix.common.id.TimeOrderedIdType]] or a [[dev.coilix.common.id.DeterministicIdType]] for identifiers of a type, or an
+ * [[dev.coilix.common.id.UntypedIdType]] for the others:
  *
  * ```scala
  * case class OrderId(value: String) extends AnyVal with Identifier
  *
- * object OrderId extends IdType[OrderId](TypeCode(12))
+ * object OrderId extends TimeOrderedIdType[OrderId](TypeCode(12))
  * ```
  */
 trait Identifier extends Any {

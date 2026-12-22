@@ -12,7 +12,7 @@ import cats.effect.IO
  *   ids.generate.map(id => Order(id, order.lines))
  *
  * create(draft, OrderId.timeOrdered())
- * create(draft, OrderId.deterministic(OrderKey(shop, 7)))
+ * create(draft, OrderLineId.deterministic(OrderLineId.Line(order, 7)))
  * create(draft, IdGenerator.Identity(knownId))
  * ```
  *
@@ -32,7 +32,7 @@ trait IdGenerator[I] {
 object IdGenerator {
 
   /** New time-ordered identifiers of `idType` in `bucket`, or in a random bucket. */
-  case class TimeOrdered[I <: Identifier](idType: IdType[I], bucket: Option[Bucket]) extends IdGenerator[I] {
+  case class TimeOrdered[I <: Identifier](idType: TimeOrderedIdType[I], bucket: Option[Bucket]) extends IdGenerator[I] {
 
     override def generate: IO[I] =
       for {
@@ -41,14 +41,11 @@ object IdGenerator {
       } yield idType(IdCodec.timeOrdered(idType.typeCode, bucket.getOrElse(Bucket.of(bytes(11), bytes(12))), millis, bytes))
   }
 
-  /** The identifier of `key`, in `bucket` or in the bucket of the key, the same in every process. */
-  case class Deterministic[I <: Identifier, K](idType: IdType[I], key: K, bucket: Option[Bucket])(using
-    canonical: CanonicalKey[K]
-  ) extends IdGenerator[I] {
-
-    /** The identifier, known without an effect. */
-    def id: I =
-      idType(IdCodec.deterministic(idType.typeCode, bucket.getOrElse(Bucket.ofKey(key)), canonical.bytes(key)))
+  /**
+   * The identifier `id` of a key, made by [[dev.coilix.common.id.DeterministicIdType.deterministic]], the same in every
+   * process.
+   */
+  case class Deterministic[I](id: I) extends IdGenerator[I] {
 
     override def generate: IO[I] = IO.pure(id)
   }

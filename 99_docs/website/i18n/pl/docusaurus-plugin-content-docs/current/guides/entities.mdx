@@ -8,6 +8,7 @@ sidebar_position: 26
 import CodeBlock from '@theme/CodeBlock';
 import EntitiesYaml from '!!raw-loader!@examples/resources/guides/entities/application.yaml';
 import OrderId from '!!raw-loader!@examples/scala/entities/OrderId.scala';
+import ProductId from '!!raw-loader!@examples/scala/entities/ProductId.scala';
 import Order from '!!raw-loader!@examples/scala/entities/Order.scala';
 import OrderDesk from '!!raw-loader!@examples/scala/entities/OrderDesk.scala';
 import OrderNumbers from '!!raw-loader!@examples/scala/entities/OrderNumbers.scala';
@@ -54,6 +55,12 @@ Typ encji i sekwencja używają klastra `default`, chyba że nadpisują `cluster
 Identyfikator to klasa wartości, która wskazuje swoją encję. Numer w obiekcie towarzyszącym trafia do każdego identyfikatora, więc każdy typ dostaje własny, a raz użytego numeru nie wykorzystuje się ponownie:
 
 <CodeBlock language="scala" title="OrderId.scala">{OrderId}</CodeBlock>
+
+Klasa bazowa obiektu towarzyszącego mówi, jak powstają identyfikatory. `TimeOrderedIdType` daje `newId`: identyfikatory z czasu i losowych bitów, które sortują się w kolejności powstania i są potrzebne przy partycjach po czasie. `DeterministicIdType` daje `ofKey`: ten sam klucz zawsze daje ten sam identyfikator, na każdej replice. Jego klucze to case classy rozszerzające `Key` obiektu towarzyszącego. Typ może mieć ich kilka, np. jeden dla korzeni i jeden dla dzieci, a klucz innego typu się nie kompiluje. Każda klasa bazowa ma tylko swoje generatory, więc `ProductId.newId` się nie kompiluje:
+
+<CodeBlock language="scala" title="ProductId.scala">{ProductId}</CodeBlock>
+
+Każdy identyfikator niesie kubełek: losowy albo wyliczony z hasha klucza. Identyfikatory, które należą do siebie, mogą go dzielić. `newIdRoutedBy(id)` tworzy identyfikator czasowy w kubełku innego identyfikatora, dowolnego typu, a klucz, który nadpisuje `routedBy`, np. `Some(Bucket.of(parent))`, umieszcza swój identyfikator w kubełku rodzica. `StockHistory` niżej tworzy odczyty produktu w kubełku produktu. Producent Kafki w Coilix wysyła rekord, którego kluczem jest identyfikator, do partycji jego kubełka, a procesor trzyma jego stan w slocie tego kubełka, więc produkt i jego odczyty trafiają do tej samej partycji i tego samego sharda. Elasticsearch nie kieruje dokumentów według kubełka.
 
 Obiekt towarzyszący encji to jej `EntityType`, znajdowany przez `@Registered`:
 

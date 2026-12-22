@@ -11,7 +11,7 @@ case class StockHistory(entities: EntityRepository) {
 
   def load(sku: String, pieces: Stream[IO, Int]): IO[Long] =
     pieces
-      .evalMap(count => StockReadingId.newId.map(StockReading(_, sku, count)))
+      .evalMap(count => StockReadingId.newIdRoutedBy(ProductId.ofKey(ProductId.BySku(sku))).map(StockReading(_, sku, count)))
       .through(entities.sink(StockReading))
       .filter(_.result.isRight)
       .compile

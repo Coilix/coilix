@@ -53,12 +53,20 @@ class KafkaPropertiesTest extends FunSuite {
     )
   }
 
-  test("gives only the set producer settings") {
+  test("gives only the set producer settings and the partitioner of identifiers") {
+    val partitioner = "partitioner.class" -> classOf[IdPartitioner].getName
     assertEquals(
       KafkaProducerSettings(acks = Some(Acks.All), linger = Some(20.millis), compression = Some(Compression.Zstd)).kafkaProperties,
-      Map("acks" -> "all", "linger.ms" -> "20", "compression.type" -> "zstd", "batch.size" -> "16384")
+      Map(partitioner, "acks" -> "all", "linger.ms" -> "20", "compression.type" -> "zstd", "batch.size" -> "16384")
     )
-    assertEquals(KafkaProducerSettings().kafkaProperties, Map("batch.size" -> "16384"))
+    assertEquals(KafkaProducerSettings().kafkaProperties, Map(partitioner, "batch.size" -> "16384"))
+  }
+
+  test("lets the producer properties replace the partitioner") {
+    assertEquals(
+      KafkaProducerSettings(properties = Map("partitioner.class" -> "com.example.Own")).kafkaProperties.get("partitioner.class"),
+      Some("com.example.Own")
+    )
   }
 
   test("gives the timeouts of the admin client and the properties of a created topic") {

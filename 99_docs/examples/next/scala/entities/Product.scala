@@ -2,7 +2,6 @@ package com.example
 package entities
 
 import dev.coilix.annotation.Registered
-import dev.coilix.common.id.IdKind
 import dev.coilix.elasticsearch.ElasticsearchDocument
 import dev.coilix.entity.EntityCache
 import dev.coilix.entity.EntityDocument
@@ -21,9 +20,7 @@ object Product extends EntityType[Product, ProductId](ProductId) {
 
   override lazy val document: EntityDocument[Product] = ElasticsearchDocument.derived[Product]
 
-  override def idKind: IdKind = IdKind.Deterministic
-
   override def cache: Option[EntityCache] = Some(EntityCache(maxSize = 10000, ttl = 10.minutes))
 
-  def of(sku: String, name: String): Product = Product(ProductId.ofKey(sku), sku, name)
+  def of(sku: String, name: String): Product = Product(ProductId.ofKey(ProductId.BySku(sku)), sku, name)
 }

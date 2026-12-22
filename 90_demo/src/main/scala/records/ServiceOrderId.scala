@@ -2,7 +2,7 @@ package dev.coilix.demo
 package records
 
 import dev.coilix.annotation.ValueType
-import dev.coilix.common.id.IdType
+import dev.coilix.common.id.TimeOrderedIdType
 import dev.coilix.common.id.TypeCode
 import dev.coilix.entity.EntityId
 import dev.coilix.entity.EntityType
@@ -16,4 +16,4 @@ case class ServiceOrderId(value: String) extends AnyVal with EntityId {
 }
 
 /** Makes identifiers of service orders. */
-object ServiceOrderId extends IdType[ServiceOrderId](TypeCode(2))
+object ServiceOrderId extends TimeOrderedIdType[ServiceOrderId](TypeCode(2))

@@ -2,8 +2,10 @@ package dev.coilix.demo
 package records
 
 import dev.coilix.annotation.ValueType
-import dev.coilix.common.id.IdType
+import dev.coilix.common.id.CanonicalKey
+import dev.coilix.common.id.DeterministicIdType
 import dev.coilix.common.id.TypeCode
+import dev.coilix.demo.vehicle.Vin
 import dev.coilix.entity.EntityId
 import dev.coilix.entity.EntityType
 
@@ -16,4 +18,8 @@ case class VehicleRecordId(value: String) extends AnyVal with EntityId {
 }
 
 /** Makes identifiers of vehicle records. */
-object VehicleRecordId extends IdType[VehicleRecordId](TypeCode(1))
+object VehicleRecordId extends DeterministicIdType[VehicleRecordId](TypeCode(1)) {
+
+  /** The key of the record of a vehicle: its identification number. */
+  case class ByVin(vin: Vin) extends Key derives CanonicalKey
+}
