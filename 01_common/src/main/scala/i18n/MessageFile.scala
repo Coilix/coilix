@@ -27,8 +27,10 @@ object MessageFile {
   private val entry = """^\s*([^#!\s=:][^\s=:]*)\s*[=:].*$""".r
 
   private val header =
-    "# Generated from the message catalogs by MessageFilesGenerator. Translate the texts after =, keep the keys and comments,\n" +
-      "# and run the generator again after the messages in the code change.\n"
+    List(
+      "# Generated from the message catalogs by MessageFilesGenerator. Translate the texts after =, keep the keys and comments,",
+      "# and run the generator again after the messages in the code change."
+    ).mkString("", "\n", "\n")
 
   /** The file of `content`. */
   def parse(content: String): MessageFile = {
@@ -39,8 +41,10 @@ object MessageFile {
 
   /** The content of the file of `language` for `definitions`, keeping the texts of `existing` for the same keys. */
   def render(definitions: List[MessageDefinition], language: Locale, existing: MessageFile): String =
-    header +
-      definitions.sortBy(_.key).map(definition => block(definition, PluralRule.of(language), existing)).mkString("\n", "\n", "")
+    definitions
+      .sortBy(_.key)
+      .map(definition => block(definition, PluralRule.of(language), existing))
+      .mkString(s"$header\n", "\n", "")
 
   /** The keys `definition` needs in a file of a language with `rule`: one per plural form for a message with a count. */
   def keysOf(definition: MessageDefinition, rule: PluralRule): List[String] =

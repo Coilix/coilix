@@ -28,7 +28,7 @@ object KeyBuilder {
   val className: KeyBuilder = of(identifier)(identity)
 
   /** The simple name starting with a small letter, such as `renamePaint`, with keys that are identifiers. */
-  val lowerCamel: KeyBuilder = of(identifier)(name => name.take(1).toLowerCase + name.drop(1))
+  val lowerCamel: KeyBuilder = of(identifier)(name => s"${name.take(1).toLowerCase}${name.drop(1)}")
 
   /**
    * The simple name without the suffix, in small letters separated by `-`, such as `keycloak-admin` for

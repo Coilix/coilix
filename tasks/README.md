@@ -57,7 +57,7 @@ Backlog kolejnych etapów implementacji. Jeden plik to jeden task. Identyfikator
 | COILIX-00057 | [Metryki cache, Kafki i Keycloaka](COILIX-00057_more_metrics.md) | wysoki | zrobione (ADR 0100, 0101) |
 | COILIX-00056 | [Decyzja o dostępie na typie użytkownika aplikacji](COILIX-00056_authorization_on_user_type.md) | najwyższy | zrobione (ADR 0099) |
 | COILIX-00054 | [Zapytania i mutacje GraphQL z adnotacji nad metodami](COILIX-00054_graphql_operations.md) | wysoki | do omówienia (grill), po COILIX-00025 |
-| COILIX-00058 | [Interpolacja zamiast sklejania tekstu przez `+`](COILIX-00058_string_interpolation.md) | niski | do zrobienia |
+| COILIX-00058 | [Interpolacja zamiast sklejania tekstu przez `+`](COILIX-00058_string_interpolation.md) | niski | zrobione (wart `StringConcatenation`) |
 
 Zależności między taskami:
 

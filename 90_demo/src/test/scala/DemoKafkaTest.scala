@@ -85,7 +85,7 @@ final class DemoKafkaTest extends CatsEffectSuite with CoilixIOSuite {
       } yield {
         val topic = WorkshopTopics.checkIns.name
         assert(metrics.contains(s"coilix_kafka_producer_records_total{client=\"default\",topic=\"$topic\"} 2\n"), metrics)
-        val lag   = metrics.linesIterator.filter(_.startsWith(KafkaMetrics.lag + "{")).toList
+        val lag   = metrics.linesIterator.filter(_.startsWith(s"${KafkaMetrics.lag}{")).toList
         assert(lag.exists(_.contains(s"topic=\"${topic.replace('.', '_')}\"")), metrics)
         assert(!lag.exists(_.contains("partition=")), metrics)
       }

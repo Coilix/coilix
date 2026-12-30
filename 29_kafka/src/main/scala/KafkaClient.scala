@@ -134,8 +134,10 @@ case class KafkaClient(
   private def warnIfMoved(topic: KafkaTopic[?, ?], group: String, moved: Map[TopicPartition, Long]): IO[Unit] =
     logF
       .warn(
-        s"The retention of topic ${topic.name} removed the committed offsets of group $group in partitions " +
+        List(
+          s"The retention of topic ${topic.name} removed the committed offsets of group $group in partitions",
           s"${moved.keys.map(_.partition).toList.sorted.mkString(", ")}; the group starts them at the oldest records kept"
+        ).mkString(" ")
       )
       .whenA(moved.nonEmpty)
 

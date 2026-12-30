@@ -146,6 +146,8 @@ object ShapeReader {
   }
 
   private val unreadable: String =
-    "Describe the shape where it is used, as calls on Shape[A] such as Shape[A].removeField(_.field); a shape kept in a val " +
+    List(
+      "Describe the shape where it is used, as calls on Shape[A] such as Shape[A].removeField(_.field); a shape kept in a val",
       "or built by other code cannot be read at compile time"
+    ).mkString(" ")
 }

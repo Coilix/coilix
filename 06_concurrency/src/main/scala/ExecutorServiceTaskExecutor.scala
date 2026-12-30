@@ -55,7 +55,7 @@ object ExecutorServiceTaskExecutor {
       FatalErrors.uncaughtExceptionHandler(fatalErrors),
       true
     )
-    new ExecutorServiceTaskExecutor(settings.threadNamePrefix + "*", pool, settings.shutdownTimeout, fatalErrors, propagators)
+    new ExecutorServiceTaskExecutor(s"${settings.threadNamePrefix}*", pool, settings.shutdownTimeout, fatalErrors, propagators)
   }
 
   /** Names the workers; the counter is an atomic, because the pool creates its threads outside the runtime of cats-effect. */

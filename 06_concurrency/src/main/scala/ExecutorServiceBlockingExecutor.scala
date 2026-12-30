@@ -79,7 +79,7 @@ object ExecutorServiceBlockingExecutor {
       if (settings.virtualThreads && ThreadFactories.virtualThreadsAvailable) threadPerTask(settings, uncaught)
       else platformPool(settings, uncaught)
     new ExecutorServiceBlockingExecutor(
-      settings.threadNamePrefix + "*",
+      s"${settings.threadNamePrefix}*",
       service,
       settings.shutdownTimeout,
       fatalErrors,

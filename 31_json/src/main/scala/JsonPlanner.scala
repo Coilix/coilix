@@ -190,8 +190,10 @@ private[json] object JsonPlanner {
     val filled       = shape.removal(name).forall(_.readAs.isDefined) || isEmptiable(plan) || hasDefault(tpe, index)
     if (!filled) {
       report.errorAndAbort(
-        s"$path.$name is removed from the JSON of a type that is also read, so reading cannot fill it: give the field a " +
+        List(
+          s"$path.$name is removed from the JSON of a type that is also read, so reading cannot fill it: give the field a",
           s"default value, make it an Option or an EditOption, or write removeField(_.$name, readAs = ...)"
+        ).mkString(" ")
       )
     }
   }
@@ -277,8 +279,10 @@ private[json] object JsonPlanner {
     import quotes.reflect.*
     if (direction == JsonDirection.Encoding && tpe <:< TypeRepr.of[Secret]) {
       report.errorAndAbort(
-        s"$path is a Secret, which is never written as JSON: remove the field from the written type, or answer with " +
+        List(
+          s"$path is a Secret, which is never written as JSON: remove the field from the written type, or answer with",
           "a separate type without it, and keep a DecoderObject for reading"
+        ).mkString(" ")
       )
     }
   }

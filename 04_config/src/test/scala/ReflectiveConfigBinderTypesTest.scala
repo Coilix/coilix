@@ -50,8 +50,10 @@ final class ReflectiveConfigBinderTypesTest extends FunSuite {
     val error = intercept[ConfigurationException](bound(ConfigTrees.parse("port = 0"), "port", classOf[Port]))
     assertEquals(
       error.getMessage,
-      "Cannot bind configuration 'port' to dev.coilix.config.valuetype.Port: " +
+      List(
+        "Cannot bind configuration 'port' to dev.coilix.config.valuetype.Port:",
         "Cannot create dev.coilix.config.valuetype.Port from '0': requirement failed: Port must be positive, but is 0"
+      ).mkString(" ")
     )
   }
 
@@ -63,8 +65,10 @@ final class ReflectiveConfigBinderTypesTest extends FunSuite {
     val error = intercept[ConfigurationException](bound(ConfigTrees.parse("mode = slow"), "mode", classOf[Mode]))
     assertEquals(
       error.getMessage,
-      "Cannot bind configuration 'mode' to dev.coilix.config.enums.Mode: " +
+      List(
+        "Cannot bind configuration 'mode' to dev.coilix.config.enums.Mode:",
         "Unknown dev.coilix.config.enums.Mode 'slow', expected one of: Fast, Safe, read-only"
+      ).mkString(" ")
     )
   }
 

@@ -32,8 +32,10 @@ case class AnnotatedParameterDependencyMapper(typeMapper: DependencyTypeMapper) 
       case (Some(qualifier), Dependency.Required(beanType)) => Dependency.Named(qualifier.value, beanType)
       case (Some(_), _)                                     =>
         throw UnsupportedDependencyTypeException(
-          s"${describe(parameter)} has @Qualifier, which selects one bean, but its type is not a single bean. " +
+          List(
+            s"${describe(parameter)} has @Qualifier, which selects one bean, but its type is not a single bean.",
             "Remove @Qualifier or inject the bean directly"
+          ).mkString(" ")
         )
     }
 
@@ -72,15 +74,19 @@ case class AnnotatedParameterDependencyMapper(typeMapper: DependencyTypeMapper) 
 
   private def unbound(parameter: Parameter, beanType: GenericType, variable: String): UnsupportedDependencyTypeException =
     UnsupportedDependencyTypeException(
-      s"${describe(parameter)} has type $beanType with the unbound type variable $variable. " +
+      List(
+        s"${describe(parameter)} has type $beanType with the unbound type variable $variable.",
         "Declare the bean through a @Bean method with a concrete type instead"
+      ).mkString(" ")
     )
 
   private def lossy(parameter: Parameter, beanType: GenericType, argument: Class[?]): UnsupportedDependencyTypeException =
     UnsupportedDependencyTypeException(
-      s"${describe(parameter)} has type $beanType, whose argument ${argument.getName} takes ${argument.getTypeParameters.length} " +
-        "type parameters. It is probably a type lambda or a partially applied type, which the JVM keeps only as its class. " +
+      List(
+        s"${describe(parameter)} has type $beanType, whose argument ${argument.getName} takes ${argument.getTypeParameters.length}",
+        "type parameters. It is probably a type lambda or a partially applied type, which the JVM keeps only as its class.",
         "Declare a named class for it"
+      ).mkString(" ")
     )
 
   private def describe(parameter: Parameter): String =

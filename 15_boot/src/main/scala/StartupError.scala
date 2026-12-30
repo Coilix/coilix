@@ -127,8 +127,10 @@ enum StartupError extends Translatable {
 
   private def notABean(beanName: String, componentClass: Class[?], annotations: String): NoSuchBeanException =
     new NoSuchBeanException(
-      s"Bean '$beanName' requires '${componentClass.getName}', which is marked with @$annotations and collected by a module, " +
+      List(
+        s"Bean '$beanName' requires '${componentClass.getName}', which is marked with @$annotations and collected by a module,",
         "so it is not a bean. Inject the module bean that manages it instead"
+      ).mkString(" ")
     )
 }
 

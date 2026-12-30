@@ -76,8 +76,10 @@ private[kafka] case class PartitionReader[K, V](client: KafkaClient, topic: Kafk
   private def warnIfNotSlots(shard: Shard, partitions: List[Int]): IO[Unit] =
     logF
       .warn(
-        s"Topic ${topic.name} has ${partitions.size} partitions but processor ${shard.processor.name} has " +
+        List(
+          s"Topic ${topic.name} has ${partitions.size} partitions but processor ${shard.processor.name} has",
           s"${shard.slots.slotCount} slots; the shards read every partition of the topic"
+        ).mkString(" ")
       )
       .whenA(partitions.size != shard.slots.slotCount)
 }

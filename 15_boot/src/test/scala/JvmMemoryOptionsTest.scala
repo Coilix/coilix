@@ -35,8 +35,10 @@ final class JvmMemoryOptionsTest extends FunSuite {
     assertEquals(
       JvmMemoryOptions(Some(true), None, gigabyte, Some(4 * gigabyte), inContainer = true).warnings,
       List(
-        "The maximum heap is 1024 MB, less than half of the 4096 MB limit of the container. Set -XX:MaxRAMPercentage=75 or -Xmx " +
+        List(
+          "The maximum heap is 1024 MB, less than half of the 4096 MB limit of the container. Set -XX:MaxRAMPercentage=75 or -Xmx",
           "to use the memory of the container"
+        ).mkString(" ")
       )
     )
   }

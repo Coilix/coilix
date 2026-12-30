@@ -373,13 +373,17 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         assertEquals(cleared.body, """{"handover":null,"internal":null}""")
         assertEquals(
           card.body,
-          """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","vehicleSystem":"Brakes","notes":{"handover":null,"internal":null},""" +
-            """"link":"/service-board/jobs/WVWZZZ1KZ6W000001%20brakes"}"""
+          List(
+            """{"vin":"WVWZZZ1KZ6W000001","task":"brakes","vehicleSystem":"Brakes",""",
+            """"notes":{"handover":null,"internal":null},"link":"/service-board/jobs/WVWZZZ1KZ6W000001%20brakes"}"""
+          ).mkString
         )
         assertEquals(
           own.body,
-          """{"vin":"TMBJJ7NE8J0000002","task":"wheel-alignment","vehicleSystem":null,"notes":{"handover":null,"internal":null},""" +
-            """"link":"/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment"}"""
+          List(
+            """{"vin":"TMBJJ7NE8J0000002","task":"wheel-alignment","vehicleSystem":null,""",
+            """"notes":{"handover":null,"internal":null},"link":"/service-board/jobs/TMBJJ7NE8J0000002%20wheel-alignment"}"""
+          ).mkString
         )
         assertEquals(invalid.status, Status.BadRequest)
         assert(invalid.body.contains("at .handover"), invalid.body)
@@ -402,8 +406,10 @@ final class DemoIOTest extends CatsEffectSuite with CoilixIOSuite {
         assertEquals((paused.status, approval.status), (Status.Ok, Status.Ok))
         assertEquals(
           resumed.body,
-          """{"handover":null,"internal":"PartsOrdered: brake pads; Paused: waiting for pads; """ +
+          List(
+            """{"handover":null,"internal":"PartsOrdered: brake pads; Paused: waiting for pads;""",
             """Paused: waiting for the approval of the costs; Resumed"}"""
+          ).mkString(" ")
         )
         assertEquals(unknown.status, Status.BadRequest)
         assert(unknown.body.contains("parts-ordered"), unknown.body)

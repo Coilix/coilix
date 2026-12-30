@@ -150,15 +150,19 @@ private[json] object ChoicePlanner {
   }
 
   private def unseenText(using quotes: Quotes)(child: quotes.reflect.Symbol, member: quotes.reflect.Symbol, path: String): String =
-    s"The case ${nameOf(child)} of $path must give ${member.name} a text the compiler sees, such as " +
+    List(
+      s"The case ${nameOf(child)} of $path must give ${member.name} a text the compiler sees, such as",
       s"final val ${member.name} = \"${nameOf(child).toLowerCase(Locale.ROOT)}\""
+    ).mkString(" ")
 
   private def unseenCase(using
     quotes: Quotes
   )(child: quotes.reflect.Symbol, member: quotes.reflect.Symbol, key: quotes.reflect.TypeRepr, path: String): String = {
     val enumName = key.typeSymbol.name
-    s"The case ${nameOf(child)} of $path must give ${member.name} a case of $enumName in its type, such as " +
+    List(
+      s"The case ${nameOf(child)} of $path must give ${member.name} a case of $enumName in its type, such as",
       s"val ${member.name}: $enumName.${nameOf(child)}.type = $enumName.${nameOf(child)}"
+    ).mkString(" ")
   }
 
   private def isPlainEnum(using quotes: Quotes)(tpe: quotes.reflect.TypeRepr): Boolean = {

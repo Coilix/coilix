@@ -118,7 +118,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
   private val invitationJson   = """{"id":"i1","organizationId":"acme","email":"bob@acme.example","status":"PENDING"}"""
   private val engineering      = GroupId("g1")
   private val engineeringJson  = """{"id":"g1","name":"engineering","path":"/engineering"}"""
-  private val mapperJson       = "{\"id\":\"m1\"," + mapperFields + "}"
+  private val mapperJson       = s"""{"id":"m1",$mapperFields}"""
   private val group            = """{"id":"g1","name":"staff"}"""
   private val roles            = """[{"id":"r1","name":"clerk","composite":false,"clientRole":false,"attributes":{}}]"""
 
@@ -629,7 +629,7 @@ final class AdminRoutesTest extends CatsEffectSuite {
     Route(
       "create several mappers without ids",
       _.clientScopes.mappers(scope).createAll(List(mapper)),
-      ("POST", "/admin/realms/shop/client-scopes/s1/protocol-mappers/add-models", "", "[{" + mapperFields + "}]", json)
+      ("POST", "/admin/realms/shop/client-scopes/s1/protocol-mappers/add-models", "", s"[{$mapperFields}]", json)
     ),
     Route("read the client scopes", _.clientScopes.list, ("GET", "/admin/realms/shop/client-scopes", "", "", None)),
     Route(
@@ -1089,8 +1089,10 @@ final class AdminRoutesTest extends CatsEffectSuite {
         "POST",
         "/admin/realms/shop/testLDAPConnection",
         "",
-        """{"action":"testAuthentication","connectionUrl":"ldaps://ldap.example.com","bindDn":"cn=admin","bindCredential":"pw",""" +
-          """"useTruststoreSpi":"always","authType":"simple"}""",
+        List(
+          """{"action":"testAuthentication","connectionUrl":"ldaps://ldap.example.com","bindDn":"cn=admin",""",
+          """"bindCredential":"pw","useTruststoreSpi":"always","authType":"simple"}"""
+        ).mkString,
         json
       )
     ),

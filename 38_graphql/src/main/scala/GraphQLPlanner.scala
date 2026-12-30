@@ -100,8 +100,10 @@ private[graphql] object GraphQLPlanner {
     val symbol = tpe.typeSymbol
     if (symbol.hasAnnotation(marker) || symbol.declarations.exists(_.hasAnnotation(marker))) {
       report.errorAndAbort(
-        s"${tpe.show} has @Discriminator, but GraphQL input gives a case as an object with one field named after it: derive " +
+        List(
+          s"${tpe.show} has @Discriminator, but GraphQL input gives a case as an object with one field named after it: derive",
           "an InputObject for a sealed type without @Discriminator, or an OutputObject only"
+        ).mkString(" ")
       )
     }
   }
@@ -165,8 +167,10 @@ private[graphql] object GraphQLPlanner {
     import quotes.reflect.*
     contextOf(tpe).filterNot(found => tpe =:= root || found =:= context).foreach { found =>
       report.errorAndAbort(
-        s"$path of type ${tpe.show} reads the context ${found.show}, but the type around it is derived for the context " +
+        List(
+          s"$path of type ${tpe.show} reads the context ${found.show}, but the type around it is derived for the context",
           s"${context.show}: every field gets the one context of the query, so derive both types for the same context"
+        ).mkString(" ")
       )
     }
   }
@@ -361,8 +365,10 @@ private[graphql] object GraphQLPlanner {
     import quotes.reflect.*
     if (!child.isClassDef || child.flags.is(Flags.Module)) {
       report.errorAndAbort(
-        s"The case ${nameOf(child)} of ${tpe.show} has no fields, and a GraphQL case is an object with fields: give it a " +
+        List(
+          s"The case ${nameOf(child)} of ${tpe.show} has no fields, and a GraphQL case is an object with fields: give it a",
           "field, or make the type an enum without parameters"
+        ).mkString(" ")
       )
     }
     child
@@ -402,8 +408,10 @@ private[graphql] object GraphQLPlanner {
       case GraphQLDirection.Output => "derives OutputObject` or a companion extending `ContextObject"
     }
     report.errorAndAbort(
-      s"$path of type ${tpe.show} has no GraphQL ${direction.toString.toLowerCase(java.util.Locale.ROOT)} type: give the " +
+      List(
+        s"$path of type ${tpe.show} has no GraphQL ${direction.toString.toLowerCase(java.util.Locale.ROOT)} type: give the",
         s"type a handle with `$handle`, or make it a @ValueType or an enum without parameters"
+      ).mkString(" ")
     )
   }
 }

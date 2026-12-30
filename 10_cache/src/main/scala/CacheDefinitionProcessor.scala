@@ -80,16 +80,20 @@ final class CacheDefinitionProcessor extends DefinitionProcessor {
       case single :: Nil => single
       case several       =>
         throw InvalidCachedMethodException(
-          s"The cached methods of bean '${definition.beanName}' are declared in several traits (" +
-            s"${several.map(_.getName).mkString(", ")}). Declare them in one trait, which other beans inject"
+          List(
+            s"The cached methods of bean '${definition.beanName}' are declared in several traits",
+            s"(${several.map(_.getName).mkString(", ")}). Declare them in one trait, which other beans inject"
+          ).mkString(" ")
         )
     }
 
   private def declaringTrait(definition: BeanDefinition, method: Method, interfaces: List[Class[?]]): Class[?] =
     ProxyTraits.declaring(method, interfaces).getOrElse {
       throw InvalidCachedMethodException(
-        s"Cached method ${method.getName} of bean '${definition.beanName}' is not declared in a trait of the bean. Coilix " +
+        List(
+          s"Cached method ${method.getName} of bean '${definition.beanName}' is not declared in a trait of the bean. Coilix",
           "caches it through a proxy of a trait, so declare the method in a trait that the bean extends and inject that trait"
+        ).mkString(" ")
       )
     }
 }

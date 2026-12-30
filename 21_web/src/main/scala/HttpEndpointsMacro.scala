@@ -174,16 +174,20 @@ private[web] object HttpEndpointsMacro {
       case user :: Nil => Some(user.asType)
       case several     =>
         report.errorAndAbort(
-          s"${plan.where} takes users of several types (${several.map(_.show).mkString(", ")}) with @Context, " +
+          List(
+            s"${plan.where} takes users of several types (${several.map(_.show).mkString(", ")}) with @Context,",
             "but its access rule is decided on one type of user: take one of them"
+          ).mkString(" ")
         )
     }
   }
 
   private def notSecured[U: Type](plan: EndpointPlan)(using quotes: Quotes): Nothing =
     quotes.reflect.report.errorAndAbort(
-      s"${plan.where} takes ${Type.show[U]} with @Context, which decides its access rule, so ${Type.show[U]} must extend " +
+      List(
+        s"${plan.where} takes ${Type.show[U]} with @Context, which decides its access rule, so ${Type.show[U]} must extend",
         "SecuredUser with the roles and grants of the user"
+      ).mkString(" ")
     )
 
   private def chained[R: Type](

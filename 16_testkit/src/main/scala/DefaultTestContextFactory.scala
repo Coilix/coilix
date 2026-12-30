@@ -73,7 +73,7 @@ case class DefaultTestContextFactory(
   ): IO[Unit] =
     if (setup.runners) startup.invoker.invoke(context, arguments) else IO.unit
 
-  private val safeDefaults: Map[String, String] = Map(FatalErrorSettings.path + ".action" -> "log")
+  private val safeDefaults: Map[String, String] = Map(s"${FatalErrorSettings.path}.action" -> "log")
 
   private def commandLineProperties(arguments: ApplicationArguments): Map[String, String] =
     arguments.options.collect { case (name, value :: _) => name -> value }

@@ -76,16 +76,20 @@ final class AsyncDefinitionProcessor extends DefinitionProcessor {
       case single :: Nil => single
       case several       =>
         throw InvalidAsyncMethodException(
-          s"The @Async methods of bean '${definition.beanName}' are declared in several traits (" +
-            s"${several.map(_.getName).mkString(", ")}). Declare them in one trait, which other beans inject"
+          List(
+            s"The @Async methods of bean '${definition.beanName}' are declared in several traits",
+            s"(${several.map(_.getName).mkString(", ")}). Declare them in one trait, which other beans inject"
+          ).mkString(" ")
         )
     }
 
   private def declaringTrait(definition: BeanDefinition, method: Method, interfaces: List[Class[?]]): Class[?] =
     ProxyTraits.declaring(method, interfaces).getOrElse {
       throw InvalidAsyncMethodException(
-        s"${label(definition, method)} is not declared in a trait of the bean. Coilix runs it asynchronously through a proxy " +
+        List(
+          s"${label(definition, method)} is not declared in a trait of the bean. Coilix runs it asynchronously through a proxy",
           "of a trait, so declare the method in a trait that the bean extends and inject that trait"
+        ).mkString(" ")
       )
     }
 

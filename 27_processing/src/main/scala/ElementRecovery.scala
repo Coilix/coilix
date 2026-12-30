@@ -90,8 +90,10 @@ private[processing] case class ElementRecovery(
     DeadLetterEntry(shard.processor, shard.index, context.elementId, step.element, failure, context.attempt, context.delivery)
 
   private def failureOf[A](step: FailedStep[A], context: ElementContext, error: Throwable): String =
-    s"element ${described(context.elementId)} (delivery ${context.delivery}, attempt ${context.attempt}) after " +
+    List(
+      s"element ${described(context.elementId)} (delivery ${context.delivery}, attempt ${context.attempt}) after",
       s"${error.getClass.getName}: ${error.getMessage} at stage ${step.stage}"
+    ).mkString(" ")
 
   private def described(elementId: String): String =
     if (elementId.length > describedLength) s"${elementId.take(describedLength)}..." else elementId

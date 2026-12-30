@@ -23,8 +23,13 @@ case class LogFormat(colors: Boolean, zone: ZoneId) {
 
   /** The entry for `event`, without a trailing line separator. */
   def format(event: LogEvent): String =
-    s"${colored(LogFormat.Green, timestamps.format(event.time))} ${levelOf(event.level)} [${event.thread}] " +
-      s"${LoggerNames.shortened(event.logger)} - ${event.message}${contextOf(event.context)}${event.error.fold("")(stackOf)}"
+    s"${prefixOf(event)} ${LoggerNames.shortened(event.logger)} - ${messageOf(event)}"
+
+  private def prefixOf(event: LogEvent): String =
+    s"${colored(LogFormat.Green, timestamps.format(event.time))} ${levelOf(event.level)} [${event.thread}]"
+
+  private def messageOf(event: LogEvent): String =
+    s"${event.message}${contextOf(event.context)}${event.error.fold("")(stackOf)}"
 
   private def levelOf(level: LogLevel): String = {
     val padded = level.label.padTo(5, ' ')
@@ -43,7 +48,7 @@ case class LogFormat(colors: Boolean, zone: ZoneId) {
   private def stackOf(error: Throwable): String = {
     val text = StringWriter()
     error.printStackTrace(PrintWriter(text))
-    System.lineSeparator + text.toString.stripTrailing
+    s"${System.lineSeparator}${text.toString.stripTrailing}"
   }
 
   private def colored(color: String, text: String): String = if (colors) s"$color$text${LogFormat.Reset}" else text

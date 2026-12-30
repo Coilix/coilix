@@ -13,6 +13,8 @@ import dev.coilix.common.CoilixException
  */
 final class CollectedComponentConflictException(componentClass: Class[?], annotations: String)
     extends CoilixException(
-      s"Class ${componentClass.getName} is marked with @$annotations, which a module collects, so it cannot be a bean too. " +
+      List(
+        s"Class ${componentClass.getName} is marked with @$annotations, which a module collects, so it cannot be a bean too.",
         "Remove its component annotation"
+      ).mkString(" ")
     )

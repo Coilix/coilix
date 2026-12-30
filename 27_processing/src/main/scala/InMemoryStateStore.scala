@@ -36,8 +36,10 @@ case class InMemoryStateStore[K, S](slots: Ref[IO, Map[Int, Map[K, StoredState[K
   private def changed(shard: Shard, known: Int): IO[StateStore[K, S]] =
     IO.raiseError(
       CoilixException(
-        s"The states of ${shard.processor.name} have $known slots, but the shard $shard has ${shard.slots.slotCount}; " +
+        List(
+          s"The states of ${shard.processor.name} have $known slots, but the shard $shard has ${shard.slots.slotCount};",
           "changing the number of slots needs a migration of the states"
+        ).mkString(" ")
       )
     )
 }

@@ -24,8 +24,10 @@ case class InMemoryDeadLetterQueue(entries: Ref[IO, Vector[DeadLetterEntry[Any]]
     entries.update(_.filterNot(entry => entry.processor == processor && elementIds.contains(entry.elementId)))
 
   private def described(entry: DeadLetterEntry[Any]): String =
-    s"Element ${entry.elementId} of shard ${entry.processor.name}#${entry.shard} went to dead letters after " +
+    List(
+      s"Element ${entry.elementId} of shard ${entry.processor.name}#${entry.shard} went to dead letters after",
       s"${entry.failure.errorClass}: ${entry.failure.message} at stage ${entry.failure.stage}"
+    ).mkString(" ")
 }
 
 /** Creates in-memory dead letter queues. */
