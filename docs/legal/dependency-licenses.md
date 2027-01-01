@@ -1,6 +1,6 @@
 # Licencje zależności
 
-Źródło: `sbt <moduł>/dependencyLicenseInfo` i sekcje `<licenses>` w POM-ach z cache Coursiera, stan na 2026-10-29.
+Źródło: `sbt <moduł>/dependencyLicenseInfo` i sekcje `<licenses>` w POM-ach z cache Coursiera. Wersje odpowiadają `project/Dependencies.scala`.
 
 ## Audyt w buildzie
 
@@ -10,7 +10,7 @@
 
 | Zależność | Wersja | Licencja | Używa | Zgodna z Apache-2.0 |
 |---|---|---|---|---|
-| `org.scala-lang:scala3-library_3` | 3.10.0 | Apache-2.0 | wszystkie moduły Scali | tak |
+| `org.scala-lang:scala3-library_3` | 3.9.0 | Apache-2.0 | wszystkie moduły Scali | tak |
 | `org.slf4j:slf4j-api` | 2.0.20 | MIT | moduły z `@Slf4s` | tak |
 | `com.typesafe:config` | 1.4.9 | Apache-2.0 | `config` | tak |
 | `org.snakeyaml:snakeyaml-engine` | 3.2 | Apache-2.0 | `config` | tak |
@@ -19,7 +19,7 @@
 | `com.google.code.findbugs:jsr305` (przez reflections) | 3.0.2 | Apache-2.0 | `context` | tak |
 | `org.typelevel:cats-effect_3`, `cats-effect-kernel_3`, `cats-effect-std_3` | 3.7.1 | Apache-2.0 | `common`, `concurrency` | tak |
 | `org.typelevel:cats-core_3`, `cats-kernel_3` (przez cats-effect) | 2.13.0 | MIT | `concurrency` | tak |
-| `co.fs2:fs2-core_3` | 3.16.0 | MIT | `concurrency` | tak |
+| `co.fs2:fs2-core_3` | 3.16.0 | MIT | `concurrency`, `kafka` | tak |
 | `org.scodec:scodec-bits_3` (przez fs2-core) | 1.2.5 | BSD-3-Clause | `concurrency` | tak |
 | `org.slf4j:jul-to-slf4j`, `jcl-over-slf4j` | 2.0.20 | MIT, Apache-2.0 | `logging` | tak |
 | `org.apache.logging.log4j:log4j-to-slf4j`, `log4j-api` | 2.26.1 | Apache-2.0 | `logging` | tak |
@@ -34,13 +34,13 @@
 | `io.opentelemetry:opentelemetry-sdk`, `opentelemetry-sdk-common`, `opentelemetry-sdk-metrics`, `opentelemetry-sdk-trace`, `opentelemetry-sdk-logs` | 1.68.0 | Apache-2.0 | `opentelemetry` | tak |
 | `io.opentelemetry:opentelemetry-exporter-otlp`, `opentelemetry-exporter-otlp-common`, `opentelemetry-exporter-common`, `opentelemetry-exporter-sender-jdk` | 1.68.0 | Apache-2.0 | `opentelemetry` | tak |
 | `com.nimbusds:nimbus-jose-jwt` | 10.11 | Apache-2.0 | `keycloak` | tak |
-| `org.http4s:http4s-ember-client_3`, `http4s-client_3` | 0.23.39 | Apache-2.0 | `keycloak` | tak |
-| `org.typelevel:keypool_3` (przez http4s-ember-client) | 0.4.12 | MIT | `keycloak` | tak |
+| `org.http4s:http4s-ember-client_3`, `http4s-client_3` | 0.23.39 | Apache-2.0 | `keycloak`, `elasticsearch` | tak |
+| `org.typelevel:keypool_3` (przez http4s-ember-client) | 0.4.12 | MIT | `keycloak`, `elasticsearch` | tak |
 | `com.github.ben-manes.caffeine:caffeine` | 3.3.1 | Apache-2.0 | `cache` | tak |
 | `org.jspecify:jspecify`, `com.google.errorprone:error_prone_annotations` (przez caffeine) | 1.0.1, 2.50.0 | Apache-2.0 | `cache` | tak |
 | `io.circe:circe-core_3`, `circe-numbers_3` | 0.14.17 | Apache-2.0 | `json` | tak |
 | `io.circe:circe-jawn_3` | 0.14.17 | Apache-2.0 | `web-circe`, `keycloak-admin` | tak |
-| `org.typelevel:jawn-parser_3` (przez circe-jawn) | 1.8.0 | MIT | `web-circe` | tak |
+| `org.typelevel:jawn-parser_3` (przez circe-jawn) | 1.8.0 | MIT | `web-circe`, `keycloak-admin` | tak |
 | `org.sangria-graphql:sangria_3`, `sangria-core_3`, `sangria-derivation_3`, `sangria-ast_3`, `sangria-parser_3` | 4.2.19 | Apache-2.0 | `graphql` | tak |
 | `org.sangria-graphql:sangria-circe_3` | 1.3.2 | Apache-2.0 | `graphql` | tak |
 | `org.sangria-graphql:sangria-marshalling-api_3`, `sangria-streaming-api_3`, `macro-visit_3` (przez sangria) | 1.0.8, 1.0.3, 0.2.0 | Apache-2.0 | `graphql` | tak |
@@ -77,6 +77,10 @@ Nie są dystrybuowane z naszymi artefaktami, więc nie nakładają obowiązków 
 | Zależność | Licencja |
 |---|---|
 | `org.scalameta:munit` | Apache-2.0 |
+| `org.typelevel:munit-cats-effect_3`, `cats-effect-testkit_3` (testy kodu w `IO`) | Apache-2.0 |
+| `io.opentelemetry:opentelemetry-sdk-testing` (testy metryk) | Apache-2.0 |
+| `com.github.dasniko:testcontainers-keycloak` (testy `keycloak` i `keycloak-admin`) | Apache-2.0 |
+| `com.icegreen:greenmail` (testy `keycloak-admin`, serwer SMTP) | Apache-2.0 |
 | `org.slf4j:slf4j-simple` (testy) | MIT |
 | `org.apache.logging.log4j:log4j-slf4j2-impl`, `log4j-core`, `log4j-api` (testy `concurrency`, bo `slf4j-simple` ma MDC, które niczego nie przechowuje) | Apache-2.0 |
 | `io.github.embeddedkafka:embedded-kafka_3` (testy `kafka` i `demo`, broker Kafki w JVM testu) | MIT |

@@ -9,8 +9,8 @@ Narzędzie i adres wybiera [ADR 0010](../docs/adr/0010-docusaurus-documentation-
 ## Stan obecny
 
 - Każdy publiczny element modułów `01`–`10` ma Scaladoc albo Javadoc (kroki 2–4).
-- Szkielet `99_docs` jest gotowy (krok 5): projekt sbt `docs`, wspólna strona Scaladoc z Javadoc (`sbt docs/apiSite`), Docusaurus z językami EN i PL, przełącznikiem wersji i stroną `/changelog`, skrypty sprawdzające i job `Documentation site` w CI. Na stronie jest jedna strona przewodnika: Getting started › First application.
-- Nie ma jeszcze pozostałych przewodników ani publikacji na `docs.coilix.dev`.
+- Szkielet `99_docs` jest gotowy (krok 5): projekt sbt `docs`, wspólna strona Scaladoc z Javadoc (`sbt docs/apiSite`), Docusaurus z językami EN i PL, przełącznikiem wersji i stroną `/changelog`, skrypty sprawdzające i job `Documentation site` w CI. Workflow publikacji `docs.yml` też jest gotowy.
+- Na stronie są Getting started › First application i 28 przewodników w dziale Guides, w obu językach. Nie ma jeszcze działów Reference i Migration ani publikacji na `docs.coilix.dev`, która nastąpi przy `core-v0.1.0`.
 
 ## Zakres
 

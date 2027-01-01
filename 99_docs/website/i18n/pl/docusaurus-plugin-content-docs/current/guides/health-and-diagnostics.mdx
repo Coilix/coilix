@@ -32,7 +32,7 @@ Wątek diagnostyki wykonuje `state` każdego wskaźnika co `coilix.diagnostics.i
 
 <CodeBlock language="scala" title="OrderIntake.scala">{OrderIntake}</CodeBlock>
 
-Endpointy zdrowia po HTTP przyjdą z modułem web. Do tego czasu `Health` czyta się we własnym kodzie, na przykład `health.readiness.map(_ == HealthStatus.Up)`: `liveness`, `readiness` i `indicators` zwracają `IO` ze stanem z ostatniego odświeżenia. `health.refresh()` daje najnowszy stan od razu.
+Moduł `web` odpowiada na pytania o zdrowie po HTTP na [porcie zarządzania](http-endpoints.mdx). Własny kod czyta bean `Health`, na przykład `health.readiness.map(_ == HealthStatus.Up)`: `liveness`, `readiness` i `indicators` zwracają `IO` ze stanem z ostatniego odświeżenia. `health.refresh()` daje najnowszy stan od razu.
 
 ## Kontrole wątków
 

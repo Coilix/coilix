@@ -35,7 +35,7 @@ final class Greeter(users: UserService) extends ApplicationRunner {
 object App extends CoilixIOApp
 ```
 
-`CoilixIOApp` starts the application as an `IOApp` of cats-effect: it scans the package of the application object, creates the beans, injects them through constructors, loads `application.yaml` (or `.conf`, `.properties`) from the classpath calls every `ApplicationRunner` and runs until `SIGTERM` or Ctrl+C closes the context.
+`CoilixIOApp` starts the application as an `IOApp` of cats-effect: it scans the package of the application object, creates the beans, injects them through constructors, loads `application.yaml` (or `.conf`, `.properties`) from the classpath, calls every `ApplicationRunner` and runs until `SIGTERM` or Ctrl+C closes the context.
 
 ## Features
 
@@ -43,21 +43,44 @@ object App extends CoilixIOApp
 - `@Configuration` classes with `@Bean` methods,
 - configuration from HOCON, YAML and properties files, command-line options and system properties, bound with `@Value` and `@ConfigurationProperties` to scalars, collections, options and case classes,
 - every framework component can be replaced in configuration with a `class` key under its `coilix.*` path,
-- `@Slf4s` compiler plugin that adds an SLF4J `log` field, with an [IntelliJ IDEA plugin](https://github.com/Coilix/coilix-intellij) that makes the field visible in the editor.
+- work in cats-effect `IO`: beans made by `IO` and `Resource`, `@Scheduled` and `@Async` methods, application events and lifecycle methods,
+- health checks, graceful shutdown in phases and a reaction to fatal errors,
+- profiles, conditional beans, value types, and contexts for munit tests,
+- `@Slf4s` compiler plugin that adds an SLF4J `log` field and `logF`, the same logger in `IO`, with an [IntelliJ IDEA plugin](https://github.com/Coilix/coilix-intellij) that makes the fields visible in the editor.
 
 ## Modules
 
 | Artifact | Contents |
 |---|---|
-| `coilix-common` | shared types |
+| `coilix-common` | shared types, validation, messages, registries and the protobuf codec |
 | `coilix-annotations` | runtime annotations (Java) |
-| `coilix-compiler-plugin` | `@Slf4s` compiler plugin |
+| `coilix-compiler-plugin` | compiler plugin for `@Slf4s` and `@Registered` |
 | `coilix-config` | configuration loading and component overrides |
 | `coilix-context` | the IoC container |
+| `coilix-concurrency` | the cats-effect runtime, executors, `@Scheduled` and `@Async` |
+| `coilix-cluster` | identity of a replica and calls between replicas |
+| `coilix-events` | application events in memory |
+| `coilix-diagnostics` | health and thread checks |
+| `coilix-cache` | caches on Caffeine, `@Cacheable` |
+| `coilix-security` | roles, permissions and access rules |
+| `coilix-i18n` | translated messages |
+| `coilix-metrics` | metrics on the OpenTelemetry API |
+| `coilix-entity` | entities, queries and repositories, independent of the store |
 | `coilix-boot` | application startup |
 | `coilix-testkit` | Coilix contexts in munit tests (test dependency) |
 
-Optional modules add HTTP endpoints, background processors, Kafka, JSON and GraphQL, Keycloak, OpenTelemetry, logging, and entities in Elasticsearch (`coilix-elasticsearch`).
+Optional modules are versioned separately from the core:
+
+| Artifact | Contents |
+|---|---|
+| `coilix-web`, `coilix-web-circe` | HTTP endpoints on http4s, with JSON bodies |
+| `coilix-json`, `coilix-graphql` | JSON on circe and GraphQL types on Sangria |
+| `coilix-processing` | background processors split into shards |
+| `coilix-kafka`, `coilix-processing-kafka` | Kafka clients and processors that read topics |
+| `coilix-keycloak`, `coilix-keycloak-admin` | Keycloak tokens and its Admin API |
+| `coilix-opentelemetry` | metrics for Prometheus and over OTLP |
+| `coilix-logging` | logging backend with levels from the configuration |
+| `coilix-elasticsearch`, `coilix-elasticsearch-testkit` | entities in Elasticsearch and their tests |
 
 ## Installation
 

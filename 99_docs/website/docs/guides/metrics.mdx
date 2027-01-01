@@ -15,7 +15,7 @@ This page shows how an application records its own metrics and how Coilix export
 
 ## Add the modules
 
-The `metrics` module comes with the core. Add the `opentelemetry` module to export the metrics:
+Add the `opentelemetry` module, which brings `metrics`, to export the metrics. A library that only records them needs `coilix-metrics`, which also comes with `web`, `processing`, `kafka`, `keycloak` and `elasticsearch`:
 
 ```scala
 libraryDependencies += "dev.coilix" %% "coilix-opentelemetry" % "<version>"
@@ -80,6 +80,7 @@ An application that builds its own OpenTelemetry SDK provides it as a bean of ty
 | `coilix_kafka_request_latency_seconds` | `client`, `kind` (`producer` or `consumer`) | the average time of a request of the Kafka clients |
 | `coilix_keycloak_tokens_total` | `realm` (`unknown` for no allowed realm), `result` (`valid`, `invalid` or `unavailable`) | the tokens checked by the `keycloak` module |
 | `coilix_keycloak_requests_duration_seconds` | `client`, `operation`, `status` (or `error`) | the requests to Keycloak: key sets (`jwks`) and introspection with the realm as `client`, and the token and Admin API calls of an admin client with the method and path template as `operation` |
+| `coilix_elasticsearch_*`, `coilix_sequence_*`, `coilix_entity_change_listener_failures_total` | listed in [Entities](entities.mdx) | the `elasticsearch` module |
 
 The Kafka metrics are read from the metrics that the clients measure themselves, while the clients are open. Values of clients with the same tags, such as two consumers of one group, are added up. The consumers name a topic as Kafka does in its metrics, with each `.` replaced by `_`. Tokens answered from the `keycloak-tokens` cache are not checked again, so they are not counted again.
 

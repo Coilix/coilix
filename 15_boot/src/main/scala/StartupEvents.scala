@@ -13,7 +13,7 @@ import dev.coilix.events.EventPublisher
 /**
  * Publishes the startup events of the framework around the runners of a started context: [[dev.coilix.events.ContextReady]]
  * before them, [[dev.coilix.events.ApplicationStarted]] after them, and [[dev.coilix.events.ApplicationFailed]] when either
- * event or a runner fails. The listeners of the events are called in `IO.blocking`.
+ * event or a runner fails. The listeners run as for any other event of the publisher.
  *
  * A [[dev.coilix.boot.CoilixIOApp]] and the test contexts of the testkit start the same way. A context without the events module,
  * disabled with `coilix.modules.events.enabled = false`, publishes nothing.

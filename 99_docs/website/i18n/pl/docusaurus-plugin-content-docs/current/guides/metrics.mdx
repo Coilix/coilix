@@ -15,7 +15,7 @@ Ta strona pokazuje, jak aplikacja zapisuje własne metryki i jak Coilix wystawia
 
 ## Dodaj moduły
 
-Moduł `metrics` przychodzi z rdzeniem. Żeby wystawić metryki, dodaj moduł `opentelemetry`:
+Żeby wystawić metryki, dodaj moduł `opentelemetry`, który dołącza `metrics`. Bibliotece, która tylko je zapisuje, wystarczy `coilix-metrics`, który przychodzi też z `web`, `processing`, `kafka`, `keycloak` i `elasticsearch`:
 
 ```scala
 libraryDependencies += "dev.coilix" %% "coilix-opentelemetry" % "<version>"
@@ -80,6 +80,7 @@ Aplikacja, która sama buduje SDK OpenTelemetry, udostępnia je jako bean typu `
 | `coilix_kafka_request_latency_seconds` | `client`, `kind` (`producer` albo `consumer`) | średni czas żądania klientów Kafki |
 | `coilix_keycloak_tokens_total` | `realm` (`unknown`, gdy żaden dozwolony realm), `result` (`valid`, `invalid` albo `unavailable`) | tokeny sprawdzone przez moduł `keycloak` |
 | `coilix_keycloak_requests_duration_seconds` | `client`, `operation`, `status` (albo `error`) | żądania do Keycloaka: zbiory kluczy (`jwks`) i introspekcja z realmem jako `client` oraz token i wywołania Admin API klienta administracyjnego z metodą i szablonem ścieżki jako `operation` |
+| `coilix_elasticsearch_*`, `coilix_sequence_*`, `coilix_entity_change_listener_failures_total` | opisane w [Encjach](entities.mdx) | moduł `elasticsearch` |
 
 Metryki Kafki pochodzą z metryk, które klienci mierzą sami, dopóki są otwarci. Wartości klientów z tymi samymi tagami, np. dwóch konsumentów jednej grupy, się sumują. Konsumenci nazywają temat tak jak Kafka w swoich metrykach, z każdą `.` zamienioną na `_`. Tokeny podane z cache `keycloak-tokens` nie są sprawdzane ponownie, więc nie są też ponownie liczone.
 

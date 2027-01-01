@@ -9,8 +9,8 @@
 
   | Grupa | Moduły | Tag |
   |---|---|---|
-  | `core` | `common`, `annotations`, `compiler-plugin`, `config`, `context`, `concurrency`, `cluster`, `events`, `boot`, `testkit` | `core-vX.Y.Z` |
-  | moduł funkcji, np. `web` | jeden moduł funkcji z jego integracjami i testkitem (`web`, `kafka`, `elasticsearch`) | `web-vX.Y.Z` |
+  | `core` | `common`, `annotations`, `compiler-plugin`, `config`, `context`, `concurrency`, `cluster`, `events`, `diagnostics`, `cache`, `security`, `i18n`, `metrics`, `entity`, `boot`, `testkit` | `core-vX.Y.Z` |
+  | moduł funkcji, np. `web` | jeden moduł funkcji z jego integracjami i testkitem (`web`, `processing`, `logging`, `kafka`, `json`, `keycloak`, `opentelemetry`, `elasticsearch`) | `web-vX.Y.Z` |
 
   Moduły rdzenia mają zawsze tę samą wersję i wychodzą razem, nawet jeśli któryś się nie zmienił, więc użytkownik nie sprawdza, które wersje rdzenia do siebie pasują. Moduł funkcji wychodzi niezależnie od rdzenia i od innych modułów funkcji.
 - **Przynależność do grupy jest tylko w `build.sbt`:** moduł rdzenia dostaje `.settings(coreGroup)`, a moduł funkcji `.settings(featureGroup("<id>"))`. Lista grup jest w `ReleaseGroups.buildSettings(...)` w `build.sbt`, a logika w `project/ReleaseGroups.scala`. `sbt "show releaseGroup"` pokazuje grupę każdego modułu. Moduły niepublikowane bez grupy (`demo`, `docs`) i root mają wersję grupy `core`.
@@ -57,7 +57,7 @@ Scala 3 jest kompatybilna tylko wstecz: biblioteka skompilowana Scalą 3.N dzia�
 
 ## Changelog
 
-Changelog to katalog `changelog/` z podkatalogiem dla każdej grupy wydań (`core`, `intellij`, moduły funkcji, [ADR 0011](../adr/0011-release-groups-and-changelog-files.md)). Grupa ma plik `unreleased.md` ze zmianami po ostatnim wydaniu i plik `<wersja>.md` dla każdego wydania, z nagłówkiem `version`, `date` i (dla modułu funkcji) `requires-core`. Treść jest w formacie [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) z sekcjami `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`. Wpis zawiera ID taska (`COILIX-00004`). Zmiana niezgodna jest oznaczona **BREAKING** i opisuje migrację.
+Changelog to katalog `changelog/` z podkatalogiem dla każdej grupy wydań (`core` i moduły funkcji, [ADR 0011](../adr/0011-release-groups-and-changelog-files.md)). Grupa ma plik `unreleased.md` ze zmianami po ostatnim wydaniu i plik `<wersja>.md` dla każdego wydania, z nagłówkiem `version`, `date` i (dla modułu funkcji) `requires-core`. Treść jest w formacie [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) z sekcjami `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`. Wpis zawiera ID taska (`COILIX-00004`). Zmiana niezgodna jest oznaczona **BREAKING** i opisuje migrację.
 
 Pełny opis formatu jest w [changelog/README.md](../../changelog/README.md). Format wszystkich plików sprawdza job `Documentation site` w każdym PR (`npm run check`), a obecność wpisu sprawdza przegląd PR.
 
@@ -69,6 +69,6 @@ Kroki dla opiekuna są w [docs/process/development.md](../process/development.md
 - `.github/workflows/release.yml`: na każdy tag `<grupa>-v*` sprawdzenie tagu i pliku changelogu (`99_docs/website/scripts/release-tag.mjs`), `sbt "releaseVerify <grupa> <wersja>"` (testy, licencje, MiMa i `checkReleasedCore` modułów grupy), `sbt ci-release` (podpis PGP i publikacja na Maven Central przez Central Portal) i GitHub Release z notatkami. Tag z sufiksem wersji (`-M1`, `-RC1`) daje pre-release.
 - Publikacja obejmuje tylko jedną grupę: zmienna `RELEASE_GROUP` ustawia `publish / skip` w modułach innych grup (`ThisBuild / releaseGroupFilter`). Moduły z `unpublished` nie są publikowane nigdy, więc grupa bez publikowanych modułów nie ma czego wydać i `releaseVerify` ją odrzuca.
 - PR wydania przygotowuje lokalny skrypt `npm run prepare-release -- <grupa> <wersja>` ([kroki](../process/development.md#wydanie)).
-- Do zrobienia później: publikacja dokumentacji na GitHub Pages (COILIX-00007).
+- Po publikacji artefaktów job `docs` uruchamia `.github/workflows/docs.yml`, który publikuje stronę `docs.coilix.dev` ([zasady](../process/documentation.md#publikacja)). Pierwsza publikacja nastąpi przy `core-v0.1.0`.
 
 Sekrety repozytorium wymagane przez `release.yml`: `PGP_SECRET`, `PGP_PASSPHRASE`, `SONATYPE_USERNAME`, `SONATYPE_PASSWORD` (token z Central Portal).

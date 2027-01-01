@@ -56,9 +56,9 @@ Coilix rejestruje taki bean jako proxy traitu, więc inne beany wstrzykują `Inv
 
 ## Kontekst logowania w zadaniach
 
-Zadanie działa na innym wątku, ale jego wpisy w logu zachowują MDC wątku, który je przekazał, np. identyfikator żądania wstawiony przez filtr HTTP. Coilix kopiuje MDC przy przekazaniu zadania, przez `execute`, `submit`, `executionContext`, metodę `@Async` albo asynchronicznego odbiorcę zdarzeń, albo przy zaplanowaniu zadania, a po zakończeniu zadania oddaje wątkowi jego własne MDC, więc nic nie przechodzi do następnego zadania wątku z puli. Ustaw `coilix.concurrency.propagate-mdc: false`, żeby to wyłączyć.
+Zadanie działa na innym wątku, ale jego wpisy w logu zachowują MDC wątku, który je przekazał, np. identyfikator żądania wstawiony przez filtr HTTP. Coilix kopiuje MDC przy przekazaniu zadania wykonawcy, przez `execute`, `submit` albo `executionContext`, a po zakończeniu zadania oddaje wątkowi jego własne MDC, więc nic nie przechodzi do następnego zadania wątku z puli. Ustaw `coilix.concurrency.propagate-mdc: false`, żeby to wyłączyć. Fibery metod `@Async` i asynchronicznych odbiorców zdarzeń przejmują MDC fibera, który je uruchomił, gdy aplikacja loguje przez `coilix-logging` (zobacz [Logowanie](logging.mdx#mdc-w-fiberach)).
 
-MDC wymaga backendu logowania, który je przechowuje, np. Logback albo Log4j 2. `slf4j-simple` ignoruje MDC. Przy Log4j 2 ustaw `shutdownHook="disable"` w jego `Configuration`: inaczej Log4j przestaje logować we własnym hooku zamykania, gdy Coilix jeszcze zamyka aplikację, i ostatnie wpisy przepadają.
+MDC wymaga backendu logowania, który je przechowuje, np. `coilix-logging`, Logback albo Log4j 2. `slf4j-simple` ignoruje MDC. Przy Log4j 2 ustaw `shutdownHook="disable"` w jego `Configuration`: inaczej Log4j przestaje logować we własnym hooku zamykania, gdy Coilix jeszcze zamyka aplikację, i ostatnie wpisy przepadają.
 
 Inne wartości związane z wątkiem przechodzą tak samo. Bean implementujący `ContextPropagator` pobiera wartość przy przekazaniu zadania i przywraca ją wokół zadania. Tutaj tenant wywołującego idzie za raportem na pulę obliczeniową:
 
@@ -98,13 +98,13 @@ Wszystkie klucze pod `coilix.concurrency` są opcjonalne. Ta konfiguracja daje p
 
 <CodeBlock language="yaml" title="application.yaml">{TasksYaml}</CodeBlock>
 
-Bez konfiguracji pula obliczeniowa ma `compute.threads` równe liczbie procesorów dostępnych dla JVM, czyli w kontenerze jego limitowi CPU. Wykonawca blokujący nie ma limitu, używa wątków wirtualnych, a przy `blocking.virtual-threads: false` używa najwyżej `blocking.platform-threads` wątków platformowych (domyślnie 64). Obaj przy zatrzymaniu aplikacji czekają 30 sekund na trwające zadania.
+Bez konfiguracji pula obliczeniowa ma `compute.threads` równe liczbie procesorów dostępnych dla JVM, czyli w kontenerze jego limitowi CPU. Wykonawca blokujący nie ma limitu, używa wątków wirtualnych, a przy `blocking.virtual-threads: false` używa najwyżej `blocking.platform-threads` wątków platformowych (domyślnie 64). Przy zatrzymaniu aplikacji wykonawca blokujący czeka na trwające zadania do `blocking.shutdown-timeout` (domyślnie 30 sekund).
 
 Trzymaj mniej więcej jeden wątek obliczeniowy na procesor. Więcej równocześnie liczących wątków niż procesorów sprawia tylko, że system przełącza się między nimi.
 
 ## Co się dzieje przy zatrzymaniu aplikacji
 
-Metody `@Scheduled` zatrzymują się najpierw: ich fibery są anulowane w fazie zamykania `Producers` opisanej w [cyklu życia beana](bean-lifecycle.mdx#reagowanie-na-cały-kontekst). Wykonawcy są zamykani jak inne beany przy zamykaniu kontekstu aplikacji, po beanach, które z nich korzystają. Każdy z nich czeka do `shutdown-timeout` na trwające zadania, przerywa te, które nadal działają, i zapisuje w logu ostrzeżenie z liczbą niedokończonych zadań.
+Metody `@Scheduled` zatrzymują się najpierw: ich fibery są anulowane w fazie zamykania `Producers` opisanej w [cyklu życia beana](bean-lifecycle.mdx#reagowanie-na-cały-kontekst). Wykonawca blokujący jest zamykany jak inne beany przy zamykaniu kontekstu aplikacji, po beanach, które z niego korzystają. Czeka do `shutdown-timeout` na trwające zadania, przerywa te, które nadal działają, i zapisuje w logu ostrzeżenie z liczbą niedokończonych zadań. Pula obliczeniowa kończy się z runtime'em aplikacji i nie czeka na zadania, więc bean, który przekazuje zadania do `TaskExecutor`, czeka na nie we własnej metodzie `@PreDestroy`.
 
 ## Własny wykonawca
 

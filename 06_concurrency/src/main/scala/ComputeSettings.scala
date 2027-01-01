@@ -15,9 +15,11 @@ import scala.concurrent.duration.FiniteDuration
  *   the number of platform threads, by default the number of processors available to the JVM, which in a container is its CPU
  *   limit
  * @param threadNamePrefix
- *   the beginning of each thread name, followed by a number
+ *   the beginning of each thread name, followed by a number, in an [[dev.coilix.concurrency.ExecutorServiceTaskExecutor]]; the
+ *   threads of the default `taskExecutor` bean are always named `io-compute-<number>`
  * @param shutdownTimeout
- *   how long closing the context waits for started tasks before interrupting them
+ *   how long closing an [[dev.coilix.concurrency.ExecutorServiceTaskExecutor]] waits for started tasks before interrupting them;
+ *   the default `taskExecutor` bean does not wait
  */
 final case class ComputeSettings(
   threads:          Int            = Runtime.getRuntime.availableProcessors,

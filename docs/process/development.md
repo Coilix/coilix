@@ -76,7 +76,7 @@ Status w `tasks/README.md` zmienia się na „zrobiony” w ostatnim PR taska. T
 - Kryteria akceptacji z pliku taska spełnione.
 - `sbt testFull`, `sbt doc` (bez zepsutych linków) i `sbt demo/run` przechodzą.
 - Każda nowa klasa ma testy, każdy publiczny element w `src/main` ma Scaladoc.
-- Zmiana widoczna dla użytkownika ma opis w przewodniku po angielsku i po polsku ([zasady dokumentacji](documentation.md)). Obowiązuje od powstania przewodników w COILIX-00007.
+- Zmiana widoczna dla użytkownika ma opis w przewodniku po angielsku i po polsku ([zasady dokumentacji](documentation.md)).
 - Wpis w `changelog/<grupa>/unreleased.md` z ID taska, z **BREAKING** i instrukcją migracji przy zmianie niezgodnej.
 - `CLAUDE.md`, dokumenty w `docs/` (w tym tabela punktów rozszerzeń w `docs/architecture/overview.md`) i status w `tasks/README.md` zaktualizowane.
 - Decyzja architektoniczna ma ADR w `docs/adr/`.
@@ -89,7 +89,7 @@ Projekt ma na razie jednego opiekuna, więc przegląd to samodzielne przejście 
 - Czy zmiana zmienia publiczne API albo klucz configu? Jeśli tak, czy to jest odnotowane jako **BREAKING** i czy numer następnej wersji to uwzględnia?
 - Czy usuwany element był najpierw oznaczony `@deprecated`?
 - Czy żaden tekst, komunikat ani test nie jest skopiowany ani sparafrazowany ze Springa?
-- Czy rdzeń (`common`, `annotations`, `config`, `context`, `boot`) nie zależy od modułów funkcji?
+- Czy rdzeń (moduły `01`–`16`) nie zależy od modułów funkcji?
 - Czy komunikaty błędów mówią użytkownikowi, co zrobić?
 
 ## Wydanie
@@ -126,7 +126,7 @@ Każda grupa wydań (`core` albo moduł funkcji) ma własne wersje i tagi `<grup
 
 Wydania przedpremierowe (`<grupa>-vX.Y.Z-M1`, `<grupa>-vX.Y.Z-RC1`) idą tą samą drogą. `-M` to kamień milowy bez gwarancji stabilności API, `-RC` to kandydat, w którym zmieniają się już tylko poprawki.
 
-Moduł funkcji da się wydać dopiero po zdjęciu z niego `unpublished`.
+Modułu z `unpublished` w `build.sbt` (teraz `demo`, `docs` i narzędzia) nie da się wydać.
 
 ## Utrzymanie starszej linii
 
