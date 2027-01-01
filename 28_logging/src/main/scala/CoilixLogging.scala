@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory
  * The logging of the process when the `logging` module is the SLF4J provider: one [[dev.coilix.logging.CoilixLoggerFactory]],
  * because SLF4J keeps one provider for the whole JVM.
  *
- * It starts with the settings of the configuration files, system properties and environment variables, read before any
+ * It starts with the settings of the configuration files and system properties, read before any
  * context exists, and the [[dev.coilix.logging.LogLevels]] bean applies the settings of the context, with command-line options,
  * when the context starts.
  */

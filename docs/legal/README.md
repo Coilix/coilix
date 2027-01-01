@@ -23,9 +23,9 @@ Wszystkie decyzje zatwierdzone 2026-10-29.
 | 2 | Nagłówki licencyjne w plikach | brak, tylko `LICENSE` i `NOTICE` | [license-decision.md](license-decision.md#nagłówki-w-plikach) |
 | 3 | Model kontrybucji | DCO (`Signed-off-by`), bez CLA | [license-decision.md](license-decision.md#kontrybucje) |
 | 4 | `groupId` i pakiety | `dev.coilix` (domena [coilix.dev](https://coilix.dev)) | [publication-checklist.md](publication-checklist.md#przestrzeń-nazw) |
-| 5 | Wersjonowanie | SemVer, jedna wersja dla wszystkich modułów, `early-semver`, wersja z tagu | [../architecture/versioning.md](../architecture/versioning.md) |
+| 5 | Wersjonowanie | SemVer, `early-semver`, wersja z tagu; osobne wersje rdzenia i modułów funkcji od [ADR 0011](../adr/0011-release-groups-and-changelog-files.md) (pierwotnie jedna wersja dla wszystkich modułów) | [../architecture/versioning.md](../architecture/versioning.md) |
 | 6 | Wersja Scali publikowanych artefaktów | Scala 3.9 LTS zamiast 3.10 | [../architecture/versioning.md](../architecture/versioning.md#wersja-scali-i-jdk) |
-| 7 | Niezależność modułów | `data`, `web`, `security` opcjonalne, podłączane przez SPI | [../architecture/modularity.md](../architecture/modularity.md) |
+| 7 | Niezależność modułów | moduły funkcji (np. `web`, `elasticsearch`) opcjonalne, podłączane przez SPI; model autoryzacji `security` jest w rdzeniu ([ADR 0073](../adr/0073-authorization-model-in-core.md)) | [../architecture/modularity.md](../architecture/modularity.md) |
 
 ## Pytania do autora
 

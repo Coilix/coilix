@@ -44,6 +44,9 @@ The module works with the latest Elasticsearch. Its beans exist only when the cl
 | `request-timeout` | `30s` | the longest wait for a response |
 | `concurrency.reads`, `concurrency.writes` | `64`, `16` | the requests sent at the same time; more wait for a free place |
 | `connections.max-total` | `100` | the pool of connections, at least the reads and writes together, checked at startup |
+| `connections.max-per-node` | `100` | the connections to one node |
+| `connections.idle-timeout` | `60s` | how long an unused connection stays open |
+| `stream.batch-size`, `stream.keep-alive` | `500`, `1m` | how streams read: documents in a batch and how long the view of the index is kept |
 | `bulk.max-documents`, `bulk.max-bytes`, `bulk.parallelism` | `1000`, `5242880`, `4` | the batches of bulk writes |
 | `retry.max-attempts`, `retry.initial-delay`, `retry.max-delay` | `5`, `100ms`, `5s` | how requests answered with `429` or `503` are sent again |
 | `modify-attempts` | `3` | how many times `modify` reads and writes a document that someone else changes |

@@ -32,7 +32,7 @@ The diagnostics thread runs `state` of every indicator every `coilix.diagnostics
 
 <CodeBlock language="scala" title="OrderIntake.scala">{OrderIntake}</CodeBlock>
 
-Health endpoints over HTTP will come with the web module. Until then, read `Health` from your own code, for example `health.readiness.map(_ == HealthStatus.Up)`: `liveness`, `readiness` and `indicators` return `IO` with the state of the last refresh. Call `health.refresh()` when you need the newest state at once.
+The `web` module answers health checks over HTTP on its [management port](http-endpoints.mdx#the-management-port). Your own code reads the `Health` bean, for example `health.readiness.map(_ == HealthStatus.Up)`: `liveness`, `readiness` and `indicators` return `IO` with the state of the last refresh. Call `health.refresh()` when you need the newest state at once.
 
 ## Thread checks
 

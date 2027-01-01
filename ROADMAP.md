@@ -16,28 +16,38 @@ The goal of the first release is a usable dependency injection container with co
 | COILIX-00022 | value types (`@ValueType`, `Secret`), enums (`@Enumerated`), validation and `EditOption` | done |
 | COILIX-00014 | profiles and conditional beans | done |
 | COILIX-00013 | test support module (`coilix-testkit`) | done |
-| COILIX-00007 | versioned API documentation site | planned |
+| COILIX-00007 | versioned API documentation site with guides | in progress |
 | COILIX-00009 | first release to Maven Central | in progress |
 
 ## 0.2 and later
 
-| Task | Feature |
-|---|---|
-| COILIX-00005 | managed thread pools, `@Async` and `@Scheduled` |
-| COILIX-00015 | prototype and lazy beans, `Provider[T]` |
-| COILIX-00016 | application events |
-| COILIX-00017 | startup benchmarks |
-| COILIX-00018 | `sbt new` project template |
-| COILIX-00020 | cats-effect integration: `IO` and `Resource` beans, `IORuntime` from Coilix pools, `CoilixIOApp` |
-| COILIX-00040 | `security` core module: principal, roles and permissions as code, deny by default |
-| COILIX-00023 | `web` module on http4s and Ember: HTTP contracts as annotated traits, typed errors, management port |
-| COILIX-00041 | `cache` core module on Caffeine, then `@Cacheable` |
-| COILIX-00042 | `keycloak` module: token validation with JWKS for several realms |
-| COILIX-00024 | JSON on circe: `EncoderObject`, `DecoderObject` and `JsonObject` handles, declarative type shape, the HTTP bridge |
-| COILIX-00025 | GraphQL types on Sangria: `derives InputObject` and `derives OutputObject` handles |
-| COILIX-00047 | HTTP client |
-| COILIX-00049 | `entity` core module and `elasticsearch`: typed identifiers, repositories with revisions, mappings from types, sequences |
-| COILIX-00054 | GraphQL queries and mutations from annotated methods (not yet specified) |
+Much of this is already in the code and will be part of the first release.
+
+| Task | Feature | Status |
+|---|---|---|
+| COILIX-00005 | managed thread pools, `@Async` and `@Scheduled` | done |
+| COILIX-00015 | prototype and lazy beans, `Provider[T]` | done |
+| COILIX-00016 | application events | done |
+| COILIX-00017 | startup benchmarks | planned |
+| COILIX-00018 | `sbt new` project template | planned |
+| COILIX-00020 | cats-effect integration: `IO` and `Resource` beans, `IORuntime` from Coilix pools, `CoilixIOApp` | done |
+| COILIX-00040 | `security` core module: principal, roles and permissions as code, deny by default | done |
+| COILIX-00023 | `web` module on http4s and Ember: HTTP contracts as annotated traits, typed errors, management port | in progress |
+| COILIX-00041 | `cache` core module on Caffeine, then `@Cacheable` | done |
+| COILIX-00042 | `keycloak` module: token validation with JWKS for several realms | done |
+| COILIX-00024 | JSON on circe: `EncoderObject`, `DecoderObject` and `JsonObject` handles, declarative type shape, the HTTP bridge | done |
+| COILIX-00025 | GraphQL types on Sangria: `derives InputObject` and `derives OutputObject` handles | done |
+| COILIX-00047 | HTTP client | planned |
+| COILIX-00049 | `entity` core module and `elasticsearch`: typed identifiers, repositories with revisions, mappings from types, sequences | done |
+| COILIX-00054 | GraphQL queries and mutations from annotated methods (not yet specified) | planned |
+| COILIX-00026 | `processing` module: background processors with shards, supervision and failure handling; more connectors follow | in progress |
+| COILIX-00027 | `cluster` core module: identity of a replica and calls between replicas; a network transport follows | in progress |
+| COILIX-00030 | `diagnostics` core module: fatal errors, health and thread checks; virtual threads and memory follow | in progress |
+| COILIX-00032 | `kafka` and `processing-kafka` modules on fs2-kafka | done |
+| COILIX-00033 | `logging` module with levels from the configuration, and `logF` for code in `IO` | done |
+| COILIX-00034 | `i18n` core module: message catalogs and translated errors | done |
+| COILIX-00044 | `metrics` core module and `opentelemetry` module | done |
+| COILIX-00050 | registries of annotated objects (`@Registered`) | done |
 
 ## Known limitations
 

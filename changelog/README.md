@@ -4,12 +4,15 @@ Each release group of Coilix has its own directory and its own versions:
 
 | Directory | Group | Tag |
 |---|---|---|
-| `core/` | `coilix-common`, `coilix-annotations`, `coilix-compiler-plugin`, `coilix-config`, `coilix-context`, `coilix-boot`, `coilix-testkit` | `core-vX.Y.Z` |
+| `core/` | `coilix-common`, `coilix-annotations`, `coilix-compiler-plugin`, `coilix-config`, `coilix-context`, `coilix-concurrency`, `coilix-cluster`, `coilix-events`, `coilix-diagnostics`, `coilix-cache`, `coilix-security`, `coilix-i18n`, `coilix-metrics`, `coilix-entity`, `coilix-boot`, `coilix-testkit` | `core-vX.Y.Z` |
 | `processing/` | `coilix-processing-annotations`, `coilix-processing` | `processing-vX.Y.Z` |
 | `logging/` | `coilix-logging` | `logging-vX.Y.Z` |
-| `web/` | `coilix-web` | `web-vX.Y.Z` |
+| `web/` | `coilix-web`, `coilix-web-circe` | `web-vX.Y.Z` |
+| `json/` | `coilix-json`, `coilix-graphql` | `json-vX.Y.Z` |
+| `kafka/` | `coilix-kafka`, `coilix-processing-kafka` | `kafka-vX.Y.Z` |
+| `keycloak/` | `coilix-keycloak`, `coilix-keycloak-admin` | `keycloak-vX.Y.Z` |
+| `opentelemetry/` | `coilix-opentelemetry` | `opentelemetry-vX.Y.Z` |
 | `elasticsearch/` | `coilix-elasticsearch`, `coilix-elasticsearch-testkit` | `elasticsearch-vX.Y.Z` |
-| `<module>/`, e.g. `web/` | one feature module | `<module>-vX.Y.Z` |
 
 The released changes are listed at [docs.coilix.dev/changelog](https://docs.coilix.dev/changelog) and in the GitHub releases.
 

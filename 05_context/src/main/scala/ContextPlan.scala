@@ -3,9 +3,8 @@ package dev.coilix.context
 /**
  * The steps that build a context, in order, computed by a [[dev.coilix.context.ContextPlanner]] before any bean is created.
  *
- * The plan is a value, so different interpreters can run it: the synchronous
- * [[dev.coilix.context.DefaultApplicationContextBuilder]] calls each factory directly, while an effect module can create the
- * beans inside its effect and open their resources.
+ * The plan is a value: [[dev.coilix.context.DefaultApplicationContextBuilder]] runs its steps in `IO`, and a
+ * [[dev.coilix.context.EffectInterpreter]] creates the beans made by effects and resources.
  *
  * @param steps
  *   the ready instances first, then the beans to create, each after its dependencies

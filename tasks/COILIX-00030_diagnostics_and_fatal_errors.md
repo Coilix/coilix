@@ -14,7 +14,7 @@
 - Zakleszczenie, nadmiar wątków i wątki długo czekające na blokadę są wykrywane i opisane w logu ze stosami.
 - Stan zdrowia aplikacji (`Up`, `Degraded`, `Down`) jest dostępny jako API i jako zdarzenia, żeby procesory (COILIX-00026), HTTP (COILIX-00023) i sondy Kubernetesa mogły na niego reagować.
 
-## Stan obecny
+## Stan przed taskiem
 
 - `TaskExecutor`, `TaskScheduler` i odbiorcy zdarzeń łapią tylko `NonFatal`. Wyjątek fatalny zabija wątek, JVM wypisuje go na stderr, a aplikacja działa dalej.
 - `boot` rejestruje shutdown hook, który zamyka kontekst (`RuntimeShutdownHookRegistrar`). Nic nie wywołuje zamknięcia po błędzie fatalnym.

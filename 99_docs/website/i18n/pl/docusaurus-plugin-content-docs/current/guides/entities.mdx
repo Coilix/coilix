@@ -44,6 +44,9 @@ Moduł działa z najnowszym Elasticsearch. Jego beany istnieją tylko wtedy, gdy
 | `request-timeout` | `30s` | najdłuższe czekanie na odpowiedź |
 | `concurrency.reads`, `concurrency.writes` | `64`, `16` | żądania wysyłane jednocześnie; kolejne czekają na wolne miejsce |
 | `connections.max-total` | `100` | pula połączeń, co najmniej tyle co odczyty i zapisy razem, sprawdzana przy starcie |
+| `connections.max-per-node` | `100` | połączenia do jednego węzła |
+| `connections.idle-timeout` | `60s` | jak długo nieużywane połączenie zostaje otwarte |
+| `stream.batch-size`, `stream.keep-alive` | `500`, `1m` | jak czytają strumienie: liczba dokumentów w paczce i czas utrzymania widoku indeksu |
 | `bulk.max-documents`, `bulk.max-bytes`, `bulk.parallelism` | `1000`, `5242880`, `4` | paczki zapisów zbiorczych |
 | `retry.max-attempts`, `retry.initial-delay`, `retry.max-delay` | `5`, `100ms`, `5s` | jak ponawiane są żądania z odpowiedzią `429` albo `503` |
 | `modify-attempts` | `3` | ile razy `modify` czyta i zapisuje dokument, który zmienia ktoś inny |

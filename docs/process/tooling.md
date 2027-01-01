@@ -15,7 +15,7 @@ Szczegóły narzędzi, których nie trzeba znać przy każdym tasku. Najczęstsz
 
 ## Pokrycie testami
 
-`sbt testCoverage` uruchamia testy z pomiarem pokrycia i przerywa się poniżej progu (90% instrukcji, 80% gałęzi). Raport HTML: `target/out/jvm/scala-<wersja>/coilix/scoverage-report/index.html`. `demo` i plugin kompilatora są wyłączone z pomiaru.
+`sbt testCoverage` uruchamia testy z pomiarem pokrycia i przerywa się poniżej progu (90% instrukcji, 80% gałęzi). Raport HTML: `target/out/jvm/scala-<wersja>/coilix/scoverage-report/index.html`. `demo`, `docs`, `warts` i plugin kompilatora są wyłączone z pomiaru.
 
 Cache dyskowy sbt 2 przywraca klasy z instrumentacją bez katalogów `scoverage-data`, więc lokalnie trzeba podać pusty katalog cache: `sbt --sbt-cache <pusty katalog> testCoverage`.
 
