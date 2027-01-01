@@ -1,6 +1,6 @@
 # 0028: Jedna pula obliczeniowa i osobny wykonawca blokujący
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-22
 - Task: COILIX-00005 (zastępuje część ADR 0020), wpływa na COILIX-00020 i COILIX-00029
 

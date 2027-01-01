@@ -1,6 +1,6 @@
 # 0061: Offsety usunięte przez retencję w module Kafki
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-29
 - Task: COILIX-00032 (krok 5, część 3)
 - Rozwija: 0059 (moduł Kafki), 0060 (procesory czytające Kafkę)

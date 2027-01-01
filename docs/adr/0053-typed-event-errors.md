@@ -1,6 +1,6 @@
 # 0053: Błędy typowane zdarzeń
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-27
 - Task: COILIX-00031 (krok 10)
 

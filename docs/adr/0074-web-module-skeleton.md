@@ -1,6 +1,6 @@
 # 0074: Szkielet modułu web
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-01
 - Task: COILIX-00023 (krok 1)
 - Rozwija: 0072 (projekt modułów web, security, cache i JSON), 0073 (model autoryzacji w rdzeniu)

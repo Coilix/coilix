@@ -1,6 +1,6 @@
 # 0091: Otwarte enumy i enumy zamiast tekstu o stałym zbiorze wartości
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00043
 - Rozwija: 0075 (JSON), 0078 (klient Admin API Keycloaka)

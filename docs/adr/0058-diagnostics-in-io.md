@@ -1,6 +1,6 @@
 # 0058: Diagnostyka w `IO`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-27
 - Task: COILIX-00031 (krok 6)
 - Zastępuje część: 0040 (`HealthIndicator.state` i odczyty `Health` w stylu bezpośrednim, `FindingReporter` zwracający `Unit`, monitor na `ScheduledExecutorService` z `Atomic*`)

@@ -1,6 +1,6 @@
 # 0078: Klient Admin API Keycloaka (`keycloak-admin`)
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00042 (krok 2 i część kroku 3)
 - Rozwija: 0077 (moduł keycloak i plan przeniesienia Admin API), 0075 (uchwyty JSON)

@@ -1,6 +1,6 @@
 # 0047: Słuchacze cyklu życia kontekstu w IO
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-26
 - Task: COILIX-00031 (krok 7)
 

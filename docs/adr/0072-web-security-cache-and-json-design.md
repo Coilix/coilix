@@ -1,6 +1,6 @@
 # 0072: Projekt modułów web, security, cache i JSON
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-01
 - Taski: COILIX-00023, COILIX-00024, COILIX-00040, COILIX-00041, COILIX-00042
 - Zastępuje: część ADR 0015 o silniku HTTP i stylu wykonania (Jetty, wątki blokujące, `ResponseEffect` dla wielu efektów)

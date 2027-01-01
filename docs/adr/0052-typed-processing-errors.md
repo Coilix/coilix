@@ -1,6 +1,6 @@
 # 0052: Błędy typowane procesorów tła i ustawień logowania
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-27
 - Task: COILIX-00031 (krok 10)
 

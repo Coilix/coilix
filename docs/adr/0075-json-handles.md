@@ -1,6 +1,6 @@
 # 0075: Uchwyty JSON i most do HTTP
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-01
 - Task: COILIX-00024 (krok 1), COILIX-00023 (krok 2)
 - Rozwija: 0072 (projekt modułów web, security, cache i JSON), 0074 (szkielet modułu web)

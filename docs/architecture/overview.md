@@ -86,7 +86,7 @@ coilix.context.bean-name-generator.class: com.example.PrefixedBeanNameGenerator
 |---|---|---|
 | `coilix.boot.bootstrap` | `CoilixBootstrap` | `DefaultCoilixBootstrap` |
 | `coilix.boot.base-package-resolver` | `BasePackageResolver` | `AnnotationBasePackageResolver` |
-| `coilix.boot.runner-invoker` | `RunnerInvoker` (tylko konteksty testowe z `withRunners`; `CoilixIOApp` zawsze używa `OrderedRunnerInvoker`) | `OrderedRunnerInvoker` |
+| `coilix.boot.runner-invoker` | `RunnerInvoker` | `OrderedRunnerInvoker` |
 | `coilix.boot.startup-logger` | `StartupLogger` | `Slf4jStartupLogger` |
 | `coilix.boot.startup-message-formatter` | `StartupMessageFormatter` | `DefaultStartupMessageFormatter` |
 | `coilix.boot.banner-loader` | `BannerLoader` | `ClasspathBannerLoader` |

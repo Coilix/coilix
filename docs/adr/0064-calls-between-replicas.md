@@ -1,6 +1,6 @@
 # 0064: Wywołania między replikami
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00027 (krok 2, część 1)
 - Rozwija: 0021 (tożsamość repliki), 0042 i 0043 (`IO`, `Resource`), 0059 (tematy Kafki z kodekami)

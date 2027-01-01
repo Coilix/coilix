@@ -1,6 +1,6 @@
 # 0089: Katalogi komunikatów, generator plików tłumaczeń i błędy Coilix z kluczami
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-03
 - Task: COILIX-00034 (zakresy 2, 4 i 5)
 - Rozwija: 0088 (komunikaty z kluczem i moduł tłumaczeń), 0050–0053 (błędy typowane)

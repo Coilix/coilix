@@ -1,6 +1,6 @@
 # 0013: Naruszenia walidacji sprawdzane w czasie kompilacji
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-16
 - Task: COILIX-00022
 - Zastępuje: punkt ADR 0012 o jawnym kodzie naruszeń

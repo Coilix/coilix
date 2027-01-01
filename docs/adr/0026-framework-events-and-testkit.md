@@ -1,6 +1,6 @@
 # 0026: Zdarzenia frameworka i zdarzenia w testkicie
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-22
 - Task: COILIX-00016 (krok 3)
 

@@ -1,6 +1,6 @@
 # 0080: Klienci i zakresy klientów w kliencie Admin API
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00042 (krok 4)
 - Rozwija: 0078 (klient Admin API Keycloaka), 0079 (grupy, realmy, `EitherIO`)

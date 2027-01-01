@@ -1,6 +1,6 @@
 # 0046: Logowanie: logF z @Slf4s i własny backend SLF4J
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-26
 - Task: COILIX-00033
 

@@ -1,6 +1,6 @@
 # 0062: Alias `ResourceIO` i `ServiceLifecycle`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00036
 - Rozwija: 0032 (beany z `IO` i `Resource`), 0033 (metody cyklu życia w `IO`), 0043 (`IO`, `Resource` i fs2)

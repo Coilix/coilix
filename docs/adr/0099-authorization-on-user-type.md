@@ -1,6 +1,6 @@
 # 0099: Decyzja o dostępie na typie użytkownika aplikacji
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-06
 - Task: COILIX-00056
 - Rozwija: 0073 (model autoryzacji), 0098 (bezpieczeństwo niezależne od dostawcy)

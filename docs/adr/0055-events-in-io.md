@@ -1,6 +1,6 @@
 # 0055: Szyna zdarzeń na `IO`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-27
 - Task: COILIX-00031 (krok 4)
 - Zastępuje część: 0024 i 0025 (wykonanie odbiorców na wątkach `TaskExecutor`, ponowienia przez `TaskScheduler`, przerywanie wątków przy zamykaniu)

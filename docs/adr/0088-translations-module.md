@@ -1,6 +1,6 @@
 # 0088: Komunikaty z kluczem i moduł tłumaczeń w rdzeniu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-03
 - Task: COILIX-00034 (krok 1)
 

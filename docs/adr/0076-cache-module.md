@@ -1,6 +1,6 @@
 # 0076: Moduł cache w rdzeniu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-01
 - Task: COILIX-00041 (krok 1)
 - Rozwija: 0072 (projekt modułów web, security, cache i JSON)

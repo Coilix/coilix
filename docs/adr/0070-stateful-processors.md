@@ -1,6 +1,6 @@
 # 0070: Procesory stanowe
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00026 (krok 8)
 - Rozwija: 0066 (grupy bez reshardingu), 0067–0069 (obsługa błędów elementów, współbieżność)

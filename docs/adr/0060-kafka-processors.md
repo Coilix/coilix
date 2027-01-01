@@ -1,6 +1,6 @@
 # 0060: Procesory czytające Kafkę, partycje jako sloty
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-28
 - Task: COILIX-00032 (krok 5, część 2)
 - Rozwija: 0043 (Kafka na fs2-kafka), 0048 (procesory strumieniowe z opróżnianiem), 0059 (moduł Kafki)

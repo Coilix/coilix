@@ -9,5 +9,11 @@ import dev.coilix.context.ConfigurableApplicationContext
  *   the built context, closed by the release of the resource that gave it
  * @param arguments
  *   the parsed command-line arguments, to pass to the runners
+ * @param invoker
+ *   calls the runners, as configured under `coilix.boot.runner-invoker`
  */
-case class StartedApplication(context: ConfigurableApplicationContext, arguments: ApplicationArguments)
+case class StartedApplication(
+  context:   ConfigurableApplicationContext,
+  arguments: ApplicationArguments,
+  invoker:   RunnerInvoker
+)

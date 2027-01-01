@@ -1,6 +1,6 @@
 # 0033: Cykl życia i runnery w IO
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-24
 - Task: COILIX-00020 (krok 5b, część 2)
 

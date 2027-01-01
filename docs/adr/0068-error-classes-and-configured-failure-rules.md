@@ -1,6 +1,6 @@
 # 0068: Klasy błędów i reguły obsługi błędów z configu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00026 (krok 6, część 2)
 - Rozwija: 0067 (obsługa błędów pojedynczych elementów)

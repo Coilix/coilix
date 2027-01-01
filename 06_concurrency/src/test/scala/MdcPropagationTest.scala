@@ -108,7 +108,7 @@ final class MdcPropagationTest extends FunSuite {
       }
 
   private def withCompute(body: ExecutorServiceTaskExecutor => Unit): Unit = {
-    val executor = ExecutorServiceTaskExecutor(ComputeSettings(threads = 1, shutdownTimeout = 5.seconds), propagators = mdc)
+    val executor = ExecutorServiceTaskExecutor(ComputeSettings(threads = 1), propagators = mdc, shutdownTimeout = 5.seconds)
     try {
       body(executor)
     } finally {

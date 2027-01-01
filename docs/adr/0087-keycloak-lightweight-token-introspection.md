@@ -1,6 +1,6 @@
 # 0087: Introspekcja lekkich tokenów Keycloaka
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00042 (krok 5, część 7)
 - Rozwija: 0077 (lokalna walidacja tokenów Keycloaka)

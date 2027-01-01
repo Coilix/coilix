@@ -1,6 +1,6 @@
 # 0100: Metryki cache z rejestru otwartych cache
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-06
 - Task: COILIX-00057
 - Rozwija: 0076 (cache), 0092 (metryki na OpenTelemetry)

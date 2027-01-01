@@ -1,6 +1,6 @@
 # 0027: Błąd fatalny wyłącza aplikację
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-22
 - Task: COILIX-00030 (krok 1)
 

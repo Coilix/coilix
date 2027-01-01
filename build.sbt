@@ -67,7 +67,7 @@ lazy val javaRelease = "17"
 lazy val javaOutputVersionOptions: Seq[String] = Seq("-java-output-version", javaRelease)
 
 lazy val checkModuleLayers =
-  taskKey[Unit]("Fails when the core or boot depends on a feature module, or feature modules depend on each other")
+  taskKey[Unit]("Fails when the core depends on a feature module, or a feature module on one not listed for it")
 
 lazy val checkLicenses = taskKey[Unit]("Fails when a compile or runtime dependency has a license outside the allowed list")
 
@@ -171,6 +171,25 @@ lazy val coreModules: Seq[Project] =
     entity,
     boot,
     testkit
+  )
+
+/** The feature modules and integrations, each with the other features it may depend on, for checkModuleLayers. */
+lazy val featureLayers: Seq[(Project, Seq[Project])] =
+  Seq(
+    web                   -> Nil,
+    processingAnnotations -> Nil,
+    processing            -> Seq(processingAnnotations),
+    logging               -> Nil,
+    kafka                 -> Nil,
+    processingKafka       -> Seq(processing, processingAnnotations, kafka),
+    json                  -> Nil,
+    webCirce              -> Seq(web, json),
+    graphql               -> Seq(json),
+    keycloak              -> Nil,
+    keycloakAdmin         -> Seq(keycloak, json),
+    openTelemetry         -> Nil,
+    elasticsearch         -> Seq(json),
+    elasticsearchTestkit  -> Seq(elasticsearch, json)
   )
 
 def featureGroup(id: String): Seq[Setting[?]] =
@@ -675,7 +694,8 @@ lazy val root = (project in file("."))
       ModuleLayers.check(
         buildDependencies.value,
         coreModules.map(_.id),
-        Seq(web, processing, logging, json, keycloak).map(_.id)
+        featureLayers.map { case (feature, others) => feature.id -> others.map(_.id).toSet }.toMap,
+        Set("root", demo.id, docs.id, warts.id)
       )
     ),
     Compile / compile := Def.uncached((Compile / compile).dependsOn(checkModuleLayers).value)

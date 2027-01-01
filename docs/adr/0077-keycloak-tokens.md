@@ -1,6 +1,6 @@
 # 0077: Moduł keycloak: lokalna walidacja tokenów i plan klienta Admin API
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00042 (krok 1)
 - Rozwija: 0072 (projekt modułów web, security, cache i JSON), 0073 (model autoryzacji)

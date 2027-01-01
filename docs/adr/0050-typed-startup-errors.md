@@ -1,6 +1,6 @@
 # 0050: Błędy typowane w `EitherT`, decyzja o rzuceniu w warstwie wyższej
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-26
 - Task: COILIX-00031 (krok 10)
 

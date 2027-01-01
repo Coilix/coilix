@@ -1,6 +1,6 @@
 # 0059: Moduł Kafki z nazwanymi klientami
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-28
 - Task: COILIX-00032 (krok 5, część 1)
 - Rozwija: 0043 (Kafka na fs2-kafka)

@@ -1,6 +1,6 @@
 # 0023: Cache i pomijanie kroków w CI bez pomijania testów
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-19
 - Task: COILIX-00000
 

@@ -20,8 +20,9 @@ import scala.reflect.ClassTag
  * The context is a `Resource`: it is built with the given runtime registered as the `ioRuntime` bean, so the beans of the
  * concurrency module do not create a runtime of their own, its [[dev.coilix.context.ContextLifecycleListener]] beans start in
  * `IO` when it is acquired, and it shuts down in `IO` when the resource is released, also when the fiber is cancelled or a
- * listener fails to start. The runners run between [[dev.coilix.events.ContextReady]] and [[dev.coilix.events.ApplicationStarted]] in the order
- * of [[dev.coilix.boot.OrderedRunner.all]]: an [[dev.coilix.boot.IOApplicationRunner]] as its `IO`, any other runner in
+ * listener fails to start. The [[dev.coilix.boot.RunnerInvoker]] of the application calls the runners between
+ * [[dev.coilix.events.ContextReady]] and [[dev.coilix.events.ApplicationStarted]], by default in the order of
+ * [[dev.coilix.boot.OrderedRunner.all]]: an [[dev.coilix.boot.IOApplicationRunner]] as its `IO`, any other runner in
  * `IO.blocking`. Nothing in the start runs `IO` outside the fiber of the application. A failing runner is published as [[dev.coilix.events.ApplicationFailed]] and fails the start after the context
  * closes.
  */
@@ -70,7 +71,7 @@ object CoilixIOStartup {
    *   an `IO` that fails with the failure of a runner or of a listener of the startup events
    */
   def runners(application: StartedApplication): IO[Unit] =
-    StartupEvents.around(application.context)(OrderedRunnerInvoker().invoke(application.context, application.arguments))
+    StartupEvents.around(application.context)(application.invoker.invoke(application.context, application.arguments))
 
   private def failed(error: StartupError): IO[ExitCode] =
     logF.error(s"The application cannot start: ${error.message}").as(ExitCode.Error)

@@ -1,6 +1,6 @@
 # 0095: Rejestry obiektów z `@Registered` i plugin `coilix-compiler-plugin`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-04
 - Task: COILIX-00050
 - Zmienia: 0089 (lista katalogów komunikatów) i podłączanie modułów przez `META-INF/services` (COILIX-00010)

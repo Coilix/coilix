@@ -1,6 +1,6 @@
 # 0092: Metryki na API OpenTelemetry i własny endpoint Prometheusa
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00044
 - Rozwija: 0018 (poziomy modułów), 0042 i 0043 (model efektów), 0091 (otwarte enumy)

@@ -1,6 +1,6 @@
 # 0071: Wstrzymanie shardów i zdrowie procesorów
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-01
 - Task: COILIX-00026 (krok 9)
 - Rozwija: 0037 (nadzór shardów), 0040 (zdrowie aplikacji), 0066 (grupy bez reshardingu)

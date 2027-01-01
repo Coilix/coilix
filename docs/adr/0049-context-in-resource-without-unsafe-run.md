@@ -1,6 +1,6 @@
 # 0049: Kontekst w `Resource`, runnery w `IO`, jedna granica synchroniczna
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-26
 - Task: COILIX-00031 (krok 7)
 

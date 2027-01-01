@@ -1,6 +1,6 @@
 # 0035: Moduł testkit-cats-effect
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-24
 - Task: COILIX-00020 (krok 5c, część 2)
 

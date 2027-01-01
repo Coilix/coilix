@@ -5,6 +5,7 @@ import cats.effect.ExitCode
 import cats.effect.IO
 import cats.effect.IOApp
 import cats.syntax.all.*
+import dev.coilix.common.logging.IOLogger
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -25,7 +26,7 @@ import org.slf4j.LoggerFactory
  */
 object MessageFilesGenerator extends IOApp {
 
-  private val log = LoggerFactory.getLogger(getClass)
+  private val logF = IOLogger(LoggerFactory.getLogger(getClass))
 
   /**
    * Writes the files for the arguments `<resources directory> <base name> <package> <language>...`, or fails with other
@@ -35,10 +36,10 @@ object MessageFilesGenerator extends IOApp {
     arguments match {
       case resources :: baseName :: packageName :: languages if languages.nonEmpty =>
         generate(Path.of(resources), baseName, MessageCatalogs.inPackage(packageName), languages.map(Locale.forLanguageTag))
-          .flatTap(paths => IO(log.info("Wrote {}", paths.mkString(", "))))
+          .flatTap(paths => logF.info(s"Wrote ${paths.mkString(", ")}"))
           .as(ExitCode.Success)
       case _                                                                       =>
-        IO(log.error("Expected arguments: <resources directory> <base name> <package> <language>...")).as(ExitCode.Error)
+        logF.error("Expected arguments: <resources directory> <base name> <package> <language>...").as(ExitCode.Error)
     }
 
   /** Writes the file of each of `locales` under `resources` with the messages of `catalogs` and returns their paths. */

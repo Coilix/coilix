@@ -1,6 +1,6 @@
 # 0063: Statystyki shardów i zdarzenia procesorów
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00026 (krok 5, część statystyk i zdarzeń; część kroku 10)
 - Rozwija: 0037 (procesory tła), 0044 (procesory na `IO`), 0048 (procesory strumieniowe), 0055 (szyna zdarzeń na `IO`), 0060 (procesory Kafki)
