@@ -1,6 +1,6 @@
 # 0079: Grupy i realmy w kliencie Admin API oraz alias `EitherIO`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00042 (krok 3)
 - Rozwija: 0078 (klient Admin API Keycloaka), 0050 (błędy typowane w `EitherT`)

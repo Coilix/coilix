@@ -1,6 +1,6 @@
 # 0086: Workflows w kliencie Admin API i odpowiedzi w JSON
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-02
 - Task: COILIX-00042 (krok 5, część 6)
 - Rozwija: 0078 (klient Admin API Keycloaka), 0085 (pozostałe operacje)

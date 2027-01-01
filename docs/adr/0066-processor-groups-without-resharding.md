@@ -1,6 +1,6 @@
 # 0066: Grupy procesorów bez dynamicznego reshardingu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00026, COILIX-00027, COILIX-00039
 - Zmienia: 0037 (przydział `coordinated` i `reshard`), 0021 i 0064 (członkostwo klastra)

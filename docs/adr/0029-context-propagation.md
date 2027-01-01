@@ -1,6 +1,6 @@
 # 0029: Przekazywanie kontekstu wątku do zadań
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-22
 - Task: COILIX-00005 (krok 4)
 

@@ -1,6 +1,6 @@
 # 0103: Klucze identyfikatorów i routing po kubełku
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-18
 - Task: COILIX-00060
 - Rozwija: 0102 (encje i Elasticsearch)

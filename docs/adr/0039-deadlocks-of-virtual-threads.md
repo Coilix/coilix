@@ -1,6 +1,6 @@
 # 0039: Wykrywanie zakleszczeń przy wątkach wirtualnych
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-25
 - Task: COILIX-00030 (krok 2)
 

@@ -18,94 +18,94 @@ Decyzje 0002–0007 zapadły przed wprowadzeniem ADR i zostały zapisane wstecz 
 | [0010](0010-docusaurus-documentation-site.md) | Strona dokumentacji w Docusaurusie pod `docs.coilix.dev` | przyjęta, punkty 4, 5 i 7 zastąpione przez 0011 |
 | [0011](0011-release-groups-and-changelog-files.md) | Grupy wydań, changelog w plikach i publikacja przy tagu | przyjęta, grupa `intellij` zastąpiona przez 0014 |
 | [0012](0012-value-types-and-enums-by-annotations.md) | Typy wartości i enumy przez adnotacje | przyjęta, punkt o kodzie naruszeń zastąpiony przez 0013 |
-| [0013](0013-compile-time-checked-violations.md) | Naruszenia walidacji sprawdzane w czasie kompilacji | proponowana |
+| [0013](0013-compile-time-checked-violations.md) | Naruszenia walidacji sprawdzane w czasie kompilacji | przyjęta |
 | [0014](0014-intellij-plugin-in-separate-repository.md) | Plugin IntelliJ w osobnym repozytorium | przyjęta |
-| [0015](0015-http-and-serialization-by-macros-and-givens.md) | HTTP i serializacja przez makra i givens | proponowana, szkic |
-| [0016](0016-testkit-module.md) | Moduł testkit w rdzeniu | proponowana |
-| [0017](0017-components-collected-by-modules.md) | Komponenty zbierane przez moduły | proponowana |
-| [0018](0018-module-directory-number-ranges.md) | Zakresy numerów katalogów modułów | proponowana |
-| [0019](0019-effect-model-and-parameterized-bean-types.md) | Model efektów i beany rozróżniane po argumentach typów | proponowana |
-| [0020](0020-concurrency-module.md) | Moduł `concurrency` z wykonawcą na wątkach wirtualnych | proponowana, częściowo zastąpiona przez 0028 |
-| [0021](0021-cluster-replica-identity.md) | Moduł `cluster` i tożsamość repliki | proponowana |
-| [0022](0022-definition-processors-and-async-proxies.md) | Procesory definicji z modułów i proxy dla `@Async` | proponowana |
-| [0023](0023-ci-caching.md) | Cache i pomijanie kroków w CI bez pomijania testów | proponowana |
-| [0024](0024-closing-phases-and-retry-policy.md) | Fazy zamykania kontekstu i wspólna polityka ponowień | proponowana, częściowo zastąpiona przez 0047 |
-| [0025](0025-in-memory-application-events.md) | Lekkie zdarzenia aplikacji tylko w pamięci | proponowana |
-| [0026](0026-framework-events-and-testkit.md) | Zdarzenia frameworka i zdarzenia w testkicie | proponowana |
-| [0027](0027-fatal-errors-shut-down.md) | Błąd fatalny wyłącza aplikację | proponowana |
-| [0028](0028-one-compute-pool.md) | Jedna pula obliczeniowa i osobny wykonawca blokujący | proponowana |
-| [0029](0029-context-propagation.md) | Przekazywanie kontekstu wątku do zadań | proponowana |
-| [0030](0030-prototype-and-lazy-beans.md) | Beany prototype i leniwe w niemutowalnym rejestrze | proponowana |
-| [0031](0031-cats-effect-runtime.md) | Runtime cats-effect jako jedyna pula obliczeniowa | proponowana |
-| [0032](0032-effectful-beans.md) | Beany z IO i Resource przez interpreter planu z modułu | proponowana, uzupełniona przez 0049 |
-| [0033](0033-effectful-lifecycle-and-runners.md) | Cykl życia i runnery w IO | proponowana |
-| [0034](0034-coilix-io-app.md) | CoilixIOApp z runtime'em IOApp jako beanem | proponowana |
-| [0035](0035-testkit-cats-effect.md) | Moduł testkit-cats-effect | proponowana |
+| [0015](0015-http-and-serialization-by-macros-and-givens.md) | HTTP i serializacja przez makra i givens | częściowo zastąpiona przez 0072 |
+| [0016](0016-testkit-module.md) | Moduł testkit w rdzeniu | przyjęta |
+| [0017](0017-components-collected-by-modules.md) | Komponenty zbierane przez moduły | przyjęta |
+| [0018](0018-module-directory-number-ranges.md) | Zakresy numerów katalogów modułów | przyjęta |
+| [0019](0019-effect-model-and-parameterized-bean-types.md) | Model efektów i beany rozróżniane po argumentach typów | przyjęta |
+| [0020](0020-concurrency-module.md) | Moduł `concurrency` z wykonawcą na wątkach wirtualnych | przyjęta, częściowo zastąpiona przez 0028 |
+| [0021](0021-cluster-replica-identity.md) | Moduł `cluster` i tożsamość repliki | przyjęta |
+| [0022](0022-definition-processors-and-async-proxies.md) | Procesory definicji z modułów i proxy dla `@Async` | przyjęta |
+| [0023](0023-ci-caching.md) | Cache i pomijanie kroków w CI bez pomijania testów | przyjęta |
+| [0024](0024-closing-phases-and-retry-policy.md) | Fazy zamykania kontekstu i wspólna polityka ponowień | przyjęta, częściowo zastąpiona przez 0047 |
+| [0025](0025-in-memory-application-events.md) | Lekkie zdarzenia aplikacji tylko w pamięci | przyjęta |
+| [0026](0026-framework-events-and-testkit.md) | Zdarzenia frameworka i zdarzenia w testkicie | przyjęta |
+| [0027](0027-fatal-errors-shut-down.md) | Błąd fatalny wyłącza aplikację | przyjęta |
+| [0028](0028-one-compute-pool.md) | Jedna pula obliczeniowa i osobny wykonawca blokujący | przyjęta |
+| [0029](0029-context-propagation.md) | Przekazywanie kontekstu wątku do zadań | przyjęta |
+| [0030](0030-prototype-and-lazy-beans.md) | Beany prototype i leniwe w niemutowalnym rejestrze | przyjęta |
+| [0031](0031-cats-effect-runtime.md) | Runtime cats-effect jako jedyna pula obliczeniowa | przyjęta |
+| [0032](0032-effectful-beans.md) | Beany z IO i Resource przez interpreter planu z modułu | przyjęta, uzupełniona przez 0049 |
+| [0033](0033-effectful-lifecycle-and-runners.md) | Cykl życia i runnery w IO | przyjęta |
+| [0034](0034-coilix-io-app.md) | CoilixIOApp z runtime'em IOApp jako beanem | przyjęta |
+| [0035](0035-testkit-cats-effect.md) | Moduł testkit-cats-effect | przyjęta |
 | [0036](0036-pekko-module.md) | Moduł pekko z ActorSystem na pulach Coilix | zastąpiona przez 0043 |
-| [0037](0037-background-processors.md) | Procesory tła z shardami, nadzorem i jednym menedżerem | proponowana, styl, silnik i wątek menedżera zastąpione przez 0044 |
-| [0038](0038-custom-warts.md) | Własne warty w module narzędziowym `tools/warts` | proponowana |
-| [0039](0039-deadlocks-of-virtual-threads.md) | Wykrywanie zakleszczeń przy wątkach wirtualnych | proponowana |
-| [0040](0040-diagnostics-module.md) | Moduł rdzenia diagnostics: zdrowie aplikacji i kontrole wątków | proponowana |
-| [0042](0042-effectful-runtime.md) | Runtime Coilix na IO, komponenty aplikacji w tagless final | proponowana, część o tagless final zastąpiona przez 0043 |
-| [0043](0043-io-resource-fs2.md) | Coilix na IO, Resource i fs2, bez Pekko i bez tagless final | proponowana |
-| [0044](0044-processors-on-io.md) | Procesory tła na IO i fiberach | proponowana |
-| [0045](0045-single-io-entry-point.md) | Jeden punkt wejścia aplikacji: CoilixIOApp | proponowana |
-| [0046](0046-logging.md) | Logowanie: logF z @Slf4s i własny backend SLF4J | proponowana |
-| [0047](0047-lifecycle-listeners-in-io.md) | Słuchacze cyklu życia kontekstu w IO | proponowana |
-| [0048](0048-stream-processors-with-draining.md) | Procesory strumieniowe z opróżnianiem | proponowana |
-| [0049](0049-context-in-resource-without-unsafe-run.md) | Kontekst w `Resource`, runnery w `IO`, jedna granica synchroniczna | proponowana |
-| [0050](0050-typed-startup-errors.md) | Błędy typowane w `EitherT`, decyzja o rzuceniu w warstwie wyższej | proponowana |
-| [0051](0051-typed-configuration-errors.md) | Błędy typowane konfiguracji | proponowana |
-| [0052](0052-typed-processing-errors.md) | Błędy typowane procesorów tła i ustawień logowania | proponowana |
-| [0053](0053-typed-event-errors.md) | Błędy typowane zdarzeń | proponowana |
-| [0054](0054-fiber-mdc.md) | MDC fibera na `IOLocal` | proponowana |
-| [0055](0055-events-in-io.md) | Szyna zdarzeń na `IO` | proponowana |
-| [0056](0056-scheduled-on-fibers.md) | `@Scheduled` na fiberach, bez `TaskScheduler` | proponowana |
-| [0057](0057-async-in-io.md) | `@Async` w `IO` | proponowana |
-| [0058](0058-diagnostics-in-io.md) | Diagnostyka w `IO` | proponowana |
-| [0059](0059-kafka-module.md) | Moduł Kafki z nazwanymi klientami | proponowana |
-| [0060](0060-kafka-processors.md) | Procesory czytające Kafkę, partycje jako sloty | proponowana |
-| [0061](0061-kafka-removed-offsets.md) | Offsety usunięte przez retencję w module Kafki | proponowana |
-| [0062](0062-resource-io-and-service-lifecycle.md) | Alias `ResourceIO` i `ServiceLifecycle` | proponowana |
-| [0063](0063-shard-statistics-and-processor-events.md) | Statystyki shardów i zdarzenia procesorów | proponowana |
-| [0064](0064-calls-between-replicas.md) | Wywołania między replikami | proponowana |
-| [0065](0065-protobuf-codec.md) | Kodek protobuf w rdzeniu | proponowana |
-| [0066](0066-processor-groups-without-resharding.md) | Grupy procesorów bez dynamicznego reshardingu | proponowana |
-| [0067](0067-element-failure-handling.md) | Obsługa błędów pojedynczych elementów procesorów | proponowana |
-| [0068](0068-error-classes-and-configured-failure-rules.md) | Klasy błędów i reguły obsługi błędów z configu | proponowana |
-| [0069](0069-concurrency-and-batch-processors.md) | Współbieżność w shardzie i procesory paczkowe | proponowana |
-| [0070](0070-stateful-processors.md) | Procesory stanowe | proponowana |
-| [0071](0071-pause-resume-and-processing-health.md) | Wstrzymanie shardów i zdrowie procesorów | proponowana |
-| [0072](0072-web-security-cache-and-json-design.md) | Projekt modułów web, security, cache i JSON | proponowana |
-| [0073](0073-authorization-model-in-core.md) | Model autoryzacji w rdzeniu | proponowana, częściowo zastąpiona przez 0098 |
-| [0074](0074-web-module-skeleton.md) | Szkielet modułu web | proponowana |
-| [0075](0075-json-handles.md) | Uchwyty JSON i most do HTTP | proponowana |
-| [0076](0076-cache-module.md) | Moduł cache w rdzeniu | proponowana |
-| [0077](0077-keycloak-tokens.md) | Moduł keycloak: lokalna walidacja tokenów i plan klienta Admin API | proponowana |
-| [0078](0078-keycloak-admin-client.md) | Klient Admin API Keycloaka (`keycloak-admin`) | proponowana |
-| [0079](0079-keycloak-groups-realms-either-io.md) | Grupy i realmy w kliencie Admin API oraz alias `EitherIO` | proponowana |
-| [0080](0080-keycloak-clients.md) | Klienci i zakresy klientów w kliencie Admin API | proponowana |
-| [0081](0081-keycloak-identity-providers-flows.md) | Dostawcy tożsamości, przepływy uwierzytelniania i wymagane akcje w kliencie Admin API | proponowana |
-| [0082](0082-keycloak-federation-profile.md) | Komponenty, federacja użytkowników, profil użytkownika, wykrywanie ataków i informacje o serwerze w kliencie Admin API | proponowana |
-| [0083](0083-keycloak-authorization-services.md) | Usługi autoryzacji klientów w kliencie Admin API | proponowana |
-| [0084](0084-keycloak-organizations.md) | Organizacje w kliencie Admin API i ciała formularzy | proponowana |
-| [0085](0085-keycloak-remaining-admin-operations.md) | Pozostałe operacje Admin API, ciała multipart i odpowiedzi binarne | proponowana |
-| [0086](0086-keycloak-workflows.md) | Workflows w kliencie Admin API i odpowiedzi w JSON | proponowana |
-| [0087](0087-keycloak-lightweight-token-introspection.md) | Introspekcja lekkich tokenów Keycloaka | proponowana |
-| [0088](0088-translations-module.md) | Komunikaty z kluczem i moduł tłumaczeń w rdzeniu | proponowana |
-| [0089](0089-translatable-errors.md) | Katalogi komunikatów, generator plików tłumaczeń i błędy Coilix z kluczami | proponowana |
-| [0090](0090-cacheable-methods.md) | `@Cacheable` i `@CacheEvict` przez proxy traitu | proponowana |
-| [0091](0091-open-enums.md) | Otwarte enumy i enumy zamiast tekstu o stałym zbiorze wartości | proponowana |
-| [0092](0092-metrics-opentelemetry.md) | Metryki na API OpenTelemetry i własny endpoint Prometheusa | proponowana |
-| [0093](0093-json-shape.md) | Opis kształtu (`Shape`) czytany makrem i dyskryminator typów zamkniętych | proponowana |
-| [0095](0095-registries.md) | Rejestry obiektów z `@Registered` i plugin `coilix-compiler-plugin` | proponowana |
-| [0097](0097-graphql-handles.md) | Uchwyty typów GraphQL na derywacji Sangrii | proponowana |
-| [0098](0098-provider-neutral-security.md) | Bezpieczeństwo niezależne od dostawcy tożsamości | proponowana |
-| [0099](0099-authorization-on-user-type.md) | Decyzja o dostępie na typie użytkownika aplikacji | proponowana |
-| [0100](0100-cache-metrics.md) | Metryki cache z rejestru otwartych cache | proponowana |
-| [0101](0101-metric-filters-kafka-keycloak-metrics.md) | Wyłączanie metryk oraz metryki Kafki i Keycloaka | proponowana |
-| [0102](0102-entities-and-elasticsearch.md) | Model encji w rdzeniu i repozytorium na Elasticsearch | proponowana |
-| [0103](0103-routing-by-identifier-bucket.md) | Klucze identyfikatorów i routing po kubełku | proponowana |
+| [0037](0037-background-processors.md) | Procesory tła z shardami, nadzorem i jednym menedżerem | przyjęta, styl, silnik i wątek menedżera zastąpione przez 0044 |
+| [0038](0038-custom-warts.md) | Własne warty w module narzędziowym `tools/warts` | przyjęta |
+| [0039](0039-deadlocks-of-virtual-threads.md) | Wykrywanie zakleszczeń przy wątkach wirtualnych | przyjęta |
+| [0040](0040-diagnostics-module.md) | Moduł rdzenia diagnostics: zdrowie aplikacji i kontrole wątków | przyjęta |
+| [0042](0042-effectful-runtime.md) | Runtime Coilix na IO, komponenty aplikacji w tagless final | przyjęta, część o tagless final zastąpiona przez 0043 |
+| [0043](0043-io-resource-fs2.md) | Coilix na IO, Resource i fs2, bez Pekko i bez tagless final | przyjęta |
+| [0044](0044-processors-on-io.md) | Procesory tła na IO i fiberach | przyjęta |
+| [0045](0045-single-io-entry-point.md) | Jeden punkt wejścia aplikacji: CoilixIOApp | przyjęta |
+| [0046](0046-logging.md) | Logowanie: logF z @Slf4s i własny backend SLF4J | przyjęta |
+| [0047](0047-lifecycle-listeners-in-io.md) | Słuchacze cyklu życia kontekstu w IO | przyjęta |
+| [0048](0048-stream-processors-with-draining.md) | Procesory strumieniowe z opróżnianiem | przyjęta |
+| [0049](0049-context-in-resource-without-unsafe-run.md) | Kontekst w `Resource`, runnery w `IO`, jedna granica synchroniczna | przyjęta |
+| [0050](0050-typed-startup-errors.md) | Błędy typowane w `EitherT`, decyzja o rzuceniu w warstwie wyższej | przyjęta |
+| [0051](0051-typed-configuration-errors.md) | Błędy typowane konfiguracji | przyjęta |
+| [0052](0052-typed-processing-errors.md) | Błędy typowane procesorów tła i ustawień logowania | przyjęta |
+| [0053](0053-typed-event-errors.md) | Błędy typowane zdarzeń | przyjęta |
+| [0054](0054-fiber-mdc.md) | MDC fibera na `IOLocal` | przyjęta |
+| [0055](0055-events-in-io.md) | Szyna zdarzeń na `IO` | przyjęta |
+| [0056](0056-scheduled-on-fibers.md) | `@Scheduled` na fiberach, bez `TaskScheduler` | przyjęta |
+| [0057](0057-async-in-io.md) | `@Async` w `IO` | przyjęta |
+| [0058](0058-diagnostics-in-io.md) | Diagnostyka w `IO` | przyjęta |
+| [0059](0059-kafka-module.md) | Moduł Kafki z nazwanymi klientami | przyjęta |
+| [0060](0060-kafka-processors.md) | Procesory czytające Kafkę, partycje jako sloty | przyjęta |
+| [0061](0061-kafka-removed-offsets.md) | Offsety usunięte przez retencję w module Kafki | przyjęta |
+| [0062](0062-resource-io-and-service-lifecycle.md) | Alias `ResourceIO` i `ServiceLifecycle` | przyjęta |
+| [0063](0063-shard-statistics-and-processor-events.md) | Statystyki shardów i zdarzenia procesorów | przyjęta |
+| [0064](0064-calls-between-replicas.md) | Wywołania między replikami | przyjęta |
+| [0065](0065-protobuf-codec.md) | Kodek protobuf w rdzeniu | przyjęta |
+| [0066](0066-processor-groups-without-resharding.md) | Grupy procesorów bez dynamicznego reshardingu | przyjęta |
+| [0067](0067-element-failure-handling.md) | Obsługa błędów pojedynczych elementów procesorów | przyjęta |
+| [0068](0068-error-classes-and-configured-failure-rules.md) | Klasy błędów i reguły obsługi błędów z configu | przyjęta |
+| [0069](0069-concurrency-and-batch-processors.md) | Współbieżność w shardzie i procesory paczkowe | przyjęta |
+| [0070](0070-stateful-processors.md) | Procesory stanowe | przyjęta |
+| [0071](0071-pause-resume-and-processing-health.md) | Wstrzymanie shardów i zdrowie procesorów | przyjęta |
+| [0072](0072-web-security-cache-and-json-design.md) | Projekt modułów web, security, cache i JSON | przyjęta |
+| [0073](0073-authorization-model-in-core.md) | Model autoryzacji w rdzeniu | przyjęta, częściowo zastąpiona przez 0098 |
+| [0074](0074-web-module-skeleton.md) | Szkielet modułu web | przyjęta |
+| [0075](0075-json-handles.md) | Uchwyty JSON i most do HTTP | przyjęta |
+| [0076](0076-cache-module.md) | Moduł cache w rdzeniu | przyjęta |
+| [0077](0077-keycloak-tokens.md) | Moduł keycloak: lokalna walidacja tokenów i plan klienta Admin API | przyjęta |
+| [0078](0078-keycloak-admin-client.md) | Klient Admin API Keycloaka (`keycloak-admin`) | przyjęta |
+| [0079](0079-keycloak-groups-realms-either-io.md) | Grupy i realmy w kliencie Admin API oraz alias `EitherIO` | przyjęta |
+| [0080](0080-keycloak-clients.md) | Klienci i zakresy klientów w kliencie Admin API | przyjęta |
+| [0081](0081-keycloak-identity-providers-flows.md) | Dostawcy tożsamości, przepływy uwierzytelniania i wymagane akcje w kliencie Admin API | przyjęta |
+| [0082](0082-keycloak-federation-profile.md) | Komponenty, federacja użytkowników, profil użytkownika, wykrywanie ataków i informacje o serwerze w kliencie Admin API | przyjęta |
+| [0083](0083-keycloak-authorization-services.md) | Usługi autoryzacji klientów w kliencie Admin API | przyjęta |
+| [0084](0084-keycloak-organizations.md) | Organizacje w kliencie Admin API i ciała formularzy | przyjęta |
+| [0085](0085-keycloak-remaining-admin-operations.md) | Pozostałe operacje Admin API, ciała multipart i odpowiedzi binarne | przyjęta |
+| [0086](0086-keycloak-workflows.md) | Workflows w kliencie Admin API i odpowiedzi w JSON | przyjęta |
+| [0087](0087-keycloak-lightweight-token-introspection.md) | Introspekcja lekkich tokenów Keycloaka | przyjęta |
+| [0088](0088-translations-module.md) | Komunikaty z kluczem i moduł tłumaczeń w rdzeniu | przyjęta |
+| [0089](0089-translatable-errors.md) | Katalogi komunikatów, generator plików tłumaczeń i błędy Coilix z kluczami | przyjęta |
+| [0090](0090-cacheable-methods.md) | `@Cacheable` i `@CacheEvict` przez proxy traitu | przyjęta |
+| [0091](0091-open-enums.md) | Otwarte enumy i enumy zamiast tekstu o stałym zbiorze wartości | przyjęta |
+| [0092](0092-metrics-opentelemetry.md) | Metryki na API OpenTelemetry i własny endpoint Prometheusa | przyjęta |
+| [0093](0093-json-shape.md) | Opis kształtu (`Shape`) czytany makrem i dyskryminator typów zamkniętych | przyjęta |
+| [0095](0095-registries.md) | Rejestry obiektów z `@Registered` i plugin `coilix-compiler-plugin` | przyjęta |
+| [0097](0097-graphql-handles.md) | Uchwyty typów GraphQL na derywacji Sangrii | przyjęta |
+| [0098](0098-provider-neutral-security.md) | Bezpieczeństwo niezależne od dostawcy tożsamości | przyjęta |
+| [0099](0099-authorization-on-user-type.md) | Decyzja o dostępie na typie użytkownika aplikacji | przyjęta |
+| [0100](0100-cache-metrics.md) | Metryki cache z rejestru otwartych cache | przyjęta |
+| [0101](0101-metric-filters-kafka-keycloak-metrics.md) | Wyłączanie metryk oraz metryki Kafki i Keycloaka | przyjęta |
+| [0102](0102-entities-and-elasticsearch.md) | Model encji w rdzeniu i repozytorium na Elasticsearch | przyjęta |
+| [0103](0103-routing-by-identifier-bucket.md) | Klucze identyfikatorów i routing po kubełku | przyjęta |
 
 ## Nowa decyzja
 

@@ -1,6 +1,6 @@
 # 0019: Model efektów i beany rozróżniane po argumentach typów
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-19
 - Task: COILIX-00020 (kroki 1–3)
 

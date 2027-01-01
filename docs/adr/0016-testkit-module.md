@@ -1,6 +1,6 @@
 # 0016: Moduł testkit w rdzeniu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-19
 - Task: COILIX-00013
 

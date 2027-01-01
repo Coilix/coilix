@@ -10,7 +10,7 @@ import dev.coilix.config.ComponentProvider
  * @param bootstrap
  *   builds the context
  * @param invoker
- *   calls the runners of test contexts
+ *   calls the runners once the context is ready
  * @param startupLogger
  *   logs the start and the startup time
  */

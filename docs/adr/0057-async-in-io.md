@@ -1,6 +1,6 @@
 # 0057: `@Async` w `IO`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-27
 - Task: COILIX-00031 (krok 5, część 2)
 - Zastępuje część: 0022 (metody `@Async` zwracające `Unit` albo `Future`, proxy zależne od `TaskExecutor`)

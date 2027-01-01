@@ -1,6 +1,6 @@
 # 0090: `@Cacheable` i `@CacheEvict` przez proxy traitu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-03
 - Task: COILIX-00041 (krok 2)
 - Rozwija: 0076 (moduł cache), 0022 (`@Async` przez proxy JDK)

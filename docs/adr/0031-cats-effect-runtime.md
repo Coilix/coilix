@@ -1,6 +1,6 @@
 # 0031: Runtime cats-effect jako jedyna pula obliczeniowa
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-23
 - Task: COILIX-00020 (krok 5a)
 

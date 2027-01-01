@@ -1,6 +1,6 @@
 # 0069: Współbieżność w shardzie i procesory paczkowe
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00026 (krok 7)
 - Rozwija: 0048 (`StreamProcessor`), 0067 (obsługa błędów elementów), 0068 (klasy błędów i reguły z configu)

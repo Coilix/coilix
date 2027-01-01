@@ -1,6 +1,6 @@
 # 0098: Bezpieczeństwo niezależne od dostawcy tożsamości
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-06
 - Task: COILIX-00055
 - Zastępuje częściowo: 0073 (model autoryzacji w rdzeniu)

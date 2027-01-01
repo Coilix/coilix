@@ -1,6 +1,6 @@
 # 0021: Moduł `cluster` i tożsamość repliki
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-19
 - Task: COILIX-00027 (krok 1)
 

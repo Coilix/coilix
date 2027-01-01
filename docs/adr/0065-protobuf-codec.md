@@ -1,6 +1,6 @@
 # 0065: Kodek protobuf w rdzeniu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00038
 - Zastępuje: część ADR 0064 o `ClusterCodec`

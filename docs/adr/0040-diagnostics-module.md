@@ -1,6 +1,6 @@
 # 0040: Moduł rdzenia `diagnostics`: zdrowie aplikacji i kontrole wątków
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-25
 - Task: COILIX-00030 (krok 2, część 1)
 - Częściowo zastąpione przez: 0058 (kontrakty zdrowia i reportera w `IO`, monitor bez `Atomic*` i bez czekania na pulę)

@@ -1,6 +1,6 @@
 # 0102: Model encji w rdzeniu i repozytorium na Elasticsearch
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-17
 - Task: COILIX-00049
 - Rozwija: 0018 (numery modułów), 0021 i 0064 (wywołania między replikami), 0076 (cache), 0092 (metryki), 0095 (rejestry)

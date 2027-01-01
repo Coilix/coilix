@@ -1,6 +1,6 @@
 # 0032: Beany z IO i Resource przez interpreter planu z modułu
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-23
 - Task: COILIX-00020 (krok 5b, część 1)
 

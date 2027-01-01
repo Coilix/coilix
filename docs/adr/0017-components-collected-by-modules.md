@@ -1,6 +1,6 @@
 # 0017: Komponenty zbierane przez moduły
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-19
 - Task: COILIX-00026 (krok 2)
 

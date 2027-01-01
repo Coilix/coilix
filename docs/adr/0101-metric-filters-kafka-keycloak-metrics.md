@@ -1,6 +1,6 @@
 # 0101: Wyłączanie metryk oraz metryki Kafki i Keycloaka
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-08
 - Task: COILIX-00057
 - Rozwija: 0092 (metryki na OpenTelemetry), 0100 (metryki cache)

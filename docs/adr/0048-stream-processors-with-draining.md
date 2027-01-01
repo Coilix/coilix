@@ -1,6 +1,6 @@
 # 0048: Procesory strumieniowe z opróżnianiem
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-26
 - Task: COILIX-00032 (krok 4, część 2), COILIX-00031 (krok 3)
 

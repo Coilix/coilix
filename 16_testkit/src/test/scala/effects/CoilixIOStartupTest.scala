@@ -6,6 +6,7 @@ import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import dev.coilix.boot.CoilixIOStartup
 import dev.coilix.boot.StartupError
+import dev.coilix.testkit.effects.ioapp.AnnouncingRunnerInvoker
 import dev.coilix.testkit.effects.ioapp.IOAppJournal
 import dev.coilix.testkit.effects.ioapp.TillApplication
 import munit.FunSuite
@@ -37,6 +38,15 @@ final class CoilixIOStartupTest extends FunSuite {
     assertEquals(
       (exitCode, IOAppJournal.all),
       (ExitCode.Success, opened ++ List("counted 100", "header printed") ++ closed)
+    )
+  }
+
+  test("calls the runners through the invoker named in the configuration") {
+    val invoker  = s"--coilix.boot.runner-invoker.class=${classOf[AnnouncingRunnerInvoker].getName}"
+    val exitCode = CoilixIOStartup.run[TillApplication.type](List(exitAfterRunners, invoker), runtime).unsafeRunSync()
+    assertEquals(
+      (exitCode, IOAppJournal.all),
+      (ExitCode.Success, opened ++ List("runners announced", "counted 100", "header printed") ++ closed)
     )
   }
 

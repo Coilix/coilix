@@ -1,6 +1,6 @@
 # 0054: MDC fibera na `IOLocal`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-27
 - Task: COILIX-00031 (przed krokiem 4)
 

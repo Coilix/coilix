@@ -1,6 +1,6 @@
 # 0038: Własne warty w module narzędziowym `tools/warts`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-25
 - Task: COILIX-00028 (krok 2)
 

@@ -1,6 +1,6 @@
 # 0022: Procesory definicji z modułów i proxy dla `@Async`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-19
 - Task: COILIX-00005 (krok 2)
 - Częściowo zastąpione przez: 0057 (metody `@Async` zwracają `IO`, proxy zależy od `BlockingExecutor` i `AsyncTasks`)

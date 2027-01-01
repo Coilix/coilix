@@ -1,6 +1,6 @@
 # 0093: Opis kształtu (`Shape`) czytany makrem i dyskryminator typów zamkniętych
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-03
 - Task: COILIX-00024 (krok 2)
 - Rozwija: 0072 (projekt JSON), 0075 (uchwyty JSON)

@@ -1,6 +1,6 @@
 # 0018: Zakresy numerów katalogów modułów
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-19
 - Task: COILIX-00000 (odłożone z COILIX-00010, COILIX-00013 i COILIX-00017)
 

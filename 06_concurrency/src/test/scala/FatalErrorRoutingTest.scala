@@ -9,7 +9,7 @@ final class FatalErrorRoutingTest extends FunSuite {
 
   test("a task started by the executor passes its fatal error to the handler") {
     val handler = RecordingFatalErrorHandler()
-    withExecutor(ComputeSettings(threadNamePrefix = "fatal-task-"), handler) { executor =>
+    withExecutor(ComputeSettings(), handler) { executor =>
       executor.execute(throw OutOfMemoryError("task"))
       assert(handler.called.await(5, TimeUnit.SECONDS))
       assertEquals(
@@ -54,7 +54,7 @@ final class FatalErrorRoutingTest extends FunSuite {
     settings: ComputeSettings,
     handler:  FatalErrorHandler
   )(body: ExecutorServiceTaskExecutor => Unit): Unit = {
-    val executor = ExecutorServiceTaskExecutor(settings.copy(shutdownTimeout = 5.seconds), handler)
+    val executor = ExecutorServiceTaskExecutor(settings, handler, threadNamePrefix = "fatal-task-", shutdownTimeout = 5.seconds)
     try {
       body(executor)
     } finally {

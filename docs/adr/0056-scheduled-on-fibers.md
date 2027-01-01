@@ -1,6 +1,6 @@
 # 0056: `@Scheduled` na fiberach, bez `TaskScheduler`
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-27
 - Task: COILIX-00031 (krok 5, część 1)
 - Zastępuje część: 0020 i 0022 (harmonogram na `ScheduledThreadPoolExecutor`, bean `taskScheduler`, klucze `coilix.concurrency.scheduler`)

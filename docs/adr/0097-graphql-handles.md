@@ -1,6 +1,6 @@
 # 0097: Uchwyty typów GraphQL na derywacji Sangrii
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-12-06
 - Task: COILIX-00025
 - Rozwija: 0072 (hierarchia uchwytów), 0075 (uchwyty JSON)

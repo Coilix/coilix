@@ -1,6 +1,6 @@
 # 0025: Lekkie zdarzenia aplikacji tylko w pamięci
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-20
 - Task: COILIX-00016 (krok 2)
 

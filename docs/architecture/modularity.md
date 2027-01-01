@@ -69,4 +69,4 @@ trait ModuleLoader {
 
 ## Weryfikacja w buildzie
 
-Zadanie `checkModuleLayers` (`project/ModuleLayers.scala`) sprawdza drzewo `dependsOn`: rdzeń i `boot` nie mogą przechodnio zależeć od modułów funkcji, a moduły funkcji od siebie nawzajem. Moduły funkcji podaje się mu w `build.sbt`; teraz są to `web`, `processing`, `logging`, `json` i `keycloak`, a `kafka`, `opentelemetry` i moduły integracyjne nie są sprawdzane. Kompilacja roota zależy od tego zadania, więc przypadkowa zależność przerywa `sbt testFull` z listą naruszeń.
+Zadanie `checkModuleLayers` (`project/ModuleLayers.scala`) sprawdza drzewo `dependsOn`: rdzeń i `boot` nie mogą przechodnio zależeć od modułów funkcji, a moduł funkcji albo integracyjny tylko od tych modułów funkcji, które wymienia dla niego `featureLayers` w `build.sbt`. Nowy moduł spoza obu list (`coreModules`, `featureLayers`) też jest naruszeniem. Kompilacja roota zależy od tego zadania, więc przypadkowa zależność przerywa `sbt testFull` z listą naruszeń.

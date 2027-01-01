@@ -56,7 +56,7 @@ case class DefaultCoilixApplicationRunner(
       context      <- startup.bootstrap.start(basePackages, Nil, startupBeans(arguments, environment) ++ singletons)
       elapsed      <- lifted(IO.monotonic.map(_ - startedAt))
       _            <- lifted(IO(startup.startupLogger.started(applicationName[T], elapsed)))
-    } yield StartedApplication(context, arguments)
+    } yield StartedApplication(context, arguments, startup.invoker)
 
   private def lifted[A](effect: IO[A]): ResourceT[StartupError, A] =
     EitherT.liftF(Resource.eval(effect))

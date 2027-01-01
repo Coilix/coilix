@@ -1,6 +1,6 @@
 # 0067: Obsługa błędów pojedynczych elementów procesorów
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-30
 - Task: COILIX-00026 (krok 6, część 1)
 - Rozwija: 0037 (procesory, nadzór), 0044 (procesory na `IO`), 0048 (`StreamProcessor`), 0063 (statystyki shardów)

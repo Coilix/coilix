@@ -1,6 +1,6 @@
 # 0043: Coilix na IO, Resource i fs2, bez Pekko i bez tagless final
 
-- Status: proponowana
+- Status: przyjęta
 - Data: 2026-11-25
 - Task: COILIX-00032
 

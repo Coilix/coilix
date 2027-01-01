@@ -4,20 +4,35 @@ import sbt.internal.BuildDependencies
 /** Checks the module layers from docs/architecture/modularity.md against the project dependencies of the build. */
 object ModuleLayers {
 
-  def check(dependencies: BuildDependencies, core: Seq[String], features: Seq[String]): Unit = {
-    val coreViolations    = core.flatMap(id => reached(dependencies, id).intersect(features.toSet).map(feature => s"$id -> $feature"))
-    val featureViolations =
-      features.flatMap(id => reached(dependencies, id).intersect(features.toSet - id).map(other => s"$id -> $other"))
-    val violations        = coreViolations ++ featureViolations
-    if (violations.nonEmpty) {
-      sys.error(
-        List(
-          "Module layers are broken (docs/architecture/modularity.md): the core and boot must not depend on feature modules,",
-          s"and feature modules must not depend on each other: ${violations.sorted.mkString(", ")}"
-        ).mkString(" ")
-      )
+  /**
+   * Fails when a module of `core` depends on a feature, when a feature depends on one that `features` does not allow for it, or
+   * when a project is in none of the three groups.
+   *
+   * @param features
+   *   the features and integrations with the other features each may depend on, also transitively
+   * @param unpublished
+   *   the projects outside the layers, such as the demo
+   */
+  def check(
+    dependencies: BuildDependencies,
+    core:         Seq[String],
+    features:     Map[String, Set[String]],
+    unpublished:  Set[String]
+  ): Unit = {
+    val allowed    = core.map(_ -> Set.empty[String]).toMap ++ features
+    val violations = allowed.toSeq.flatMap {
+      case (id, others) =>
+        (reached(dependencies, id).intersect(features.keySet) - id -- others).map(other => s"$id -> $other")
     }
+    val unlisted   = dependencies.classpath.keySet.map(_.project) -- allowed.keySet -- unpublished
+    failOn("the core must not depend on feature modules, and a feature only on those listed for it in build.sbt", violations)
+    failOn("add these modules to coreModules or featureLayers in build.sbt", unlisted.toSeq)
   }
+
+  private def failOn(rule: String, violations: Seq[String]): Unit =
+    if (violations.nonEmpty) {
+      sys.error(s"Module layers are broken (docs/architecture/modularity.md): $rule: ${violations.sorted.mkString(", ")}")
+    }
 
   private def reached(dependencies: BuildDependencies, id: String): Set[String] = {
     def direct(project: String):                        Set[String] =
