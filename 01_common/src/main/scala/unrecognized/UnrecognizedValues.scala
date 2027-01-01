@@ -47,8 +47,10 @@ object UnrecognizedValues {
   private def warn(seen: Set[(String, String)], value: UnrecognizedValue): Unit =
     if (!seen.contains(value.kind -> value.name) && seen.sizeIs < remembered)
       log.warn(
-        s"Unrecognized ${value.kind} '${value.name}' at ${value.location}, kept as Other; " +
+        List(
+          s"Unrecognized ${value.kind} '${value.name}' at ${value.location}, kept as Other;",
           "further occurrences of it are only counted"
+        ).mkString(" ")
       )
 
   private def register(listener: UnrecognizedValue => Unit): Long =

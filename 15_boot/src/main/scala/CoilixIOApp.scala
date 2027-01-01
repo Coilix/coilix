@@ -53,8 +53,10 @@ trait CoilixIOApp extends IOApp {
   /** Logs a warning when the compute pool is starved, for example by blocking calls outside `IO.blocking`. */
   override protected def onCpuStarvationWarn(metrics: CpuStarvationWarningMetrics): IO[Unit] =
     CoilixIOApp.logF.warn(
-      s"The compute pool is starved: a fiber waited ${metrics.clockDrift.toMillis} ms longer than expected " +
+      List(
+        s"The compute pool is starved: a fiber waited ${metrics.clockDrift.toMillis} ms longer than expected",
         s"(threshold ${metrics.starvationThreshold}); look for blocking calls outside IO.blocking"
+      ).mkString(" ")
     )
 
   /** Logs a failure that the runtime cannot hand to any fiber. */

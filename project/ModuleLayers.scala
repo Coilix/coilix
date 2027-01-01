@@ -11,8 +11,10 @@ object ModuleLayers {
     val violations        = coreViolations ++ featureViolations
     if (violations.nonEmpty) {
       sys.error(
-        "Module layers are broken (docs/architecture/modularity.md): the core and boot must not depend on feature modules, " +
+        List(
+          "Module layers are broken (docs/architecture/modularity.md): the core and boot must not depend on feature modules,",
           s"and feature modules must not depend on each other: ${violations.sorted.mkString(", ")}"
+        ).mkString(" ")
       )
     }
   }

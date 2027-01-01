@@ -28,7 +28,9 @@ case class RegistryProvider[T](registry: BeanRegistry, beanType: GenericType, re
 
   private def missing: NoSuchBeanException =
     new NoSuchBeanException(
-      s"Provider[$beanType] of bean '$requiredBy' found no bean. A provider used while the context is starting sees only the beans " +
-        "created before the bean that declares it"
+      List(
+        s"Provider[$beanType] of bean '$requiredBy' found no bean.",
+        "A provider used while the context is starting sees only the beans created before the bean that declares it"
+      ).mkString(" ")
     )
 }

@@ -41,7 +41,7 @@ final class IdCodecTest extends FunSuite {
 
   test("rejects text that is not an identifier") {
     assertEquals(IdCodec.decode("not-an-identifier"), None)
-    assertEquals(IdCodec.decode("0" * IdCodec.Length + "!"), None)
+    assertEquals(IdCodec.decode(s"${"0" * IdCodec.Length}!"), None)
   }
 
   test("rejects an identifier with one character changed") {

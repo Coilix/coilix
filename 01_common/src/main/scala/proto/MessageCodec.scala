@@ -13,7 +13,7 @@ private[proto] case class MessageCodec[A](name: String, fields: List[ProtoField]
   override def definitions: List[ProtoDefinition] =
     ProtoDefinition.Message(
       name,
-      fields.map(field => (field.number, field.name, field.codec.label + field.codec.protoType)),
+      fields.map(field => (field.number, field.name, s"${field.codec.label}${field.codec.protoType}")),
       oneOf = false
     ) ::
       fields.flatMap(_.codec.definitions)

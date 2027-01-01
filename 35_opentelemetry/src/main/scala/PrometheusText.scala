@@ -25,7 +25,7 @@ object PrometheusText {
   private def family(metric: MetricData): String = {
     val name = sanitized(metric.getName)
     val help = Option(metric.getDescription).filter(_.nonEmpty).fold("")(text => s"# HELP $name ${escapedHelp(text)}\n")
-    help + s"# TYPE $name ${typeOf(metric)}\n" + samples(name, metric).mkString
+    s"$help# TYPE $name ${typeOf(metric)}\n${samples(name, metric).mkString}"
   }
 
   private def typeOf(metric: MetricData): String =
@@ -71,7 +71,7 @@ object PrometheusText {
   }
 
   private def label(pair: (String, String)): String =
-    pair._1 + "=\"" + escapedLabel(pair._2) + "\""
+    s"${pair._1}=\"${escapedLabel(pair._2)}\""
 
   private def labels(attributes: Attributes): List[(String, String)] =
     attributes.asMap.asScala.toList.map((key, value) => sanitized(key.getKey) -> String.valueOf(value)).sortBy(_._1)

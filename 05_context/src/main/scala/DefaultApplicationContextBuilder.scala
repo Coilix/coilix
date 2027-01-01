@@ -140,7 +140,9 @@ case class DefaultApplicationContextBuilder(
 
   private def warnAboutPrototype(definition: BeanDefinition, prototype: BeanDefinition): Unit =
     log.warn(
-      s"Bean '${definition.beanName}' requires the prototype '${prototype.beanName}' directly, so it keeps one instance of it. " +
+      List(
+        s"Bean '${definition.beanName}' requires the prototype '${prototype.beanName}' directly, so it keeps one instance of it.",
         s"Inject Provider[${prototype.beanType}] to get a new instance each time"
+      ).mkString(" ")
     )
 }

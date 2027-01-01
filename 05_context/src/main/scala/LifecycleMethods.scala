@@ -56,9 +56,11 @@ case class LifecycleMethods(init: List[Method], destroy: List[Method]) {
     else {
       val names = (effectfulInit ++ effectfulDestroy).map(_.getName).distinct.mkString(", ")
       throw BeanCreationException(
-        s"Bean '$beanName' has lifecycle methods that return effects ($names), which run only when an effect module creates the " +
-          "bean at startup. Declare them on the bean type, not only on its implementation, and do not mark the bean @Lazy or " +
-          "@Prototype",
+        List(
+          s"Bean '$beanName' has lifecycle methods that return effects ($names), which run only when an effect module creates the",
+          "bean at startup. Declare them on the bean type, not only on its implementation, and do not mark the bean @Lazy or",
+          "@Prototype"
+        ).mkString(" "),
         None
       )
     }

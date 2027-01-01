@@ -18,8 +18,10 @@ abstract class ClassParameterCheck(skipped: String => Boolean) extends WartTrave
 
   /** The message reported for every such parameter. */
   val message: String =
-    "Take the class of a type parameter as a context bound ([T: ClassTag]) instead of a Class[T] parameter, and get it with " +
+    List(
+      "Take the class of a type parameter as a context bound ([T: ClassTag]) instead of a Class[T] parameter, and get it with",
       "dev.coilix.common.ClassTags.runtimeTypeOf[T]"
+    ).mkString(" ")
 
   override def apply(u: WartUniverse): u.Traverser =
     new u.Traverser(this) {

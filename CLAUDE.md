@@ -69,7 +69,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 
 | Katalog | Projekt sbt | Pakiet | Zawartość |
 |---|---|---|---|
-| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `cache`, `i18n`, `metrics`, `processing`, `kafka`, `processing-kafka`, `keycloak`, `keycloak-admin`, `opentelemetry`) |
+| `tools/warts` | `warts` | `dev.coilix.warts` | własne warty wartremovera dla zasad kodu (`ConsoleOutput`, `ClassParameterInApi`, `StringConcatenation`), podpięte do każdego modułu Scali, i `ThreadPrimitives` dla kodu głównego modułów runtime'u (`concurrency`, `events`, `diagnostics`, `cache`, `i18n`, `metrics`, `processing`, `kafka`, `processing-kafka`, `keycloak`, `keycloak-admin`, `opentelemetry`) |
 
 - Zasada z tego pliku, którą da się sprawdzić automatycznie, dostaje wart albo regułę (COILIX-00028).
 - Nowy wart dopisuje się do `coilixWarts` w `build.sbt` (wart tylko dla modułów runtime'u do `runtimeWarts`) i dostaje testy munit z `WartTestTraverser`: przypadek zgłaszany, niezgłaszany i wyłączony przez `@SuppressWarnings`.
@@ -108,7 +108,7 @@ Skrypt `tools/sbt-lite.sh` uruchamia sbt z krótkim podsumowaniem zamiast pełne
 
 - Małe metody z jedną odpowiedzialnością. Gałąź `case`, `if` albo `for`/`yield` dłuższa niż jedna linia idzie do osobnej metody, nie do bloku.
 - Delegowanie zamiast rozbudowanych metod. Kod rozdrobniony, ale czysty.
-- Tekst skleja się interpolacją `s"..."` (a listę przez `mkString`), a nie operatorem `+`: `s"$name: $value"` zamiast `name + ": " + value`. Interpolacja pokazuje cały tekst w jednym miejscu i nie miesza się z dodawaniem liczb.
+- Tekst skleja się interpolacją `s"..."` (a listę przez `mkString`), a nie operatorem `+`: `s"$name: $value"` zamiast `name + ": " + value` (wymusza wart `StringConcatenation`). Tekst dłuższy niż linia dzieli się na fragmenty: `List("...", "...").mkString(" ")`. Interpolacja pokazuje cały tekst w jednym miejscu i nie miesza się z dodawaniem liczb.
 - Bez zwykłych komentarzy (`//`, `/* */`). Jedyne dozwolone komentarze to Scaladoc i Javadoc według sekcji „Dokumentacja”.
 - API ma być zwięzłe i wygodne w użyciu: tam, gdzie to upraszcza kod wywołujący, używa się `given`, `using`, funkcji kontekstowych (`A ?=> B`), metod rozszerzających i metod generycznych wołanych samym typem, np. `setup.use { bean[Reception].welcome("Ann") }` zamiast przekazywania kontekstu w każdym wywołaniu. Obok zostaje wersja jawna (parametr zamiast `using`), z której korzysta wersja zwięzła. Wzorem jest testkit (`CoilixSuite`, `CoilixContextOps`).
 - Typy w API przez `[T: ClassTag]`, a nie jawne parametry `Class[T]` (wymusza wart `ClassParameterInApi` w `src/main`). Klasę runtime pobiera się przez `dev.coilix.common.ClassTags` (`runtimeTypeOf[T]`, `tag.runtimeType`), bez `asInstanceOf` w kodzie wywołującym.

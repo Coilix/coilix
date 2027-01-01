@@ -155,8 +155,10 @@ case class DefaultProcessorManager(
     val resolved = processor.settings
     val shards   = if (processor.shards.isEmpty) "no shards" else s"shards ${processor.shards.map(_.shard).mkString(", ")}"
     logF.info(
-      s"Processor ${processor.id.name} runs $shards of ${resolved.shardCount} on replica ${identity.self.index} of " +
+      List(
+        s"Processor ${processor.id.name} runs $shards of ${resolved.shardCount} on replica ${identity.self.index} of",
         s"${identity.replicaCount} (${resolved.slotCount} slots, ${resolved.assignment.name}, ${processor.engine.name})"
+      ).mkString(" ")
     )
   }
 

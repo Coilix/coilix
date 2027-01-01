@@ -51,8 +51,10 @@ final class ReplicaIdentityResolver(variables: Map[String, String], clock: Clock
   private def podIndex(settings: ClusterSettings): Int =
     settings.replicaIndex.orElse(number("COILIX_POD_INDEX")).orElse(replicaId(settings).flatMap(nameSuffix)).getOrElse {
       throw ReplicaIdentityException(
-        "Cannot find the number of this StatefulSet pod. Pass the apps.kubernetes.io/pod-index label as COILIX_POD_INDEX " +
+        List(
+          "Cannot find the number of this StatefulSet pod. Pass the apps.kubernetes.io/pod-index label as COILIX_POD_INDEX",
           "through the downward API, or make sure the pod name ends with its number, such as shop-3"
+        ).mkString(" ")
       )
     }
 

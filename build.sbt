@@ -58,7 +58,7 @@ lazy val forbiddenWarts: Seq[wartremover.Wart] = Seq(
 )
 
 lazy val coilixWarts: Seq[wartremover.Wart] =
-  Seq("ConsoleOutput", "ClassParameterInApi").map(name => Wart.custom(s"dev.coilix.warts.$name"))
+  Seq("ConsoleOutput", "StringConcatenation", "ClassParameterInApi").map(name => Wart.custom(s"dev.coilix.warts.$name"))
 
 lazy val runtimeWarts: Seq[wartremover.Wart] = Seq(Wart.custom("dev.coilix.warts.ThreadPrimitives"))
 
@@ -691,20 +691,30 @@ addCommandAlias(
   "; clean ; coverage ; testFull ; coverageAggregate ; coverageOff"
 )
 
+lazy val messageCatalogModules: Seq[(String, String)] = Seq(
+  "common"         -> "01_common",
+  "config"         -> "04_config",
+  "context"        -> "05_context",
+  "cluster"        -> "07_cluster",
+  "events"         -> "08_events",
+  "security"       -> "11_security",
+  "entity"         -> "14_entity",
+  "elasticsearch"  -> "40_elasticsearch",
+  "boot"           -> "15_boot",
+  "processing"     -> "27_processing",
+  "web"            -> "21_web",
+  "keycloak-admin" -> "34_keycloak_admin"
+)
+
+def generateMessagesOf(module: String, arguments: String): String =
+  s" ; $module/runMain dev.coilix.common.i18n.MessageFilesGenerator $arguments"
+
+def catalogArguments(module: String, directory: String): String =
+  s"$directory/src/main/resources coilix/messages dev.coilix.${module.replace('-', '.')} pl"
+
 // Writes the message files of the modules and the demo from their message catalogs (MessageFilesGenerator).
 addCommandAlias(
   "generateMessages",
-  " ; common/runMain dev.coilix.common.i18n.MessageFilesGenerator 01_common/src/main/resources coilix/messages dev.coilix.common pl" +
-    " ; config/runMain dev.coilix.common.i18n.MessageFilesGenerator 04_config/src/main/resources coilix/messages dev.coilix.config pl" +
-    " ; context/runMain dev.coilix.common.i18n.MessageFilesGenerator 05_context/src/main/resources coilix/messages dev.coilix.context pl" +
-    " ; cluster/runMain dev.coilix.common.i18n.MessageFilesGenerator 07_cluster/src/main/resources coilix/messages dev.coilix.cluster pl" +
-    " ; events/runMain dev.coilix.common.i18n.MessageFilesGenerator 08_events/src/main/resources coilix/messages dev.coilix.events pl" +
-    " ; security/runMain dev.coilix.common.i18n.MessageFilesGenerator 11_security/src/main/resources coilix/messages dev.coilix.security pl" +
-    " ; entity/runMain dev.coilix.common.i18n.MessageFilesGenerator 14_entity/src/main/resources coilix/messages dev.coilix.entity pl" +
-    " ; elasticsearch/runMain dev.coilix.common.i18n.MessageFilesGenerator 40_elasticsearch/src/main/resources coilix/messages dev.coilix.elasticsearch pl" +
-    " ; boot/runMain dev.coilix.common.i18n.MessageFilesGenerator 15_boot/src/main/resources coilix/messages dev.coilix.boot pl" +
-    " ; processing/runMain dev.coilix.common.i18n.MessageFilesGenerator 27_processing/src/main/resources coilix/messages dev.coilix.processing pl" +
-    " ; web/runMain dev.coilix.common.i18n.MessageFilesGenerator 21_web/src/main/resources coilix/messages dev.coilix.web pl" +
-    " ; keycloak-admin/runMain dev.coilix.common.i18n.MessageFilesGenerator 34_keycloak_admin/src/main/resources coilix/messages dev.coilix.keycloak.admin pl" +
-    " ; demo/runMain dev.coilix.common.i18n.MessageFilesGenerator 90_demo/src/main/resources messages dev.coilix.demo pl en"
+  (messageCatalogModules.map((module, directory) => generateMessagesOf(module, catalogArguments(module, directory))) :+
+    generateMessagesOf("demo", "90_demo/src/main/resources messages dev.coilix.demo pl en")).mkString
 )

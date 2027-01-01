@@ -40,14 +40,18 @@ case class JvmMemoryOptions(
 
   private def exitWarning: Option[String] =
     Option.when(exitOnOutOfMemory.contains(false) && crashOnOutOfMemory.contains(false))(
-      "The JVM runs without -XX:+ExitOnOutOfMemoryError or -XX:+CrashOnOutOfMemoryError, so an OutOfMemoryError in a thread " +
+      List(
+        "The JVM runs without -XX:+ExitOnOutOfMemoryError or -XX:+CrashOnOutOfMemoryError, so an OutOfMemoryError in a thread",
         "that Coilix does not manage can leave the application running half-broken"
+      ).mkString(" ")
     )
 
   private def heapWarning: Option[String] =
     availableMemoryBytes.filter(available => inContainer && maxHeapBytes < available / 2).map { available =>
-      s"The maximum heap is ${megabytes(maxHeapBytes)} MB, less than half of the ${megabytes(available)} MB limit of the " +
+      List(
+        s"The maximum heap is ${megabytes(maxHeapBytes)} MB, less than half of the ${megabytes(available)} MB limit of the",
         "container. Set -XX:MaxRAMPercentage=75 or -Xmx to use the memory of the container"
+      ).mkString(" ")
     }
 
   private def megabytes(bytes: Long): Long = bytes / (1024L * 1024L)

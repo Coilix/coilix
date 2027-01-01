@@ -12,6 +12,8 @@ import dev.coilix.common.CoilixException
  */
 final class InvalidEffectfulBeanException(beanName: String)
     extends CoilixException(
-      s"Bean '$beanName' is made or initialized by an effect, so it cannot be @Lazy or @Prototype: its effects run when the " +
+      List(
+        s"Bean '$beanName' is made or initialized by an effect, so it cannot be @Lazy or @Prototype: its effects run when the",
         "context starts and closes"
+      ).mkString(" ")
     )

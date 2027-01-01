@@ -11,6 +11,8 @@ import dev.coilix.common.GenericType
  */
 final class UnmatchedBeanReplacementException(types: List[GenericType])
     extends CoilixException(
-      s"No discovered bean to replace for ${types.mkString(", ")}. " +
+      List(
+        s"No discovered bean to replace for ${types.mkString(", ")}.",
         "Replace a type that the application defines, or add the bean instead of replacing it"
+      ).mkString(" ")
     )

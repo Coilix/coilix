@@ -11,6 +11,8 @@ import dev.coilix.common.CoilixException
  */
 final class ConflictingEffectInterpretersException(modules: List[String])
     extends CoilixException(
-      s"Modules ${modules.mkString(", ")} each create beans made by effects. " +
+      List(
+        s"Modules ${modules.mkString(", ")} each create beans made by effects.",
         "Disable all but one with coilix.modules.<name>.enabled = false"
+      ).mkString(" ")
     )

@@ -19,7 +19,7 @@ case class ScalaDefaultArguments() extends DefaultArguments {
     companionOf(owner).flatMap(companion => defaultValue(companion, parameterIndex))
 
   private def companionOf(owner: Class[?]): Option[AnyRef] =
-    Try(Class.forName(owner.getName + companionSuffix, true, owner.getClassLoader)).toOption.flatMap(moduleOf)
+    Try(Class.forName(s"${owner.getName}$companionSuffix", true, owner.getClassLoader)).toOption.flatMap(moduleOf)
 
   private def moduleOf(companionClass: Class[?]): Option[AnyRef] =
     Try(companionClass.getField(moduleField).get(companionClass)).toOption

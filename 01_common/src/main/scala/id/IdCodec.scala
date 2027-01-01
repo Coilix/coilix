@@ -38,7 +38,7 @@ object IdCodec {
 
   /** An untyped identifier: the core of a time-ordered identifier, without type or bucket. */
   def core(millis: Long, random: Array[Byte]): String =
-    IdAlphabet.encode(BigInt(millis), TimeLength) + IdAlphabet.encode(BigInt(1, random.take(11)), RandomLength)
+    s"${IdAlphabet.encode(BigInt(millis), TimeLength)}${IdAlphabet.encode(BigInt(1, random.take(11)), RandomLength)}"
 
   /** What `text` says about itself, or `None` when it is not an identifier. */
   def decode(text: String): Option[IdParts] =
@@ -50,7 +50,7 @@ object IdCodec {
   }
 
   private def assemble(core: String, kind: IdKind, typeCode: TypeCode, bucket: Bucket): String = {
-    val masked = mask(IdAlphabet.encode(BigInt(typeCode.value), 2) + IdAlphabet.characterOf(kind.ordinal), core)
+    val masked = mask(s"${IdAlphabet.encode(BigInt(typeCode.value), 2)}${IdAlphabet.characterOf(kind.ordinal)}", core)
     val tail   = IdAlphabet.encode(BigInt(bucket.value), BucketLength)
     s"$core$masked${checkCharacter(s"$core$masked$tail")}$tail"
   }
@@ -65,7 +65,7 @@ object IdCodec {
     IdAlphabet.characterOf((Hashing.crc32(text) % IdAlphabet.size).toInt)
 
   private def checked(text: String): Boolean = {
-    val body = text.take(CoreLength + MaskLength) + text.takeRight(BucketLength)
+    val body = s"${text.take(CoreLength + MaskLength)}${text.takeRight(BucketLength)}"
     text.charAt(CoreLength + MaskLength) == checkCharacter(body)
   }
 
